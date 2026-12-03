@@ -1,3 +1,13 @@
+## 2026-12-03｜ABIS ESS 彰濱三班制／LINE Flex 文件型同步候選（Q-ESS-MERGE-09=A）
+
+- 狀態：`OWNER_RULES_RECORDED / DOC_ONLY_DRAFT_PR / CHATGPT_DOC_QA_PENDING`；僅增量記錄已核定的顯示與權威需求，**不是**前端功能已修復、LINE 已發送、薪資已核准、Trigger 恢復或 Production 已部署。
+- 彰濱三班制專屬班別：`FACTORY_CHANGBIN_EARLY_0800_1600`（08:00–16:00）、`FACTORY_CHANGBIN_MID_1600_0000`（班表日 D 16:00～D+1 00:00）、`FACTORY_CHANGBIN_NIGHT_0000_0800`（班表日 D 00:00–08:00；提前 IN 可於 D−1 發生）。UI／LINE Flex 規格須清楚呈現班表日與跨日時間，不把打卡日曆日當成必然班表歸屬日。
+- 打卡標準辨識以班前／班後 30 分鐘作證據區間而非硬性排除界線；顯示不得將區間外紀錄擅判無效、加班已核准，或將未驗證的 IN／OUT 方向當成已確認。歧義列待主管覆核。
+- LINE Flex 後續顯示與通知語言依員工已核定的預設語言 `ZH/VI/TH`；週別、班別、日期／時間、工作項目及跨日標示沿用既有規格。多語通知及正式推送仍 `HOLD`，本文件不啟動發送或新推播機制。
+- `R19_SCOPE=COMPANY_WIDE`（全公司正式日班表資格）：`effective_date=null`、僅未來另核定後向前生效，DRAFT／LEAVE_LOCKED 不作獨立正式 WORK 候選；其他三班專屬工時／顯示規則僅限彰濱上述三種精確代碼。舊個案依 `R-03` 受保護、不發布草稿或回算歷史，跨系統索引不寫員工識別資料。
+- `Q-ESS-MERGE-02=A`：彰濱一般日班 OT 候選起點維持 17:00；三班早班 16:00 班末之後僅可作 OT 候選，不能自動認列 OT 或計薪。保留 `R-01..R-06`、`Q-3SHIFT-07..13`、`Q-RECOVERY-01..04` 與既有核定規則。
+- `ENGINEERING_HOLD / LIFF_DEPLOY_HOLD / LINE_NOTIFICATION_HOLD / GITHUB_MAIN_WRITE_HOLD / DRAFT_PR_MERGE_HOLD / TRIGGER_HOLD / PAYROLL_HOLD / FORMAL_DATA_HOLD / PRODUCTION_HOLD`；Backend 文件同步另受 `CI_CONDITIONAL_HOLD`，不得以本 LIFF 文件 PR 視為 Backend 規格完成。
+
 ## 2026-11-07｜HRLB V1.1.2 B10601 recovery operator PASS
 
 - Gate: `HRLB_V1_1_2_UI_RECOVERY_FINAL_VERIFY_PASS`; ChatGPT independent acceptance pending, issues remain open.
