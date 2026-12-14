@@ -68,6 +68,7 @@
   var lastStatusRefreshAt = 0;   // resumeQueue_ status throttle
   var applySkipped = false;      // a late server draft was not applied over local edits
   var defaultStartedForLoad = false; // default already requested while the draft payload was applied
+  var restoreStartedForLoad = false; // EB-29 v6: restore re-check already requested while the payload was applied
   // EB-29 v4 state
   var BLANK_KEY = 'abis_leave_draft_blank_v1';
   var blankSaveOk = false;       // backend accepts a blank leaveTypeCode in saveLeaveDraft (draft.blankLeaveTypeOk)
@@ -86,13 +87,44 @@
     if (lang_() === 'TH') return 'เลือก';
     return '請選擇';
   }
+  // EB-29 v6: signature of the inputs leaveDefaultType depends on. The "本次 Y" number is only
+  // shown while it still belongs to the current inputs; otherwise it reads 計算中 (X is the
+  // employee's balance and stays visible).
+  function defaultSig_() {
+    var l = currentLeave_();
+    return [l.applicationType, l.startDate, l.endDate, l.startTime, l.endTime].join('|');
+  }
   function defaultHintDetail_(code) {
     var d = lastDecision;
     if (!d || d.code !== code || d.available == null || d.requested == null) return '';
+    if (d.employeeId && d.employeeId !== employeeId_()) return '';
     var a = round2_(d.available), r = round2_(d.requested);
-    if (lang_() === 'VI') return ' (phep nam con ' + a + ' gio / don nay ' + r + ' gio)';
-    if (lang_() === 'TH') return ' (ลาพักร้อนคงเหลือ ' + a + ' ชม. / ครั้งนี้ ' + r + ' ชม.)';
-    return '（特休可用 ' + a + ' HR／本次 ' + r + ' HR）';
+    var pending = d.sig !== undefined && d.sig !== defaultSig_();
+    if (lang_() === 'VI') return ' (phep nam con ' + a + ' gio / don nay ' + (pending ? 'dang tinh...' : r + ' gio') + ')';
+    if (lang_() === 'TH') return ' (ลาพักร้อนคงเหลือ ' + a + ' ชม. / ครั้งนี้ ' + (pending ? 'กำลังคำนวณ…' : r + ' ชม.') + ')';
+    return '（特休可用 ' + a + ' HR／本次 ' + (pending ? '計算中…' : r + ' HR') + '）';
+  }
+  // EB-29 v6: UI strings of the submit queue (banner, toasts, dialogs). VI/TH reuse the
+  // bundle's NET_I18N (nt) where a key exists, otherwise the local table below.
+  var UI_TEXT = {
+    submitted: { ZH: '已送出', VI: 'Đã gửi đơn nghỉ', TH: 'ส่งใบลาแล้ว', bundle: 'submittedLeave' },
+    sending: { ZH: '送出中', VI: 'Đang gửi', TH: 'กำลังส่ง' },
+    failedPrefix: { ZH: '失敗：', VI: 'Gửi thất bại: ', TH: 'ส่งไม่สำเร็จ: ' },
+    failedTitle: { ZH: '失敗', VI: 'Gửi thất bại', TH: 'ส่งไม่สำเร็จ' },
+    retryHint: { ZH: '請再試一次', VI: 'Vui lòng thử lại', TH: 'โปรดลองอีกครั้ง' },
+    retryBtn: { ZH: '再試一次', VI: 'Thử lại', TH: 'ลองอีกครั้ง' },
+    queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' }
+  };
+  function uiText_(key) {
+    var row = UI_TEXT[key] || {};
+    var lang = lang_();
+    if (lang !== 'ZH' && row.bundle && typeof nt === 'function') {
+      try {
+        var fromBundle = nt(row.bundle);
+        if (fromBundle && fromBundle !== row.bundle) return String(fromBundle);
+      } catch (ignore) {}
+    }
+    return row[lang] || row.ZH || '';
   }
   function defaultHint_(code) {
     if (lang_() === 'VI') return code === PERSONAL ? 'Đã chọn sẵn nghỉ việc riêng, vui lòng xác nhận' : 'Đã chọn sẵn phép năm, vui lòng xác nhận';
@@ -449,9 +481,9 @@
   }
   function bannerText_(rec) {
     var status = String(rec && rec.status || '').toUpperCase();
-    if (status === 'SUBMITTED') return '已送出' + (rec.leaveId ? ' ' + rec.leaveId : '');
-    if (status === 'FAILED') return '失敗：' + (rec.message || '請再試一次');
-    return '送出中';
+    if (status === 'SUBMITTED') return uiText_('submitted') + (rec.leaveId ? (lang_() === 'ZH' ? ' ' : ' · ') + rec.leaveId : '');
+    if (status === 'FAILED') return uiText_('failedPrefix') + (rec.message || uiText_('retryHint'));
+    return uiText_('sending');
   }
   function renderBanner_(rec) {
     ensureStyle_();
@@ -461,7 +493,8 @@
       banner.id = 'leaveSubmitQueueBanner';
       banner.setAttribute('role', 'status');
       var host = el_('app') || el_('leaveForm') || document.body;
-      if (host && typeof host.insertBefore === 'function') host.insertBefore(banner, host.firstChild || null);
+      var topbar = el_('rc2InnerTopbar');
+      if (host && typeof host.insertBefore === 'function') host.insertBefore(banner, topbar && topbar.parentNode === host ? topbar.nextSibling : (host.firstChild || null));
       else if (document.body) document.body.appendChild(banner);
     }
     if (!rec || !rec.status) {
@@ -482,7 +515,7 @@
       var button = document.createElement('button');
       button.type = 'button';
       button.id = 'leaveSubmitQueueRetry';
-      button.textContent = '再試一次';
+      button.textContent = uiText_('retryBtn');
       button.addEventListener('click', function () { api.retry(); });
       banner.appendChild(button);
     }
@@ -553,6 +586,7 @@
     var seq = ++defaultSeq;
     var before = selectedCode_();
     var wasCleared = userClearedType_();
+    var sigAtRequest = defaultSig_();
     var decision = await resolveDefault_();
     if (seq !== defaultSeq || manualLock_()) return false;
     var sel = el_('leaveType');
@@ -575,7 +609,7 @@
       if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(requiredText_(), 'warning');
       return false;
     }
-    lastDecision = { code: decision.code, available: decision.available == null ? null : decision.available, requested: decision.requested == null ? null : decision.requested };
+    lastDecision = { code: decision.code, available: decision.available == null ? null : decision.available, requested: decision.requested == null ? null : decision.requested, sig: sigAtRequest, employeeId: employeeId_() };
     setLeaveType_(decision.code);
     pick.source = 'system';
     pick.code = decision.code;
@@ -636,7 +670,10 @@
       var node = el_(id);
       if (!node || node.__abisLeaveHoursBound || !node.addEventListener) return;
       node.__abisLeaveHoursBound = true;
-      var fire = function () { scheduleDefault_('hours'); };
+      var fire = function () {
+        scheduleDefault_('hours');
+        if (pick.source === 'system' && selectedCode_()) syncGate_(); // EB-29 v6: mark Y stale right away
+      };
       node.addEventListener('change', fire);
       node.addEventListener('input', fire);
     });
@@ -672,7 +709,7 @@
       local.serverStatus = hit.serverStatus || local.serverStatus || '';
       writeQueue_(local);
       renderBanner_(readQueue_());
-      if (previous !== 'SUBMITTED' && local.status === 'SUBMITTED' && typeof message === 'function') message('已送出', 'success');
+      if (previous !== 'SUBMITTED' && local.status === 'SUBMITTED' && typeof message === 'function') message(uiText_('submitted'), 'success');
       return readQueue_();
     } catch (err) {
       return readQueue_();
@@ -848,13 +885,13 @@
       } else if (rec && rec.status === 'FAILED') {
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
-        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_('失敗', rec.message || '請再試一次', '');
-        if (typeof message === 'function') message('失敗：' + (rec.message || '請再試一次'), 'warning');
+        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('failedTitle'), rec.message || uiText_('retryHint'), '');
+        if (typeof message === 'function') message(uiText_('failedPrefix') + (rec.message || uiText_('retryHint')), 'warning');
       } else if (rec && ctx && ctx.fromUser) {
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
-        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_('送出中', '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', '');
-        if (typeof message === 'function') message('送出中', 'warning');
+        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('sending'), uiText_('queued'), '');
+        if (typeof message === 'function') message(uiText_('sending'), 'warning');
       }
         return rec;
       }).catch(function (err) {
@@ -1126,7 +1163,7 @@
           var stored = readPick_();
           var id = draftId_();
           var sameDraft = !!stored && (!stored.draftId || !id || stored.draftId === id);
-          lastDecision = null;
+          if (!lastDecision || lastDecision.code !== code || (lastDecision.employeeId && lastDecision.employeeId !== employeeId_())) lastDecision = null;
           if (sameDraft && stored.source === 'system' && stored.code === code) {
             pick.source = 'system';
             pick.code = code;
@@ -1165,6 +1202,13 @@
           }
         }
         syncGate_();
+        // EB-29 v6: do not wait for the rest of the draft load (listDraftAttachments RPC)
+        // before re-checking a restored system type.
+        if (code && pick.source === 'system' && draftLoadsPending && leaveTypeCodes_().length
+            && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+          restoreStartedForLoad = true;
+          applyDefault_('restore');
+        }
       };
     });
     wrap('p5a108AdoptServerDraft_', function (base) {
@@ -1238,6 +1282,7 @@
       return async function () {
         if (!draftLoadsPending) draftLoadEditMark = editSeq;
         userBlankApplied = false;
+        restoreStartedForLoad = false;
         draftLoadsPending += 1;
         var draft;
         try {
@@ -1269,7 +1314,7 @@
           if (el_('leaveType')) el_('leaveType').value = '';
           syncGate_();
           await applyDefault_('blank-draft');
-        } else if (pick.source === 'system' && selectedCode_() === code && !draftLoadsPending) {
+        } else if (pick.source === 'system' && selectedCode_() === code && !draftLoadsPending && !restoreStartedForLoad) {
           // EB-29 v4: re-check a restored system type against the current dates
           // (fills the hint numbers; switches the type if the balance no longer covers it).
           await applyDefault_('restore');
@@ -1376,6 +1421,8 @@
     decideDefault: decideDefault,
     estimateRequestedHours: estimateRequestedHours,
     interpretBalance: interpretBalance_,
+    bannerText: bannerText_, // EB-29 v6: exposed for tests
+    uiText: uiText_,
     isUnknownAction: isUnknownAction_,
     mapLeaveTypeError: mapLeaveTypeError_,
     normalizeStatusList: normalizeStatusList_,

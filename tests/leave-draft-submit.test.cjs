@@ -754,3 +754,62 @@ test('EB-29 v4：重新判斷時 leaveDefaultType 失敗，不清掉系統帶入
   assert.equal(context.$('leaveType').value, 'ANNUAL');
   assert.match(state.statuses[state.statuses.length - 1], /無法重新判斷特休是否足夠（公司行事曆尚未建立 2027-01-04/);
 });
+
+
+test('EB-29 v6：送出狀態文字（已送出／失敗／送出中）依介面語言顯示，泰文與越南文不再出現中文', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const han = /[\u4e00-\u9fff]/;
+  assert.equal(api.bannerText({ status: 'SUBMITTED', leaveId: 'L1' }), '已送出 L1');
+  assert.equal(api.bannerText({ status: 'SENDING' }), '送出中');
+  ['TH', 'VI'].forEach(function (lang) {
+    context.currentLang = lang;
+    ['SUBMITTED', 'SENDING', 'FAILED'].forEach(function (status) {
+      const text = api.bannerText({ status: status, leaveId: 'L1' });
+      assert.ok(text && !han.test(text), lang + ' ' + status + ' 不應含中文：' + text);
+    });
+    assert.ok(!han.test(api.uiText('retryBtn')) && !han.test(api.uiText('queued')));
+  });
+  context.currentLang = 'TH';
+  assert.match(api.bannerText({ status: 'SUBMITTED', leaveId: 'L1' }), /L1/);
+});
+
+test('EB-29 v6：改日期時 X（特休可用）維持顯示，Y（本次）先顯示計算中，等後端回來再換成新數字', async function () {
+  const { context, state } = host();
+  state.available = 40;
+  state.requestHours = 8;
+  state.draft = { draftId: 'LD-21', version: 21, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-25' } };
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 8 HR/);
+  state.requestHours = 16;
+  context.$('endDate').value = '2026-11-26';
+  context.$('endDate').dispatchEvent({ type: 'change' });
+  const during = context.$('leaveTypeRequiredHint').textContent;
+  assert.match(during, /特休可用 40 HR／本次 計算中/, '改日期當下就標示計算中，不顯示舊的 8 HR：' + during);
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 16 HR/);
+});
+
+test('EB-29 v6：同一份草稿再開一次時，上次判斷的 X／Y 不會先消失（不閃爍）', async function () {
+  const { context, state } = host();
+  state.available = 40;
+  state.requestHours = 8;
+  state.draft = { draftId: 'LD-22', version: 22, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-25' } };
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /本次 8 HR/);
+  const seen = [];
+  const sel = context.$('leaveTypeRequiredHint');
+  const timer = setInterval(function () { seen.push(sel.textContent); }, 0);
+  await context.p5a108LoadDraft_(true);
+  clearInterval(timer);
+  seen.push(sel.textContent);
+  assert.ok(seen.every(function (text) { return /特休可用 40 HR／本次 8 HR/.test(text); }), '重開過程每個時間點都有 X／Y：' + JSON.stringify(seen.slice(0, 5)));
+});
+
+test('EB-29 v6：送出狀態橫幅的插入位置是頂端返回列（rc2InnerTopbar）之後（原始碼檢查；瀏覽器實測見 DIAG_v6.md）', function () {
+  const source = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'ess-20261214-leave-draft-submit', 'leave-draft-submit.js'), 'utf8');
+  assert.match(source, /topbar\.nextSibling : \(host\.firstChild \|\| null\)/);
+  assert.equal(/host\.insertBefore\(banner, host\.firstChild \|\| null\)/.test(source), false);
+});
