@@ -1,3 +1,46 @@
+## 2026-12-14｜請假草稿／送出佇列：Backend Production @195 ＋ LIFF leave-draft-submit v5；UI 驗收 bot R29 第 6、7 輪第 1～4 項 PASS（附註記）
+
+- 記錄性質：現況補登（docs-only）。本條目是狀態紀錄，不是驗收結論或上線核准；不代表 ACCEPT、FINAL_QA_PASS、RELEASE_READY 或 PRODUCTION_READY。
+- 授權：Mike 於 2026-12-14 在 ESS 建置 bot 聊天中直接同意更新 handoff／CURRENT_STATE，記錄 @195 加 v5 的現況，並以 PR 方式處理。
+
+### 後端（nooneknows70/abis-ess-backend）
+- Production deployment `AKfycbxWYmfV…kiweR` = `@195`，對應 backend main `5671d2bce8620dac6187413f75289f2b029a6887`（PR #245，請假送出改為可追蹤佇列，並在最終核准時通知員工）。
+- 2026-12-14 14:41（Asia/Taipei）由 `@194`（main `973fd2c`）切換到 `@195`。
+- 後端回退：`clasp deploy -V 194`（同一 deployment id）。
+- 請假 trigger（`adminPerf1ProcessNotifyOutbox` 每 5 分鐘、`leaveSubmitRetryQueued` 每 10 分鐘）：撰寫本條目時尚未安裝；Mike 已授權安裝，安裝作業安排中，安裝結果待確認後另行補登。
+
+### LIFF（nooneknows70/abis-ess-liff）請假草稿腳本
+- 腳本：`assets/ess-20261214-leave-draft-submit/leave-draft-submit.js`。
+- 版本鏈（皆為 main 上的合併 commit，Asia/Taipei）：
+  - #54 `c4bf523`（14:36）：請假草稿送出佇列＋假別檢查
+  - #55 v1 `ad12a0f`（15:52）：登入 bootstrap 後補填假別／代理人清單（未解決問題）
+  - #56 v2 `95a2c55`（16:19）：修正登入時 RPC 競態導致 homeBootstrap 被丟棄
+  - #57 v3 `52163b0`（17:22）：加快預設假別、保留申請型態、保護存檔中的草稿修改
+  - #58 v4 `b44c03a`（18:17）：還原的 ANNUAL／PERSONAL 視為系統預設（第 5 輪 HOLD，預設被「清空＝手動」鎖住）
+  - #59 v5 `e22654f`（19:01）：清空／空白假別不再擋住系統預設
+- 現行版本：v5 `e22654f1e96e5719f17a17fc2de4c5f11b1ccb20`；19:02（Asia/Taipei）確認 GitHub Pages 已更新，線上檔案 SHA-256 `45790a1d115d576cf7aedf8aad4aac26b286db38ae71004150618062defaf978`。
+- 前端正式 Release Set 維持 `V153`（`ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153`）；LIFF 版號不跟著後端跳，本次未修改 `ABIS_ESS_RELEASE_MANIFEST.json`。
+- LIFF 回退：revert `e22654f` 回到 v4（`b44c03a`）；再 revert `b44c03a` 回到 v3（`52163b0`），依序 `52163b0`→v2、`95a2c55`→v1、`ad12a0f`→#54；revert 一律走 PR，合併需 Mike 核准。
+
+### UI 驗收 bot R29 重驗（後端 @195＋LIFF v5）
+- 第 6 輪（第一個驗收帳號）與第 7 輪（第二個測試帳號，泰文介面）：第 1～4 項 PASS，附下列註記。這是驗收 bot 的結果，不是 ACCEPT 或上線核准。
+- 事假分支已驗證：特休可用 X=0、本次 Y=264 小時，預設為事假。
+- 真實送出測試：一張申請（代號 F4DD）送出成功，之後已由 app 撤回；沒有殘留草稿。
+
+### 已知小問題（不影響功能）
+- 排入 v6（只改 LIFF）：
+  1. 重開表單時 X／Y 小時提示會先消失幾秒再出現。
+  2. 日期改成單日後，Y 超過 15 秒才更新。
+  3. 泰文介面的「已送出」未翻譯。
+- 調查中（先確認原因再修正）：
+  1. 系統預設要 11～25 秒才出現。
+  2. 桌面寬度第一次開表單時看不到返回鈕 `#rc2InnerBackBtn`（從首頁重開正常）。
+- EB-30（把 getLeaveDraft 併入 homeBootstrap）：已分析，目前不採用。
+
+### 邊界
+- 本次只補登 markdown SSOT 日誌；不改程式、不改 Manifest、不部署、不寫入正式資料、不安裝 trigger、不發送通知。
+- 合併、部署、Production 與正式資料寫入仍需 Mike 在 ESS 建置 bot 聊天中明確核准。
+
 ## 2026-11-07｜HRLB V1.1.2 B10601 recovery operator PASS
 
 - Gate: `HRLB_V1_1_2_UI_RECOVERY_FINAL_VERIFY_PASS`; ChatGPT independent acceptance pending, issues remain open.
