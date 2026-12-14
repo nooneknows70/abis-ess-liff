@@ -791,6 +791,29 @@
     return local;
   }
 
+  function leaveListsStale_() {
+    if (!homeData || !homeData.canSubmitLeave) return false;
+    var codes = leaveTypeCodes_();
+    if (!codes.length) return false;
+    var sel = el_('leaveType');
+    if (!sel || !sel.options) return false;
+    for (var i = 0; i < codes.length; i++) if (!optionExists_(sel, codes[i])) return true;
+    return false;
+  }
+  // EB-29: a password login starts from the login shell home (leaveTypes:[],
+  // proxyCandidates:[]); homeBootstrap later replaces homeData without calling
+  // fillLeaveTypes/fillProxyCandidates. Refill the lists once real data exists.
+  function refillLeaveLists_(reason) {
+    if (!leaveListsStale_()) return false;
+    try { if (typeof fillLeaveTypes === 'function') fillLeaveTypes(); } catch (ignore) {}
+    try { if (typeof fillProxyCandidates === 'function') fillProxyCandidates(); } catch (ignore) {}
+    var form = el_('leaveForm');
+    var visible = form && form.classList && !form.classList.contains('hide');
+    if (visible && reason === 'bootstrap' && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+      if (typeof p5a108LoadDraft_ === 'function') { try { p5a108LoadDraft_(false); } catch (ignore) {} }
+    }
+    return true;
+  }
   function wrap(name, next) {
     var base = global[name];
     if (typeof base !== 'function') return;
@@ -962,6 +985,7 @@
     });
     wrap('showLeaveForm', function (base) {
       return function () {
+        refillLeaveLists_('open');
         var result = base.apply(this, arguments);
         bindFields_();
         syncGate_();
@@ -975,6 +999,13 @@
         bindFields_();
         syncGate_();
         resumeQueue_();
+        return result;
+      };
+    });
+    wrap('perf3ApplyBootstrap_', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        refillLeaveLists_('bootstrap');
         return result;
       };
     });
