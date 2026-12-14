@@ -37,6 +37,7 @@
   var PERSONAL = 'PERSONAL';
   var HOURS_PER_FULL_DAY = 8;
   var QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var SUBMITTED_SHOW_MS = 10 * 60 * 1000; // EB-29 v7: a finished submit is a notice, not a permanent banner
   var LEAVE_FIELDS = [
     'leaveTypeCode', 'applicationType', 'startDate', 'endDate', 'startTime', 'endTime',
     'proxyEmployeeId', 'handover', 'reason', 'attachmentUrl', 'emergency'
@@ -96,13 +97,17 @@
   }
   function defaultHintDetail_(code) {
     var d = lastDecision;
-    if (!d || d.code !== code || d.available == null || d.requested == null) return '';
+    if (!d || d.code !== code || d.available == null) return '';
+    if (d.requested == null && !d.failed) return '';
     if (d.employeeId && d.employeeId !== employeeId_()) return '';
-    var a = round2_(d.available), r = round2_(d.requested);
+    var a = round2_(d.available);
+    var r = d.requested == null ? null : round2_(d.requested);
     var pending = d.sig !== undefined && d.sig !== defaultSig_();
-    if (lang_() === 'VI') return ' (phep nam con ' + a + ' gio / don nay ' + (pending ? 'dang tinh...' : r + ' gio') + ')';
-    if (lang_() === 'TH') return ' (ลาพักร้อนคงเหลือ ' + a + ' ชม. / ครั้งนี้ ' + (pending ? 'กำลังคำนวณ…' : r + ' ชม.') + ')';
-    return '（特休可用 ' + a + ' HR／本次 ' + (pending ? '計算中…' : r + ' HR') + '）';
+    // EB-29 v7: when the last re-check failed for these inputs (e.g. a half-shift the backend
+    // could not price) X stays and Y shows a dash; the status line carries the reason.
+    if (lang_() === 'VI') return ' (phep nam con ' + a + ' gio / don nay ' + (pending ? 'dang tinh...' : (r == null ? '—' : r + ' gio')) + ')';
+    if (lang_() === 'TH') return ' (ลาพักร้อนคงเหลือ ' + a + ' ชม. / ครั้งนี้ ' + (pending ? 'กำลังคำนวณ…' : (r == null ? '—' : r + ' ชม.')) + ')';
+    return '（特休可用 ' + a + ' HR／本次 ' + (pending ? '計算中…' : (r == null ? '—' : r + ' HR')) + '）';
   }
   // EB-29 v6: UI strings of the submit queue (banner, toasts, dialogs). VI/TH reuse the
   // bundle's NET_I18N (nt) where a key exists, otherwise the local table below.
@@ -113,6 +118,13 @@
     failedTitle: { ZH: '失敗', VI: 'Gửi thất bại', TH: 'ส่งไม่สำเร็จ' },
     retryHint: { ZH: '請再試一次', VI: 'Vui lòng thử lại', TH: 'โปรดลองอีกครั้ง' },
     retryBtn: { ZH: '再試一次', VI: 'Thử lại', TH: 'ลองอีกครั้ง' },
+    statusSubmitted: { ZH: '已送出', VI: 'Đã gửi', TH: 'ส่งแล้ว' },
+    statusQueued: { ZH: '排隊中', VI: 'Đang xếp hàng', TH: 'อยู่ในคิว' },
+    statusProcessing: { ZH: '處理中', VI: 'Đang xử lý', TH: 'กำลังดำเนินการ' },
+    statusFailed: { ZH: '失敗', VI: 'Thất bại', TH: 'ไม่สำเร็จ' },
+    confirmCancel: { ZH: '取消', VI: 'Hủy', TH: 'ยกเลิก' },
+    confirmWithdraw: { ZH: '確定撤回', VI: 'Xác nhận rút', TH: 'ยืนยันถอน' },
+    closeViewer: { ZH: '關閉', VI: 'Đóng', TH: 'ปิด' },
     queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' }
   };
   function uiText_(key) {
@@ -394,8 +406,17 @@
         return null;
       }
       if (parsed.employeeId && employeeId_() && String(parsed.employeeId) !== employeeId_()) return null;
+      if (String(parsed.status || '').toUpperCase() === 'SUBMITTED'
+          && Date.now() - Number(parsed.updatedAt || parsed.createdAt || 0) > SUBMITTED_SHOW_MS) {
+        clearQueue_();
+        return null;
+      }
       return sanitizeQueue_(parsed);
     } catch (ignore) { return null; }
+  }
+  function clearQueue_() {
+    storageRemove_(QUEUE_KEY);
+    if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
   }
   function writeQueue_(row) {
     storageSet_(QUEUE_KEY, JSON.stringify(sanitizeQueue_(row)));
@@ -478,6 +499,60 @@
     if (typeof toggleTimeFields === 'function') {
       try { toggleTimeFields(); } catch (ignore) {}
     }
+  }
+  // EB-29 v7: the bundle's statusLabel() only knows the business statuses (待主管 ...), so a
+  // raw queue status such as SUBMITTED was shown untranslated in the success toast.
+  function queueStatusText_(code) {
+    var c = String(code || '').toUpperCase();
+    var key = { SUBMITTED: 'statusSubmitted', QUEUED: 'statusQueued', SENDING: 'statusQueued', PROCESSING: 'statusProcessing', FAILED: 'statusFailed' }[c];
+    return key ? uiText_(key) : String(code || '');
+  }
+  function submittedFake_(rec) {
+    var h = rec && rec.hours;
+    if (h === undefined || h === null || h === '' || !isFinite(Number(h))) {
+      var est = estimateRequestedHours(rec && rec.leave);
+      h = est > 0 ? est : '—';
+    }
+    var status = rec && rec.serverStatus ? rec.serverStatus : queueStatusText_(rec && rec.status);
+    return { leaveId: rec && rec.leaveId, status: status, hours: h };
+  }
+  // EB-29 v7: static dialog/button text that ships untranslated in the HTML shell.
+  function translateStaticText_() {
+    try {
+      var pairs = [['p4a14ConfirmCancel', 'confirmCancel'], ['p4a14ConfirmOk', 'confirmWithdraw']];
+      for (var i = 0; i < pairs.length; i++) {
+        var node = el_(pairs[i][0]);
+        if (node) node.textContent = uiText_(pairs[i][1]);
+      }
+      if (document.querySelector) {
+        var closeBtn = document.querySelector('button[onclick="p5a110CloseViewer_()"]');
+        if (closeBtn) closeBtn.textContent = uiText_('closeViewer');
+      }
+    } catch (ignore) {}
+  }
+  // EB-29 v7 (item 5): the bundle shows the inner top bar (and its back button) only while
+  // body has 'inner-view' (CSS: .rc2-inner-topbar{display:none}; body.inner-view .rc2-inner-topbar
+  // {display:grid}). hf9's call() wrapper runs paintShell() on every home/homeBootstrap request
+  // (and retry), and enterApp() does the same: both do body.remove('inner-view') + add('home-view')
+  // while the leave form is open, and rc2UpdateInnerBar_ only watches section classes, not body.
+  // Result: the bar is display:none, bbox null, with no inline style. Put it back.
+  function ensureInnerView_() {
+    try {
+      var body = document.body, form = el_('leaveForm'), app = el_('app');
+      if (!body || !body.classList || !form || !form.classList || !app || !app.classList) return false;
+      if (form.classList.contains('hide') || app.classList.contains('hide')) return false;
+      if (body.classList.contains('inner-view') && !body.classList.contains('home-view')) return false;
+      body.classList.remove('home-view');
+      body.classList.add('inner-view');
+      if (typeof rc2UpdateInnerBar_ === 'function') rc2UpdateInnerBar_();
+      return true;
+    } catch (ignore) { return false; }
+  }
+  var innerGuard = false;
+  function installInnerViewGuard_() {
+    if (innerGuard || typeof MutationObserver !== 'function' || !document.body) return;
+    innerGuard = true;
+    new MutationObserver(function () { ensureInnerView_(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
   function bannerText_(rec) {
     var status = String(rec && rec.status || '').toUpperCase();
@@ -594,7 +669,12 @@
     ensurePlaceholder_(sel);
     if (!decision.code && before && pick.source === 'system' && optionExists_(sel, before)
         && (decision.reason === 'RPC_ERROR' || reason === 'restore')) {
-      lastDecision = null;
+      if (lastDecision && lastDecision.code === before && lastDecision.available != null
+          && (!lastDecision.employeeId || lastDecision.employeeId === employeeId_())) {
+        lastDecision = { code: before, available: lastDecision.available, requested: null, sig: sigAtRequest, employeeId: employeeId_(), failed: true };
+      } else {
+        lastDecision = null;
+      }
       syncGate_();
       if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(recheckFailText_(decision.error), 'warning');
       return false;
@@ -617,6 +697,7 @@
     pick.employeeId = employeeId_();
     writePick_();
     syncGate_();
+    if (defaultSig_() !== sigAtRequest) scheduleDefault_('hours'); // EB-29 v7: setLeaveType_ rebuilt applicationType
     if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(decision.hint || defaultHint_(decision.code), '');
     if ((before !== decision.code || reason === 'new' || reason === 'blank-draft') && typeof message === 'function') {
       message((decision.hint || defaultHint_(decision.code)) + defaultHintDetail_(decision.code), 'warning');
@@ -688,7 +769,10 @@
       var items = normalizeStatusList_(res);
       var hit = null;
       for (var i = 0; i < items.length; i++) {
-        if (!requestId || (items[i] && items[i].requestId === requestId)) { hit = items[i]; break; }
+        // EB-29 v7: with no request id (fresh login) only adopt a request still in flight; the
+        // server list is the newest 20 rows, so a finished/withdrawn one is history, not a banner.
+        var itemStatus = String(items[i] && items[i].status || '').toUpperCase();
+        if (requestId ? (items[i] && items[i].requestId === requestId) : (itemStatus === 'QUEUED' || itemStatus === 'PROCESSING')) { hit = items[i]; break; }
       }
       if (!hit) return readQueue_();
       var local = readQueue_() || {};
@@ -876,7 +960,7 @@
         pick.code = '';
         storageRemove_(PICK_KEY);
         clearBlank_();
-        var fake = { leaveId: rec.leaveId, status: rec.serverStatus || rec.status, hours: rec.hours };
+        var fake = submittedFake_(rec);
         if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
           await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
         } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
@@ -1054,6 +1138,8 @@
     if (installed) return api;
     installed = true;
     ensureStyle_();
+    installInnerViewGuard_();
+    translateStaticText_();
     var saved = readPick_();
     if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
 
@@ -1336,10 +1422,18 @@
         syncGate_();
       };
     });
+    wrap('setLanguage', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        translateStaticText_();
+        return result;
+      };
+    });
     wrap('showLeaveForm', function (base) {
       return function () {
         refillLeaveLists_('open');
         var result = base.apply(this, arguments);
+        ensureInnerView_();
         ensureFullHome_();
         bindFields_();
         syncGate_();
@@ -1352,6 +1446,9 @@
         var result = base.apply(this, arguments);
         bindFields_();
         syncGate_();
+        installInnerViewGuard_();
+        ensureInnerView_();
+        translateStaticText_();
         // EB-29 v2: do not issue an RPC inside the login -> enterApp step; an RPC
         // there races the PERF7 login-session bind, which bumps PERF3 load seqs
         // and makes the in-flight homeBootstrap reply be dropped as stale.
@@ -1363,6 +1460,16 @@
       return function () {
         var result = base.apply(this, arguments);
         refillLeaveLists_('bootstrap');
+        return result;
+      };
+    });
+    wrap('withdrawLeave', function (base) {
+      return async function (leaveId) {
+        var result = await base.apply(this, arguments);
+        try {
+          var q = readQueue_();
+          if (q && q.status === 'SUBMITTED' && q.leaveId && String(q.leaveId) === String(leaveId)) clearQueue_();
+        } catch (ignore) {}
         return result;
       };
     });
@@ -1423,6 +1530,11 @@
     interpretBalance: interpretBalance_,
     bannerText: bannerText_, // EB-29 v6: exposed for tests
     uiText: uiText_,
+    submittedFake: submittedFake_, // EB-29 v7: exposed for tests
+    queueStatusText: queueStatusText_,
+    ensureInnerView: ensureInnerView_,
+    translateStaticText: translateStaticText_,
+    readQueue: readQueue_,
     isUnknownAction: isUnknownAction_,
     mapLeaveTypeError: mapLeaveTypeError_,
     normalizeStatusList: normalizeStatusList_,

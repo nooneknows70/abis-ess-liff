@@ -813,3 +813,114 @@ test('EB-29 v6：送出狀態橫幅的插入位置是頂端返回列（rc2InnerT
   assert.match(source, /topbar\.nextSibling : \(host\.firstChild \|\| null\)/);
   assert.equal(/host\.insertBefore\(banner, host\.firstChild \|\| null\)/.test(source), false);
 });
+
+
+test('EB-29 v7：改成前半班時後端算不出時數（RPC 失敗），X（特休可用）保留、Y 顯示 —，不再整段括號消失；狀態列仍說明原因', async function () {
+  const { context, state } = host();
+  state.available = 40;
+  state.requestHours = 8;
+  state.draft = { draftId: 'LD-31', version: 31, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-25' } };
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 8 HR/);
+  state.defaultMode = 'throw';
+  state.defaultError = '班別半日時數尚未設定';
+  state.statuses.length = 0;
+  context.$('endDate').value = '2026-11-26';
+  context.$('endDate').dispatchEvent({ type: 'change' });
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 —/, '失敗時保留 X，Y 以 — 表示：' + context.$('leaveTypeRequiredHint').textContent);
+  assert.match(state.statuses[state.statuses.length - 1], /班別半日時數尚未設定/);
+  state.defaultMode = 'ok';
+  state.requestHours = 16;
+  context.$('endDate').value = '2026-11-27';
+  context.$('endDate').dispatchEvent({ type: 'change' });
+  await settle();
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 24 HR|特休可用 40 HR／本次 16 HR/);
+});
+
+test('EB-29 v7：成功提示的狀態碼與時數依語言顯示（SUBMITTED 不再是英文原文，缺時數時不留空）', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const han = /[\u4e00-\u9fff]/;
+  context.currentLang = 'TH';
+  const th = api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', leave: { applicationType: 'FIRST_HALF' } });
+  assert.equal(th.status, 'ส่งแล้ว');
+  assert.equal(th.hours, 4);
+  assert.ok(!han.test(th.status));
+  context.currentLang = 'VI';
+  assert.equal(api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', leave: {} }).status, 'Đã gửi');
+  assert.equal(api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', leave: {} }).hours, '—');
+  context.currentLang = 'ZH';
+  assert.equal(api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', hours: 8, leave: {} }).status, '已送出');
+  assert.equal(api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', serverStatus: '待主管', hours: 8, leave: {} }).status, '待主管', '後端回的業務狀態維持原樣，由 bundle 的 statusLabel 翻譯');
+  assert.equal(api.submittedFake({ leaveId: 'L1', status: 'SUBMITTED', hours: 8, leave: {} }).hours, 8);
+});
+
+test('EB-29 v7：撤回確認框與檢視視窗寫死在 HTML 裡的 取消／確定撤回／關閉 依語言翻譯', function () {
+  const { context, document } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  ['p4a14ConfirmCancel', 'p4a14ConfirmOk'].forEach(function (id) {
+    const node = document.createElement('button');
+    node.id = id;
+    node.textContent = id === 'p4a14ConfirmOk' ? '確定撤回' : '取消';
+    document.body.appendChild(node);
+  });
+  context.currentLang = 'TH';
+  api.translateStaticText();
+  assert.equal(context.$('p4a14ConfirmCancel').textContent, 'ยกเลิก');
+  assert.equal(context.$('p4a14ConfirmOk').textContent, 'ยืนยันถอน');
+  context.currentLang = 'VI';
+  api.translateStaticText();
+  assert.equal(context.$('p4a14ConfirmOk').textContent, 'Xác nhận rút');
+  context.currentLang = 'ZH';
+  api.translateStaticText();
+  assert.equal(context.$('p4a14ConfirmOk').textContent, '確定撤回');
+});
+
+test('EB-29 v7：已送出超過 10 分鐘的本機紀錄不再顯示成橫幅（登入後殘留舊假單）；進行中的紀錄不受影響', function () {
+  const { context, storage } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const row = function (status, ageMs) {
+    return JSON.stringify({ requestId: 'R-' + status, status: status, leaveId: 'F4DD', employeeId: '', createdAt: Date.now() - ageMs, updatedAt: Date.now() - ageMs, leave: {} });
+  };
+  storage.set('abis_leave_submit_queue_v1', row('SUBMITTED', 60 * 60 * 1000));
+  assert.equal(api.readQueue(), null);
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '過期的已送出紀錄會被清掉');
+  storage.set('abis_leave_submit_queue_v1', row('SUBMITTED', 60 * 1000));
+  assert.equal(api.readQueue().status, 'SUBMITTED');
+  storage.set('abis_leave_submit_queue_v1', row('QUEUED', 60 * 60 * 1000));
+  assert.equal(api.readQueue().status, 'QUEUED');
+});
+
+test('EB-29 v7：登入後沒有本機紀錄時，伺服器最新一筆已完成／已撤回的假單不會被撿回來當橫幅；只接手進行中的', async function () {
+  const { context, state, storage } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  state.status = function () { return { requests: [{ requestId: 'OLD', status: 'SUBMITTED', leaveId: 'F4DD' }] }; };
+  storage.delete('abis_leave_submit_queue_v1');
+  await api.resume();
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '已完成的舊紀錄不寫入本機');
+  const second = host();
+  second.state.status = function () { return { requests: [{ requestId: 'OLD', status: 'SUBMITTED', leaveId: 'F4DD' }, { requestId: 'NEW', status: 'PROCESSING', leaveId: '' }] }; };
+  await second.context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  assert.equal(JSON.parse(second.storage.get('abis_leave_submit_queue_v1')).requestId, 'NEW');
+});
+
+test('EB-29 v7：開著請假表單時 body 被改回 home-view（bundle 的 paintShell／enterApp），頂端返回列的 inner-view 會被補回；表單關閉或已登出時不動', function () {
+  const { context, document } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const body = document.body;
+  body.classList.add('home-view');
+  assert.equal(api.ensureInnerView(), true);
+  assert.equal(body.classList.contains('inner-view'), true);
+  assert.equal(body.classList.contains('home-view'), false);
+  assert.equal(api.ensureInnerView(), false, '已經正確時不重複動作');
+  body.classList.remove('inner-view');
+  body.classList.add('home-view');
+  context.$('leaveForm').classList.add('hide');
+  assert.equal(api.ensureInnerView(), false, '表單關閉（回首頁）時不補');
+  context.$('leaveForm').classList.remove('hide');
+  context.$('app').classList.add('hide');
+  assert.equal(api.ensureInnerView(), false, 'app 隱藏（登出／登入頁）時不補');
+  assert.equal(body.classList.contains('inner-view'), false);
+});
