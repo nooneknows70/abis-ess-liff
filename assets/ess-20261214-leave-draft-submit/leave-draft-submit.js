@@ -1,0 +1,1065 @@
+/**
+ * 請假草稿假別預設與可恢復送出。
+ *
+ * 這不是新的正式 Release Set。正式版維持 V153，本檔不進
+ * ABIS_ESS_RELEASE_MANIFEST.json。後端 Index.html 必須在
+ * leave-submit-hf3r1.js 之後載入本檔，行為才會生效。
+ *
+ * 已對齊後端 Draft PR #245（cursor/leave-submit-queue-08e6）。
+ * 假別代碼：ANNUAL＝特休、PERSONAL＝事假。
+ *
+ * leaveDefaultType（唯讀）輸入 startDate、endDate、applicationType、
+ * startTime、endTime（另帶既有 sessionToken）。輸出用
+ * suggestedLeaveTypeCode 當預設。annualAvailableHours 已扣待核准預占，
+ * 不減 annualReservedHours。呼叫失敗或未知 action 時不帶預設、維持空白、
+ * 送出鍵不能按。不讀登入殼或 FAST4 部分首頁的 annualBalance.available。
+ *
+ * leaveSubmitEnqueue 業務失敗是 ok:true 且 status:"FAILED"（call 會解開
+ * data，不是丟例外）。同一 requestId 已成功回同一張假單。已失敗但內容
+ * 不同是 ok:false、REQUEST_PAYLOAD_CONFLICT，下一筆改用新的 requestId。
+ * 同內容重試或查狀態才沿用舊 requestId。
+ * leaveSubmitStatus 輸出 { requests: [...] }。省略 requestId 時後端回
+ * 該員工最近 20 筆；指定且仍在佇列超過 90 秒時，後端會先跑完再回。
+ * 佇列紀錄不存 session、PIN、token。
+ */
+(function (global) {
+  'use strict';
+
+  var PICK_KEY = 'abis_leave_type_pick_v1';
+  var QUEUE_KEY = 'abis_leave_submit_queue_v1';
+  var ANNUAL = 'ANNUAL';
+  var PERSONAL = 'PERSONAL';
+  var HOURS_PER_FULL_DAY = 8;
+  var QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var LEAVE_FIELDS = [
+    'leaveTypeCode', 'applicationType', 'startDate', 'endDate', 'startTime', 'endTime',
+    'proxyEmployeeId', 'handover', 'reason', 'attachmentUrl', 'emergency'
+  ];
+  var QUEUE_FIELDS = [
+    'requestId', 'draftId', 'draftVersion', 'leave', 'status', 'leaveId', 'errorCode',
+    'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed'
+  ];
+  var ERROR_TEXT = {
+    LEAVE_TYPE_REQUIRED: '請選擇假別',
+    LEAVE_TYPE_INVALID: '假別不存在或未啟用',
+    DRAFT_INACTIVE: '請假草稿已失效，請重新載入',
+    DRAFT_VERSION_CONFLICT: '請假草稿已有較新的版本，請重新載入後再送出',
+    REQUEST_PAYLOAD_CONFLICT: '此送出要求已結束，請重新送出'
+  };
+
+  var pick = { source: '', code: '', draftId: '', employeeId: '' };
+  var defaultSeq = 0;
+  var requestSeq = 0;
+  var defaultTimer = null;
+  var submitFlight = null;
+  var installed = false;
+  var polling = false;
+
+  function lang_() {
+    return typeof currentLang === 'string' ? currentLang : 'ZH';
+  }
+  function requiredText_() {
+    if (lang_() === 'VI') return 'Vui lòng chọn loại nghỉ';
+    if (lang_() === 'TH') return 'โปรดเลือกประเภทการลา';
+    return '請選擇假別';
+  }
+  function placeholderText_() {
+    if (lang_() === 'VI') return 'Chọn';
+    if (lang_() === 'TH') return 'เลือก';
+    return '請選擇';
+  }
+  function defaultHint_(code) {
+    if (lang_() === 'VI') return code === PERSONAL ? 'Đã chọn sẵn nghỉ việc riêng, vui lòng xác nhận' : 'Đã chọn sẵn phép năm, vui lòng xác nhận';
+    if (lang_() === 'TH') return code === PERSONAL ? 'ตั้งค่าเริ่มต้นเป็นลากิจแล้ว โปรดยืนยันประเภทการลา' : 'ตั้งค่าเริ่มต้นเป็นลาพักร้อนแล้ว โปรดยืนยันประเภทการลา';
+    return code === PERSONAL ? '已預設為事假，請確認假別' : '已預設為特休，請確認假別';
+  }
+  function el_(id) {
+    try {
+      if (typeof $ === 'function') return $(id);
+    } catch (ignore) {}
+    return document.getElementById(id);
+  }
+  function token_() {
+    return typeof sessionToken === 'undefined' ? '' : String(sessionToken || '');
+  }
+  function employeeId_() {
+    var id = '';
+    try {
+      id = homeData && homeData.employee && homeData.employee.id || '';
+    } catch (ignore) {}
+    if (!id && typeof rememberedEmployeeId === 'string') id = rememberedEmployeeId;
+    return String(id || '').toUpperCase();
+  }
+  function draftId_() {
+    return typeof p5a108DraftId === 'undefined' ? '' : String(p5a108DraftId || '');
+  }
+  function draftVersion_() {
+    return typeof p5a108DraftVersion === 'undefined' ? 0 : Number(p5a108DraftVersion || 0);
+  }
+  function selectedCode_() {
+    var sel = el_('leaveType');
+    return sel ? String(sel.value || '').trim() : '';
+  }
+  function round2_(n) { return Math.round(Number(n) * 100) / 100; }
+  function finiteOrNull_(value) {
+    var n = Number(value);
+    return isFinite(n) ? n : null;
+  }
+  function storageGet_(key) {
+    try { return localStorage.getItem(key); } catch (ignore) { return null; }
+  }
+  function storageSet_(key, value) {
+    try { localStorage.setItem(key, value); } catch (ignore) {}
+  }
+  function storageRemove_(key) {
+    try { localStorage.removeItem(key); } catch (ignore) {}
+  }
+
+  function cloneLeave_(leave) {
+    var src = leave || {};
+    var out = {};
+    LEAVE_FIELDS.forEach(function (key) {
+      if (key === 'emergency') out[key] = !!src[key];
+      else out[key] = src[key] == null ? '' : String(src[key]);
+    });
+    return out;
+  }
+  function currentLeave_() {
+    if (typeof currentLeaveDraft === 'function') return cloneLeave_(currentLeaveDraft());
+    return cloneLeave_({
+      leaveTypeCode: selectedCode_(),
+      applicationType: el_('applicationType') && el_('applicationType').value,
+      startDate: el_('startDate') && el_('startDate').value,
+      endDate: el_('endDate') && el_('endDate').value,
+      startTime: el_('startTime') && el_('startTime').value,
+      endTime: el_('endTime') && el_('endTime').value,
+      proxyEmployeeId: el_('proxyId') && el_('proxyId').value,
+      handover: el_('handover') && el_('handover').value,
+      reason: el_('reason') && el_('reason').value,
+      attachmentUrl: el_('attachmentUrl') && el_('attachmentUrl').value,
+      emergency: !!(el_('emergency') && el_('emergency').checked)
+    });
+  }
+  function sameLeave_(a, b) {
+    return JSON.stringify(cloneLeave_(a)) === JSON.stringify(cloneLeave_(b));
+  }
+  function leaveTypeCodes_() {
+    var list = homeData && homeData.leaveTypes;
+    if (!Array.isArray(list)) return [];
+    return list.map(function (item) { return String(item && item.code || '').trim(); }).filter(Boolean);
+  }
+  function optionExists_(sel, code) {
+    if (!code) return false;
+    if (sel && sel.options && sel.options.length) {
+      for (var i = 0; i < sel.options.length; i++) {
+        if (String(sel.options[i].value || '') === code) return true;
+      }
+      return false;
+    }
+    return leaveTypeCodes_().indexOf(code) >= 0;
+  }
+  function hourSpan_(start, end) {
+    var as = String(start || '').match(/^(\d{1,2}):(\d{2})$/);
+    var bs = String(end || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!as || !bs) return 0;
+    var a = Number(as[1]) * 60 + Number(as[2]);
+    var b = Number(bs[1]) * 60 + Number(bs[2]);
+    if (!(b > a)) b += 1440;
+    return (b - a) / 60;
+  }
+  function inclusiveDays_(start, end) {
+    var a = Date.parse(String(start || '') + 'T00:00:00Z');
+    var b = Date.parse(String(end || start || '') + 'T00:00:00Z');
+    if (!isFinite(a) || !isFinite(b) || b < a) return 0;
+    return Math.round((b - a) / 86400000) + 1;
+  }
+  function estimateRequestedHours(leave) {
+    leave = leave || {};
+    var app = String(leave.applicationType || 'FULL').toUpperCase();
+    if (app === 'HOURLY') {
+      var hours = hourSpan_(leave.startTime, leave.endTime);
+      return hours > 0 ? round2_(hours) : null;
+    }
+    if (app === 'FIRST_HALF' || app === 'SECOND_HALF') return 4;
+    if (!leave.startDate) return null;
+    var days = inclusiveDays_(leave.startDate, leave.endDate || leave.startDate);
+    return days > 0 ? round2_(days * HOURS_PER_FULL_DAY) : null;
+  }
+  function decideDefault(input) {
+    input = input || {};
+    if (input.balanceStatus !== 'OK' || input.annualAvailableHours == null || !isFinite(Number(input.annualAvailableHours))) {
+      return { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
+    }
+    var available = Number(input.annualAvailableHours);
+    var requested = input.requestedHours == null ? null : Number(input.requestedHours);
+    var enough = available > 0 && (requested == null || !(requested > 0) || available + 1e-9 >= requested);
+    if (enough && input.hasAnnual) return { code: ANNUAL, hint: defaultHint_(ANNUAL), reason: 'ANNUAL_ENOUGH' };
+    if (input.hasPersonal) return { code: PERSONAL, hint: defaultHint_(PERSONAL), reason: 'ANNUAL_SHORT' };
+    return { code: '', hint: requiredText_(), reason: 'NO_CANDIDATE' };
+  }
+
+  function interpretBalance_(home) {
+    if (!home || home.__fast4Partial || home.loginShell) return { status: 'UNAVAILABLE', available: null, annualOffered: true };
+    var bal = home.annualBalance;
+    if (!bal) return { status: 'UNAVAILABLE', available: null, annualOffered: true };
+    var confirmed = String(bal.hrConfirmed || '');
+    if (confirmed === '無台帳' || confirmed === 'DEFERRED' || !confirmed) return { status: 'UNAVAILABLE', available: null, annualOffered: true };
+    if (confirmed === '不適用') return { status: 'OK', available: 0, annualOffered: false };
+    var available = finiteOrNull_(bal.available);
+    if (available == null) available = finiteOrNull_(bal.remainingHours);
+    if (available == null) available = finiteOrNull_(bal.requestableHours);
+    if (available == null && bal['可再申請HR'] != null) available = finiteOrNull_(bal['可再申請HR']);
+    if (available == null) return { status: 'UNAVAILABLE', available: null, annualOffered: true };
+    return { status: 'OK', available: available, annualOffered: true };
+  }
+
+  function isUnknownAction_(err) {
+    var code = String(err && (err.code || err.errorCode) || '').toUpperCase();
+    if (['UNKNOWN_ACTION', 'UNKNOWN_API', 'ACTION_NOT_FOUND', 'UNSUPPORTED_ACTION', 'INVALID_ACTION'].indexOf(code) >= 0) return true;
+    var msg = String(err && err.message || '');
+    if (msg === '不支援的操作') return true;
+    if (/UNKNOWN_ACTION|ACTION_NOT_FOUND|UNSUPPORTED_ACTION/i.test(msg)) return true;
+    if (/未知(的)?(動作|操作)/.test(msg) || /unknown action/i.test(msg)) return true;
+    return false;
+  }
+  function employeeText_(code, serverMessage) {
+    var key = String(code || '').toUpperCase();
+    if (key === 'SUBMIT_FAILED') {
+      var submitted = String(serverMessage || '').trim();
+      return submitted || '送出沒有完成，請再試一次';
+    }
+    if (ERROR_TEXT[key]) return ERROR_TEXT[key];
+    var msg = String(serverMessage || '').trim();
+    if (msg === '請選擇假別' || msg.indexOf('LEAVE_TYPE_REQUIRED') >= 0) return '請選擇假別';
+    if (!key && msg.indexOf('假別不存在或未啟用') >= 0 && !selectedCode_()) return '請選擇假別';
+    if (msg === '假別不存在或未啟用') return msg;
+    return '';
+  }
+  function mapLeaveTypeError_(err) {
+    return employeeText_(err && (err.code || err.errorCode), err && err.message);
+  }
+  function readableFailure_(message, errorCode) {
+    var mapped = employeeText_(errorCode, message);
+    if (mapped) return mapped;
+    var text = String(message || '').trim();
+    if (!text || /session|token|pin|password/i.test(text)) return '送出沒有完成，請再試一次';
+    return text.slice(0, 180);
+  }
+
+  function readPick_() {
+    try {
+      var parsed = JSON.parse(storageGet_(PICK_KEY) || 'null');
+      if (!parsed || parsed.employeeId && employeeId_() && parsed.employeeId !== employeeId_()) return null;
+      return parsed;
+    } catch (ignore) { return null; }
+  }
+  function writePick_() {
+    var row = {
+      employeeId: employeeId_(),
+      draftId: String(pick.draftId || ''),
+      source: pick.source === 'manual' ? 'manual' : (pick.source === 'system' ? 'system' : ''),
+      code: String(pick.code || '')
+    };
+    storageSet_(PICK_KEY, JSON.stringify(row));
+  }
+  function sanitizeQueue_(row) {
+    var src = row || {};
+    var out = {};
+    QUEUE_FIELDS.forEach(function (key) {
+      if (src[key] != null) out[key] = src[key];
+    });
+    out.leave = cloneLeave_(src.leave);
+    out.requestId = String(out.requestId || '');
+    out.draftId = String(out.draftId || '');
+    out.draftVersion = Number(out.draftVersion || 0);
+    out.status = String(out.status || '');
+    out.leaveId = String(out.leaveId || '');
+    out.errorCode = String(out.errorCode || '');
+    out.message = String(out.message || '');
+    out.employeeId = String(out.employeeId || '');
+    out.requestClosed = src.requestClosed === true;
+    out.createdAt = Number(out.createdAt || Date.now());
+    out.updatedAt = Number(out.updatedAt || Date.now());
+    delete out.sessionToken;
+    delete out.pin;
+    delete out.accessToken;
+    delete out.idToken;
+    return out;
+  }
+  function readQueue_() {
+    try {
+      var parsed = JSON.parse(storageGet_(QUEUE_KEY) || 'null');
+      if (!parsed || !parsed.requestId) return null;
+      if (Date.now() - Number(parsed.createdAt || 0) > QUEUE_TTL_MS) {
+        storageRemove_(QUEUE_KEY);
+        return null;
+      }
+      if (parsed.employeeId && employeeId_() && String(parsed.employeeId) !== employeeId_()) return null;
+      return sanitizeQueue_(parsed);
+    } catch (ignore) { return null; }
+  }
+  function writeQueue_(row) {
+    storageSet_(QUEUE_KEY, JSON.stringify(sanitizeQueue_(row)));
+  }
+
+  function ensureStyle_() {
+    if (!document.head || document.getElementById('abisLeaveDraftSubmitStyle')) return;
+    var style = document.createElement('style');
+    style.id = 'abisLeaveDraftSubmitStyle';
+    style.textContent = '.leave-type-required-hint{display:inline-block;margin:4px 0 4px 8px;color:#b91c1c;font-weight:700;line-height:1.4}.leave-type-required-hint.hide{display:none!important}#leaveSubmitQueueBanner{margin:8px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.5}#leaveSubmitQueueBanner.failed{background:#fef2f2;color:#991b1b}#leaveSubmitQueueBanner.submitted{background:#ecfdf5;color:#166534}#leaveSubmitQueueBanner.hide{display:none!important}#leaveSubmitQueueRetry{margin-left:8px}';
+    document.head.appendChild(style);
+  }
+  function ensurePlaceholder_(sel) {
+    if (!sel || !sel.options) return;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (String(sel.options[i].value || '') === '') return;
+    }
+    var opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = placeholderText_();
+    if (typeof sel.add === 'function') sel.add(opt, sel.options[0] || null);
+    else if (typeof sel.insertBefore === 'function') sel.insertBefore(opt, sel.firstChild || null);
+  }
+  function ensureHint_() {
+    var sel = el_('leaveType');
+    var hint = el_('leaveTypeRequiredHint');
+    if (!hint) {
+      hint = document.createElement('span');
+      hint.id = 'leaveTypeRequiredHint';
+      hint.className = 'leave-type-required-hint';
+      hint.setAttribute('role', 'status');
+      if (sel && sel.parentNode && typeof sel.parentNode.insertBefore === 'function') sel.parentNode.insertBefore(hint, sel.nextSibling || null);
+      else if (document.body) document.body.appendChild(hint);
+    }
+    return hint;
+  }
+  function syncGate_() {
+    ensureStyle_();
+    var code = selectedCode_();
+    var hint = ensureHint_();
+    var btn = el_('submitLeaveBtn');
+    var locked = !!submitFlight;
+    if (!code) {
+      if (hint) {
+        hint.textContent = requiredText_();
+        if (hint.classList) hint.classList.remove('hide');
+        hint.hidden = false;
+      }
+      if (btn) btn.disabled = true;
+      return;
+    }
+    if (hint) {
+      if (pick.source === 'system' && pick.code === code) {
+        hint.textContent = defaultHint_(code);
+        if (hint.classList) hint.classList.remove('hide');
+        hint.hidden = false;
+      } else {
+        hint.textContent = '';
+        if (hint.classList) hint.classList.add('hide');
+        hint.hidden = true;
+      }
+    }
+    if (btn) btn.disabled = !!locked;
+  }
+  function setLeaveType_(code) {
+    var sel = el_('leaveType');
+    if (!sel) return;
+    ensurePlaceholder_(sel);
+    var appEl = el_('applicationType');
+    var app = appEl ? String(appEl.value || '') : '';
+    sel.value = code;
+    if (code && typeof refreshApplicationModes === 'function') refreshApplicationModes();
+    if (app && appEl) {
+      var found = false;
+      if (appEl.options) {
+        for (var i = 0; i < appEl.options.length; i++) if (appEl.options[i].value === app) found = true;
+      }
+      if (found || !appEl.options || !appEl.options.length) appEl.value = app;
+    }
+    if (typeof toggleTimeFields === 'function') {
+      try { toggleTimeFields(); } catch (ignore) {}
+    }
+  }
+  function bannerText_(rec) {
+    var status = String(rec && rec.status || '').toUpperCase();
+    if (status === 'SUBMITTED') return '已送出' + (rec.leaveId ? ' ' + rec.leaveId : '');
+    if (status === 'FAILED') return '失敗：' + (rec.message || '請再試一次');
+    return '送出中';
+  }
+  function renderBanner_(rec) {
+    ensureStyle_();
+    var banner = el_('leaveSubmitQueueBanner');
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'leaveSubmitQueueBanner';
+      banner.setAttribute('role', 'status');
+      var host = el_('app') || el_('leaveForm') || document.body;
+      if (host && typeof host.insertBefore === 'function') host.insertBefore(banner, host.firstChild || null);
+      else if (document.body) document.body.appendChild(banner);
+    }
+    if (!rec || !rec.status) {
+      if (banner.classList) banner.classList.add('hide');
+      banner.textContent = '';
+      return;
+    }
+    if (banner.classList) banner.classList.remove('hide');
+    banner.className = String(rec.status).toUpperCase() === 'FAILED' ? 'failed' : (String(rec.status).toUpperCase() === 'SUBMITTED' ? 'submitted' : '');
+    banner.id = 'leaveSubmitQueueBanner';
+    banner.textContent = '';
+    var span = document.createElement('span');
+    span.id = 'leaveSubmitQueueText';
+    span.textContent = bannerText_(rec);
+    banner.appendChild(span);
+    var status = String(rec.status).toUpperCase();
+    if (status === 'FAILED' || status === 'SENDING') {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.id = 'leaveSubmitQueueRetry';
+      button.textContent = '再試一次';
+      button.addEventListener('click', function () { api.retry(); });
+      banner.appendChild(button);
+    }
+  }
+
+  function normalizeStatusList_(res) {
+    if (!res) return [];
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res.requests)) return res.requests;
+    if (res.requestId && res.status) return [res];
+    return [];
+  }
+  function newRequestId_() {
+    var uuid = '';
+    try {
+      if (global.crypto && global.crypto.randomUUID) uuid = global.crypto.randomUUID();
+    } catch (ignore) {}
+    requestSeq += 1;
+    if (!uuid) uuid = String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+    return 'WEB-SUBMIT-' + Date.now() + '-' + uuid + '-' + requestSeq;
+  }
+
+  function decisionFromDefaultType_(res) {
+    if (!res || typeof res !== 'object') return { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
+    var code = String(res.suggestedLeaveTypeCode || '').trim();
+    if (code === ANNUAL || code === PERSONAL) return { code: code, hint: defaultHint_(code), reason: 'BACKEND' };
+    if (res.annualAvailableHours == null && res.requestHours == null) {
+      return { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
+    }
+    var codes = leaveTypeCodes_();
+    return decideDefault({
+      balanceStatus: 'OK',
+      annualAvailableHours: Number(res.annualAvailableHours),
+      requestedHours: res.requestHours == null ? null : Number(res.requestHours),
+      hasAnnual: codes.indexOf(ANNUAL) >= 0,
+      hasPersonal: codes.indexOf(PERSONAL) >= 0
+    });
+  }
+  async function resolveDefault_() {
+    var blank = { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
+    if (typeof call !== 'function') return blank;
+    var leave = currentLeave_();
+    try {
+      var res = await call('leaveDefaultType', {
+        sessionToken: token_(),
+        startDate: leave.startDate,
+        endDate: leave.endDate,
+        applicationType: leave.applicationType,
+        startTime: leave.startTime,
+        endTime: leave.endTime
+      });
+      return decisionFromDefaultType_(res);
+    } catch (ignore) {
+      return blank;
+    }
+  }
+  async function applyDefault_(reason) {
+    if (pick.source === 'manual') return false;
+    if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return false;
+    var seq = ++defaultSeq;
+    var before = selectedCode_();
+    var decision = await resolveDefault_();
+    if (seq !== defaultSeq || pick.source === 'manual') return false;
+    var sel = el_('leaveType');
+    if (!sel) return false;
+    ensurePlaceholder_(sel);
+    if (!decision.code || !optionExists_(sel, decision.code)) {
+      sel.value = '';
+      pick.source = '';
+      pick.code = '';
+      syncGate_();
+      if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(requiredText_(), 'warning');
+      return false;
+    }
+    setLeaveType_(decision.code);
+    pick.source = 'system';
+    pick.code = decision.code;
+    pick.draftId = draftId_();
+    pick.employeeId = employeeId_();
+    writePick_();
+    syncGate_();
+    if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(decision.hint || defaultHint_(decision.code), '');
+    if ((before !== decision.code || reason === 'new' || reason === 'blank-draft') && typeof message === 'function') {
+      message(decision.hint || defaultHint_(decision.code), 'warning');
+    }
+    if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
+    if (typeof p5a108SaveDraftNow_ === 'function') {
+      await p5a108SaveDraftNow_(true);
+      if (seq !== defaultSeq) return true;
+      pick.draftId = draftId_();
+      writePick_();
+    }
+    return true;
+  }
+  function scheduleDefault_(reason) {
+    if (pick.source === 'manual') return;
+    clearTimeout(defaultTimer);
+    var wait = typeof ABIS_LEAVE_DEFAULT_DEBOUNCE_MS === 'number' ? ABIS_LEAVE_DEFAULT_DEBOUNCE_MS : 200;
+    defaultTimer = setTimeout(function () { applyDefault_(reason || 'hours'); }, wait);
+  }
+  function onLeaveTypeChange_() {
+    var code = selectedCode_();
+    pick.source = 'manual';
+    pick.code = code;
+    pick.draftId = draftId_();
+    pick.employeeId = employeeId_();
+    writePick_();
+    syncGate_();
+  }
+  function bindFields_() {
+    var type = el_('leaveType');
+    if (type && !type.__abisLeaveTypeBound && type.addEventListener) {
+      type.__abisLeaveTypeBound = true;
+      type.addEventListener('change', onLeaveTypeChange_);
+    }
+    ['startDate', 'endDate', 'startTime', 'endTime', 'applicationType'].forEach(function (id) {
+      var node = el_(id);
+      if (!node || node.__abisLeaveHoursBound || !node.addEventListener) return;
+      node.__abisLeaveHoursBound = true;
+      var fire = function () { scheduleDefault_('hours'); };
+      node.addEventListener('change', fire);
+      node.addEventListener('input', fire);
+    });
+  }
+
+  async function refreshStatus_(requestId) {
+    if (typeof call !== 'function' || !token_()) return readQueue_();
+    try {
+      var payload = { sessionToken: token_() };
+      if (requestId) payload.requestId = requestId;
+      var res = await call('leaveSubmitStatus', payload);
+      var items = normalizeStatusList_(res);
+      var hit = null;
+      for (var i = 0; i < items.length; i++) {
+        if (!requestId || (items[i] && items[i].requestId === requestId)) { hit = items[i]; break; }
+      }
+      if (!hit) return readQueue_();
+      var local = readQueue_() || {};
+      var previous = String(local.status || '');
+      local.requestId = String(hit.requestId || local.requestId || requestId || '');
+      local.status = String(hit.status || local.status || '').toUpperCase();
+      local.leaveId = hit.leaveId || local.leaveId || '';
+      local.errorCode = String(hit.errorCode || hit.code || '');
+      local.message = local.status === 'FAILED' ? readableFailure_(hit.message, local.errorCode) : String(hit.message || '');
+      if (local.errorCode === 'REQUEST_PAYLOAD_CONFLICT') local.requestClosed = true;
+      local.draftId = local.draftId || hit.draftId || '';
+      local.draftVersion = local.draftVersion || Number(hit.draftVersion || 0);
+      local.leave = local.leave || cloneLeave_(hit.leave);
+      local.employeeId = local.employeeId || employeeId_();
+      local.createdAt = local.createdAt || Date.now();
+      local.updatedAt = Date.now();
+      local.hours = hit.hours != null ? hit.hours : local.hours;
+      local.serverStatus = hit.serverStatus || local.serverStatus || '';
+      writeQueue_(local);
+      renderBanner_(readQueue_());
+      if (previous !== 'SUBMITTED' && local.status === 'SUBMITTED' && typeof message === 'function') message('已送出', 'success');
+      return readQueue_();
+    } catch (err) {
+      return readQueue_();
+    }
+  }
+  function pollSoon_(requestId) {
+    if (polling) return;
+    polling = true;
+    var waits = [800, 2000];
+    var index = 0;
+    var step = function () {
+      if (index >= waits.length) { polling = false; return; }
+      var wait = waits[index++];
+      setTimeout(function () {
+        refreshStatus_(requestId).then(function (row) {
+          if (row && (row.status === 'QUEUED' || row.status === 'PROCESSING' || row.status === 'SENDING')) step();
+          else polling = false;
+        });
+      }, wait);
+    };
+    step();
+  }
+  function failRecord_(record, err) {
+    record.status = 'FAILED';
+    record.errorCode = String(err && (err.code || err.errorCode) || '');
+    record.message = readableFailure_(err && err.message, record.errorCode);
+    if (record.errorCode === 'REQUEST_PAYLOAD_CONFLICT') record.requestClosed = true;
+    record.updatedAt = Date.now();
+    writeQueue_(record);
+    renderBanner_(record);
+    if (record.message === '請選擇假別') syncGate_();
+    return record;
+  }
+  function applyEnqueueResult_(record, res) {
+    var status = String(res && res.status || '').toUpperCase();
+    if (['QUEUED', 'PROCESSING', 'SUBMITTED', 'FAILED'].indexOf(status) < 0) status = 'QUEUED';
+    record.status = status;
+    record.leaveId = res && res.leaveId || '';
+    record.errorCode = res && (res.errorCode || res.code) || '';
+    record.hours = res && res.hours;
+    record.serverStatus = res && res.serverStatus || (status === 'SUBMITTED' ? (res && res.leaveStatus || '') : '');
+    record.message = status === 'FAILED' ? readableFailure_(res && res.message, record.errorCode) : '';
+    if (record.errorCode === 'REQUEST_PAYLOAD_CONFLICT') record.requestClosed = true;
+    record.updatedAt = Date.now();
+    writeQueue_(record);
+    renderBanner_(record);
+    if (status === 'QUEUED' || status === 'PROCESSING') pollSoon_(record.requestId);
+    return record;
+  }
+  async function fallbackSubmit_(record) {
+    try {
+      var result = await call('submitLeave', {
+        sessionToken: token_(),
+        leave: record.leave,
+        requestId: record.requestId,
+        draftId: record.draftId,
+        draftVersion: record.draftVersion
+      });
+      record.status = 'SUBMITTED';
+      record.leaveId = result && result.leaveId || '';
+      record.hours = result && result.hours;
+      record.serverStatus = result && result.status || '';
+      record.message = '';
+      record.errorCode = '';
+      record.updatedAt = Date.now();
+      writeQueue_(record);
+      renderBanner_(record);
+      return record;
+    } catch (err) {
+      if (err && err.kind === 'TRANSPORT') {
+        record.status = 'SENDING';
+        record.message = '送出中';
+        record.updatedAt = Date.now();
+        writeQueue_(record);
+        renderBanner_(record);
+        if (typeof p4a13ConfirmSubmitResult_ === 'function') {
+          var recovered = await p4a13ConfirmSubmitResult_(record.requestId, null);
+          if (recovered && recovered.leaveId) {
+            record.status = 'SUBMITTED';
+            record.leaveId = recovered.leaveId;
+            record.hours = recovered.hours;
+            record.serverStatus = recovered.status || '';
+            record.message = '';
+            writeQueue_(record);
+            renderBanner_(record);
+          }
+        }
+        return record;
+      }
+      return failRecord_(record, err);
+    }
+  }
+  async function sendRecord_(record) {
+    writeQueue_(record);
+    renderBanner_(record);
+    try {
+      var result = await call('leaveSubmitEnqueue', {
+        sessionToken: token_(),
+        requestId: record.requestId,
+        draftId: record.draftId,
+        draftVersion: record.draftVersion,
+        leave: record.leave
+      });
+      return applyEnqueueResult_(record, result);
+    } catch (err) {
+      if (isUnknownAction_(err)) return fallbackSubmit_(record);
+      if (err && err.kind === 'TRANSPORT') {
+        record.status = 'SENDING';
+        record.message = '送出中';
+        record.updatedAt = Date.now();
+        writeQueue_(record);
+        renderBanner_(record);
+        await refreshStatus_(record.requestId);
+        return readQueue_() || record;
+      }
+      return failRecord_(record, err);
+    }
+  }
+  async function durableCommit_(ctx) {
+    var existing = readQueue_();
+    if (existing && (existing.status === 'QUEUED' || existing.status === 'PROCESSING' || existing.status === 'SENDING')) {
+      renderBanner_(existing);
+      if (existing.status === 'SENDING') return sendRecord_(existing);
+      await refreshStatus_(existing.requestId);
+      return readQueue_() || existing;
+    }
+    var leave = cloneLeave_(ctx && ctx.leave || currentLeave_());
+    if (!String(leave.leaveTypeCode || '').trim()) {
+      syncGate_();
+      var missing = new Error('請選擇假別');
+      missing.code = 'LEAVE_TYPE_REQUIRED';
+      throw missing;
+    }
+    if (typeof p5a108FlushDraft_ === 'function') {
+      var ready = await p5a108FlushDraft_();
+      if (!ready) {
+        var syncErr = new Error(typeof p5a108DraftText_ === 'function' ? p5a108DraftText_('saveFail') : '草稿尚未同步');
+        throw syncErr;
+      }
+      leave = cloneLeave_(currentLeave_());
+    }
+    existing = readQueue_();
+    var reuse = !!(existing && !existing.requestClosed && existing.status === 'FAILED' && sameLeave_(existing.leave, leave));
+    var record = sanitizeQueue_({
+      requestId: reuse ? existing.requestId : newRequestId_(),
+      draftId: draftId_(),
+      draftVersion: draftVersion_(),
+      leave: leave,
+      status: 'SENDING',
+      leaveId: '',
+      errorCode: '',
+      message: '',
+      createdAt: reuse && existing.createdAt ? existing.createdAt : Date.now(),
+      updatedAt: Date.now(),
+      employeeId: employeeId_()
+    });
+    return sendRecord_(record);
+  }
+  function startDurable_(ctx) {
+    if (submitFlight) return submitFlight;
+    submitFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
+      if (rec && rec.status === 'SUBMITTED' && ctx && ctx.fromUser) {
+        pick.source = '';
+        pick.code = '';
+        storageRemove_(PICK_KEY);
+        var fake = { leaveId: rec.leaveId, status: rec.serverStatus || rec.status, hours: rec.hours };
+        if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
+          await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
+        } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
+          await p4a13FinishSubmitSuccess_(fake, ctx.op, rec.requestId, false);
+        }
+      } else if (rec && rec.status === 'FAILED') {
+        if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+        if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_('失敗', rec.message || '請再試一次', '');
+        if (typeof message === 'function') message('失敗：' + (rec.message || '請再試一次'), 'warning');
+      } else if (rec && ctx && ctx.fromUser) {
+        if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+        if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_('送出中', '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', '');
+        if (typeof message === 'function') message('送出中', 'warning');
+      }
+        return rec;
+      }).catch(function (err) {
+        var mapped = mapLeaveTypeError_(err) || (err && err.message) || requiredText_();
+        if (typeof message === 'function') message(mapped, 'warning');
+        if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+        if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+        return null;
+      }).finally(function () {
+      submitFlight = null;
+      syncGate_();
+    });
+    syncGate_();
+    return submitFlight;
+  }
+  function retry() {
+    var existing = readQueue_();
+    if (!existing || existing.status === 'SUBMITTED') return Promise.resolve(existing);
+    if (submitFlight) return submitFlight;
+    submitFlight = sendRecord_(existing).finally(function () {
+      submitFlight = null;
+      syncGate_();
+    });
+    return submitFlight;
+  }
+  async function resumeQueue_() {
+    var local = readQueue_();
+    if (!local) {
+      if (token_() && typeof call === 'function') await refreshStatus_('');
+      return readQueue_();
+    }
+    renderBanner_(local);
+    await refreshStatus_(local.requestId);
+    local = readQueue_();
+    if (local && local.status === 'SENDING') return retry();
+    return local;
+  }
+
+  function wrap(name, next) {
+    var base = global[name];
+    if (typeof base !== 'function') return;
+    global[name] = next(base);
+  }
+
+  function install() {
+    if (installed) return api;
+    installed = true;
+    ensureStyle_();
+    var saved = readPick_();
+    if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
+
+    wrap('apiError_', function (base) {
+      return function (value, kind) {
+        var err = base.apply(this, arguments);
+        if (value && typeof value === 'object') {
+          var code = value.code || value.errorCode || '';
+          if (code) { err.code = String(code); err.errorCode = String(code); }
+        }
+        return err;
+      };
+    });
+    wrap('hf9PublicError_', function (base) {
+      return function (err, code) {
+        var mapped = mapLeaveTypeError_(err);
+        if (mapped) {
+          try { console.error(code || 'LEAVE_TYPE_REQUIRED', err); } catch (ignore) {}
+          syncGate_();
+          return mapped;
+        }
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('currentLeaveRule', function (base) {
+      return function () {
+        if (!selectedCode_()) return null;
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('fillLeaveTypes', function (base) {
+      return function () {
+        var prev = selectedCode_();
+        var keepSource = pick.source === 'manual' || pick.source === 'system';
+        base.apply(this, arguments);
+        var sel = el_('leaveType');
+        if (!sel) return;
+        ensurePlaceholder_(sel);
+        var keep = keepSource && optionExists_(sel, prev) ? prev : '';
+        sel.value = keep;
+        if (keep && typeof refreshApplicationModes === 'function') refreshApplicationModes();
+        bindFields_();
+        syncGate_();
+      };
+    });
+    wrap('departmentConflictInputReady', function (base) {
+      return function () {
+        if (!selectedCode_()) return false;
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('p5a108ApplyDraftPayload_', function (base) {
+      return function (raw) {
+        var data = raw || {};
+        var code = String(data.leaveTypeCode || '').trim();
+        var sel = el_('leaveType');
+        if (sel && !code) sel.value = '';
+        base.apply(this, arguments);
+        sel = el_('leaveType');
+        if (sel) {
+          ensurePlaceholder_(sel);
+          sel.value = code;
+        }
+        if (code) {
+          var stored = readPick_();
+          var id = draftId_();
+          if (stored && stored.source === 'system' && stored.code === code && (!stored.draftId || !id || stored.draftId === id)) {
+            pick.source = 'system';
+            pick.code = code;
+            pick.draftId = id || stored.draftId || '';
+          } else {
+            pick.source = 'manual';
+            pick.code = code;
+            pick.draftId = id;
+            writePick_();
+          }
+          if (typeof refreshApplicationModes === 'function') refreshApplicationModes();
+          if (data.applicationType && el_('applicationType')) el_('applicationType').value = data.applicationType;
+          if (typeof toggleTimeFields === 'function') {
+            try { toggleTimeFields(); } catch (ignore) {}
+          }
+        } else {
+          pick.source = '';
+          pick.code = '';
+          pick.draftId = draftId_();
+        }
+        syncGate_();
+      };
+    });
+    wrap('p5a108SaveDraftNow_', function (base) {
+      return async function (silent) {
+        if (!(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) && !selectedCode_()) {
+          syncGate_();
+          return !!silent;
+        }
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('p5a108FlushDraft_', function (base) {
+      return async function () {
+        if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return true;
+        if (typeof p5a108DraftTimer !== 'undefined') {
+          clearTimeout(p5a108DraftTimer);
+          p5a108DraftTimer = null;
+        }
+        if (typeof p5a108DraftConflict !== 'undefined' && p5a108DraftConflict) return false;
+        if (!selectedCode_()) {
+          syncGate_();
+          return false;
+        }
+        var spins = 0;
+        while (typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight && spins < 40) {
+          await new Promise(function (resolve) { setTimeout(resolve, 25); });
+          spins += 1;
+        }
+        if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
+        if (typeof p5a108SetDraftStatus_ === 'function' && typeof p5a108DraftText_ === 'function') {
+          p5a108SetDraftStatus_(p5a108DraftText_('syncBeforeSubmit'), '');
+        }
+        return p5a108SaveDraftNow_(false);
+      };
+    });
+    wrap('p5a108LoadDraft_', function (base) {
+      return async function () {
+        var draft = await base.apply(this, arguments);
+        if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return draft;
+        if (!draft) {
+          pick.source = '';
+          pick.code = '';
+          pick.draftId = '';
+          await applyDefault_('new');
+          return draft;
+        }
+        var code = String(draft.payload && draft.payload.leaveTypeCode || '').trim();
+        if (!code) {
+          pick.source = '';
+          pick.code = '';
+          pick.draftId = String(draft.draftId || draftId_() || '');
+          if (el_('leaveType')) el_('leaveType').value = '';
+          syncGate_();
+          await applyDefault_('blank-draft');
+        }
+        return draft;
+      };
+    });
+    wrap('p5a1ApplyLineTimeoutDraft_', function (base) {
+      return function (row) {
+        var data = row && row.leave || {};
+        var code = String(data.leaveTypeCode || '').trim();
+        base.apply(this, arguments);
+        if (el_('leaveType')) el_('leaveType').value = code;
+        if (!code) {
+          pick.source = '';
+          pick.code = '';
+          applyDefault_('blank-draft');
+        }
+        syncGate_();
+      };
+    });
+    wrap('showLeaveForm', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        bindFields_();
+        syncGate_();
+        resumeQueue_();
+        return result;
+      };
+    });
+    wrap('enterApp', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        bindFields_();
+        syncGate_();
+        resumeQueue_();
+        return result;
+      };
+    });
+    wrap('setAreaBusy_', function (base) {
+      return function (areaId, busy) {
+        var result = base.apply(this, arguments);
+        if (areaId === 'leaveForm' && !busy) syncGate_();
+        return result;
+      };
+    });
+    wrap('p5a114ReleaseOperationButton_', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        syncGate_();
+        return result;
+      };
+    });
+    if (typeof p5a1LeaveSubmitHf3CommitNew_ === 'function') {
+      global.p5a1LeaveSubmitHf3CommitNew_ = function (ctx) {
+        ctx = ctx || {};
+        ctx.fromUser = true;
+        if (!ctx.leave) ctx.leave = currentLeave_();
+        return startDurable_(ctx);
+      };
+    }
+    if (typeof submitLeave === 'function') {
+      var baseSubmit = submitLeave;
+      global.submitLeave = async function () {
+        if (!(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) && !selectedCode_()) {
+          syncGate_();
+          if (typeof message === 'function') message(requiredText_(), 'warning');
+          return;
+        }
+        if (typeof p5a1LeaveSubmitHf3CommitNew_ === 'function') return baseSubmit.apply(this, arguments);
+        if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return baseSubmit.apply(this, arguments);
+        return startDurable_({ leave: currentLeave_(), fromUser: true, op: null });
+      };
+    }
+
+    bindFields_();
+    if (typeof fillLeaveTypes === 'function' && homeData && homeData.canSubmitLeave) {
+      try { fillLeaveTypes(); } catch (ignore) {}
+    } else {
+      syncGate_();
+    }
+    resumeQueue_();
+    return api;
+  }
+
+  var api = {
+    install: install,
+    decideDefault: decideDefault,
+    estimateRequestedHours: estimateRequestedHours,
+    interpretBalance: interpretBalance_,
+    isUnknownAction: isUnknownAction_,
+    mapLeaveTypeError: mapLeaveTypeError_,
+    normalizeStatusList: normalizeStatusList_,
+    sanitizeQueue: sanitizeQueue_,
+    cloneLeave: cloneLeave_,
+    retry: retry,
+    resume: resumeQueue_,
+    commit: function (ctx) { return startDurable_(ctx || { leave: currentLeave_(), fromUser: true }); },
+    recomputeIfSystem: function () { return applyDefault_('hours'); },
+    CONTRACT: {
+      enqueueAction: 'leaveSubmitEnqueue',
+      backendPullRequest: 245,
+      statusAction: 'leaveSubmitStatus',
+      statusListField: 'requests',
+      defaultAction: 'leaveDefaultType',
+      defaultInput: ['startDate', 'endDate', 'applicationType', 'startTime', 'endTime'],
+      defaultOutput: 'suggestedLeaveTypeCode',
+      doNotSubtractReservedHours: true,
+      doNotUsePartialHomeBalance: true,
+      unknownActionMessage: '不支援的操作',
+      messages: ERROR_TEXT,
+      annualCode: ANNUAL,
+      personalCode: PERSONAL,
+      hoursPerFullDay: HOURS_PER_FULL_DAY,
+      storageKeys: [PICK_KEY, QUEUE_KEY]
+    }
+  };
+
+  global.ABIS_LEAVE_DRAFT_SUBMIT = api;
+  if (typeof document !== 'undefined' && document.getElementById) {
+    if (document.readyState === 'loading' && document.addEventListener) document.addEventListener('DOMContentLoaded', function () { install(); });
+    else install();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

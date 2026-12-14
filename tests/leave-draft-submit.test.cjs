@@ -1,0 +1,596 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('node:test');
+
+const root = path.resolve(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'assets/ess-20261214-leave-draft-submit/leave-draft-submit.js'), 'utf8');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'ABIS_ESS_RELEASE_MANIFEST.json'), 'utf8'));
+
+function classListFor(node) {
+  const set = new Set(String(node.className || '').split(/\s+/).filter(Boolean));
+  return {
+    add(name) { set.add(name); node.className = Array.from(set).join(' '); },
+    remove(name) { set.delete(name); node.className = Array.from(set).join(' '); },
+    toggle(name, on) { if (on) this.add(name); else this.remove(name); },
+    contains(name) { return set.has(name); }
+  };
+}
+
+function host() {
+  const ids = Object.create(null);
+  const storage = new Map();
+  const state = {
+    calls: [],
+    saves: [],
+    messages: [],
+    statuses: [],
+    available: 192,
+    hrConfirmed: '已確認',
+    partial: false,
+    defaultMode: 'ok',
+    forceCode: '',
+    requestHours: 8,
+    reserved: 0,
+    defaultType: function (payload) {
+      if (state.defaultMode === 'throw') {
+        const err = new Error(state.defaultError || '不支援的操作');
+        err.kind = 'BUSINESS';
+        throw err;
+      }
+      const request = state.requestHours == null ? 8 : state.requestHours;
+      const code = state.forceCode || (state.available > 0 && state.available + 1e-9 >= request ? 'ANNUAL' : 'PERSONAL');
+      state.lastDefaultPayload = payload;
+      return {
+        suggestedLeaveTypeCode: code,
+        suggestedLeaveTypeName: code === 'ANNUAL' ? '特休' : '事假',
+        annualAvailableHours: state.available,
+        annualReservedHours: state.reserved,
+        requestHours: request,
+        readOnly: true
+      };
+    },
+    enqueue: function () { return { requestId: 'pending', status: 'QUEUED' }; },
+    status: function () { return { items: [] }; },
+    submit: function () { return { leaveId: 'LV-1', status: '待主管', hours: 8 }; },
+    draft: null
+  };
+
+  function makeNode(tag) {
+    const node = {
+      tagName: tag,
+      _id: '',
+      textContent: '',
+      className: '',
+      hidden: false,
+      value: '',
+      disabled: false,
+      type: '',
+      checked: false,
+      children: [],
+      options: tag === 'SELECT' || tag === 'select' ? [] : undefined,
+      parentNode: null,
+      nextSibling: null,
+      firstChild: null,
+      _listeners: {},
+      style: {},
+      setAttribute(name, value) { this[name] = value; },
+      addEventListener(type, fn) {
+        this._listeners[type] = this._listeners[type] || [];
+        this._listeners[type].push(fn);
+      },
+      dispatchEvent(event) {
+        const type = event && event.type || event;
+        (this._listeners[type] || []).forEach(function (fn) { fn(event); });
+      },
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+        this.firstChild = this.children[0] || null;
+        return child;
+      },
+      insertBefore(child, ref) {
+        child.parentNode = this;
+        const index = ref ? this.children.indexOf(ref) : -1;
+        if (index >= 0) this.children.splice(index, 0, child);
+        else this.children.push(child);
+        this.firstChild = this.children[0] || null;
+        if (child.id) ids[child.id] = child;
+        return child;
+      },
+      add(option) {
+        this.options = this.options || [];
+        this.options.unshift(option);
+        this.firstChild = option;
+      }
+    };
+    node.classList = classListFor(node);
+    Object.defineProperty(node, 'id', {
+      get() { return this._id; },
+      set(value) {
+        this._id = String(value || '');
+        if (this._id) ids[this._id] = this;
+      }
+    });
+    return node;
+  }
+
+  const body = makeNode('body');
+  const head = makeNode('head');
+  const app = makeNode('div');
+  app.id = 'app';
+  body.appendChild(app);
+  const form = makeNode('section');
+  form.id = 'leaveForm';
+  app.appendChild(form);
+  ['leaveType', 'applicationType', 'startDate', 'endDate', 'startTime', 'endTime', 'proxyId', 'handover', 'reason', 'attachmentUrl', 'submitLeaveBtn'].forEach(function (id) {
+    const tag = id === 'leaveType' || id === 'applicationType' || id === 'proxyId' ? 'select' : (id === 'submitLeaveBtn' ? 'button' : 'input');
+    const node = makeNode(tag);
+    node.id = id;
+    if (id === 'submitLeaveBtn') node.textContent = '送出假單';
+    form.appendChild(node);
+  });
+  const emergency = makeNode('input');
+  emergency.id = 'emergency';
+  form.appendChild(emergency);
+
+  const document = {
+    readyState: 'complete',
+    body: body,
+    head: head,
+    getElementById(id) { return ids[id] || null; },
+    createElement: makeNode,
+    addEventListener() {}
+  };
+
+  const context = {
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    Date: Date,
+    Math: Math,
+    JSON: JSON,
+    Number: Number,
+    String: String,
+    Array: Array,
+    Object: Object,
+    Error: Error,
+    Promise: Promise,
+    document: document,
+    localStorage: {
+      getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+      setItem(key, value) { storage.set(key, String(value)); },
+      removeItem(key) { storage.delete(key); }
+    },
+    crypto: { randomUUID: function () { return 'uuid-fixed'; } },
+    currentLang: 'ZH',
+    sessionToken: 'synthetic-session',
+    rememberedEmployeeId: 'B09706',
+    returnedEditLeaveId: '',
+    mutationBusy: false,
+    homeData: {
+      canSubmitLeave: true,
+      employee: { id: 'B09706', name: '測試' },
+      leaveTypes: [
+        { code: 'ANNUAL', name: '特休' },
+        { code: 'PERSONAL', name: '事假' },
+        { code: 'SICK', name: '病假' }
+      ]
+    },
+    p5a108DraftId: '',
+    p5a108DraftVersion: 1,
+    p5a108DraftDirty: false,
+    p5a108DraftTimer: null,
+    p5a108DraftInFlight: false,
+    p5a108DraftConflict: false,
+    ABIS_LEAVE_DEFAULT_DEBOUNCE_MS: 0,
+    state: state,
+    message: function (text) { state.messages.push(String(text)); },
+    p5a108SetDraftStatus_: function (text) { state.statuses.push(String(text)); },
+    p5a108DraftText_: function (key) { return key === 'syncBeforeSubmit' ? '正在同步草稿…' : key; },
+    refreshApplicationModes: function () {},
+    toggleTimeFields: function () {},
+    currentLeaveDraft: function () {
+      return {
+        leaveTypeCode: context.$('leaveType').value,
+        applicationType: context.$('applicationType').value || 'FULL',
+        startDate: context.$('startDate').value,
+        endDate: context.$('endDate').value || context.$('startDate').value,
+        startTime: context.$('startTime').value,
+        endTime: context.$('endTime').value,
+        proxyEmployeeId: context.$('proxyId').value,
+        handover: context.$('handover').value,
+        reason: context.$('reason').value,
+        attachmentUrl: context.$('attachmentUrl').value,
+        emergency: !!context.$('emergency').checked
+      };
+    },
+    $: function (id) { return document.getElementById(id); },
+    call: function (action, payload) {
+      state.calls.push({
+        action: action,
+        payload: payload,
+        stored: storage.get('abis_leave_submit_queue_v1') || ''
+      });
+      if (action === 'leaveDefaultType') return Promise.resolve().then(function () { return state.defaultType(payload); });
+      if (action === 'home') {
+        return Promise.resolve(state.partial ? { __fast4Partial: true, annualBalance: { available: 0, hrConfirmed: 'DEFERRED' } } : {
+          annualBalance: { available: state.available, hrConfirmed: state.hrConfirmed }
+        });
+      }
+      if (action === 'leaveSubmitEnqueue') return Promise.resolve().then(function () { return state.enqueue(payload); });
+      if (action === 'leaveSubmitStatus') return Promise.resolve().then(function () { return state.status(payload); });
+      if (action === 'submitLeave') return Promise.resolve().then(function () { return state.submit(payload); });
+      return Promise.resolve({});
+    }
+  };
+  context.window = context;
+  context.globalThis = context;
+
+  context.apiError_ = function (value, kind) {
+    const msg = value && value.message ? value.message : String(value || 'Unknown error');
+    const err = new Error(msg);
+    err.kind = kind || 'BUSINESS';
+    return err;
+  };
+  context.hf9PublicError_ = function (err) { return 'GENERIC:' + (err && err.message || ''); };
+  context.currentLeaveRule = function () {
+    const code = context.$('leaveType').value;
+    return context.homeData.leaveTypes.find(function (item) { return item.code === code; }) || context.homeData.leaveTypes[0];
+  };
+  context.fillLeaveTypes = function () {
+    const sel = context.$('leaveType');
+    sel.options = context.homeData.leaveTypes.map(function (item) { return { value: item.code, textContent: item.name }; });
+    sel.value = sel.options[0].value;
+  };
+  context.departmentConflictInputReady = function () { return !!context.$('startDate').value; };
+  context.p5a108ApplyDraftPayload_ = function (data) {
+    data = data || {};
+    context.$('leaveType').value = data.leaveTypeCode || context.$('leaveType').value || '';
+    if (data.applicationType) context.$('applicationType').value = data.applicationType;
+    context.$('startDate').value = data.startDate || '';
+    context.$('endDate').value = data.endDate || data.startDate || '';
+  };
+  context.p5a108SaveDraftNow_ = async function () {
+    if (context.returnedEditLeaveId || !context.p5a108DraftDirty || context.p5a108DraftInFlight || !context.sessionToken) {
+      return !context.p5a108DraftConflict;
+    }
+    context.p5a108DraftInFlight = true;
+    state.saves.push(context.currentLeaveDraft());
+    context.p5a108DraftId = 'LD-1';
+    context.p5a108DraftVersion += 1;
+    context.p5a108DraftDirty = false;
+    context.p5a108DraftInFlight = false;
+    return true;
+  };
+  context.p5a108FlushDraft_ = async function () {
+    if (!context.p5a108DraftDirty) return !context.p5a108DraftConflict;
+    return context.p5a108SaveDraftNow_(false);
+  };
+  context.p5a108LoadDraft_ = async function () {
+    if (!state.draft) return null;
+    context.p5a108DraftId = state.draft.draftId;
+    context.p5a108DraftVersion = state.draft.version || 1;
+    context.p5a108ApplyDraftPayload_(state.draft.payload || {});
+    context.p5a108DraftDirty = false;
+    return state.draft;
+  };
+  context.submitLeave = async function () { state.calls.push({ action: 'legacy-submitLeave' }); };
+
+  vm.createContext(context);
+  vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
+  return { context: context, state: state, storage: storage, document: document };
+}
+
+function settle() {
+  return new Promise(function (resolve) { setTimeout(resolve, 30); });
+}
+
+test('正式 Release Set 仍是 V153，這次沒有改 manifest', function () {
+  assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
+  assert.equal(manifest.prodCurrentReleaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
+  assert.equal(manifest.candidateReleaseSet.components.some(function (item) {
+    return String(item.path || '').indexOf('ess-20261214-leave-draft-submit') >= 0;
+  }), false);
+});
+
+test('特休餘額夠一張整日假時預設 ANNUAL，並把預設寫進草稿', async function () {
+  const { context, state } = host();
+  state.available = 192;
+  state.draft = null;
+  context.$('startDate').value = '2026-12-14';
+  context.$('endDate').value = '2026-12-14';
+  context.$('applicationType').value = 'FULL';
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  assert.equal(context.$('submitLeaveBtn').disabled, false);
+  assert.equal(context.$('leaveTypeRequiredHint').textContent, '已預設為特休，請確認假別');
+  assert.equal(state.saves.length > 0, true);
+  assert.equal(state.saves[state.saves.length - 1].leaveTypeCode, 'ANNUAL');
+  assert.equal(state.lastDefaultPayload.startDate, '2026-12-14');
+  assert.equal(state.lastDefaultPayload.endDate, '2026-12-14');
+  assert.equal(state.lastDefaultPayload.applicationType, 'FULL');
+  assert.equal(state.lastDefaultPayload.leave, undefined);
+  assert.equal(state.calls.some(function (row) { return row.action === 'home'; }), false);
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.estimateRequestedHours(context.currentLeaveDraft()), 8);
+});
+
+test('特休不夠扣這張假單時改預設事假 PERSONAL', async function () {
+  const { context, state } = host();
+  state.available = 3;
+  state.draft = {
+    draftId: 'LD-blank',
+    version: 2,
+    payload: { leaveTypeCode: '', applicationType: 'FULL', startDate: '2026-12-14', endDate: '2026-12-14' }
+  };
+  context.$('leaveType').value = 'ANNUAL';
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'PERSONAL');
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /已預設為事假/);
+  assert.equal(state.saves[state.saves.length - 1].leaveTypeCode, 'PERSONAL');
+});
+
+test('還原空白假別時不沿用畫面上原本的假別', function () {
+  const { context } = host();
+  context.$('leaveType').value = 'PERSONAL';
+  context.p5a108ApplyDraftPayload_({ leaveTypeCode: '', applicationType: 'FULL', startDate: '2026-12-14', endDate: '2026-12-14' });
+  assert.equal(context.$('leaveType').value, '');
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  assert.equal(context.$('leaveTypeRequiredHint').textContent, '請選擇假別');
+});
+
+test('leaveDefaultType 失敗或未知 action 時維持空白，不讀首頁餘額', async function () {
+  const { context, state } = host();
+  state.defaultMode = 'throw';
+  state.available = 192;
+  await context.p5a108LoadDraft_(true);
+  assert.equal(state.calls.some(function (row) { return row.action === 'home'; }), false);
+  assert.equal(context.$('leaveType').value, '');
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  assert.equal(context.$('leaveTypeRequiredHint').textContent, '請選擇假別');
+  assert.equal(state.saves.length, 0);
+  await context.submitLeave();
+  assert.equal(state.calls.some(function (row) { return row.action === 'leaveSubmitEnqueue' || row.action === 'submitLeave' || row.action === 'legacy-submitLeave'; }), false);
+});
+
+test('FAST4 部分首頁的 0 餘額不會被拿來預設', function () {
+  const api = host().context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const partial = api.interpretBalance({ __fast4Partial: true, annualBalance: { available: 0, hrConfirmed: 'DEFERRED' } });
+  assert.equal(partial.status, 'UNAVAILABLE');
+  assert.equal(api.interpretBalance({ loginShell: true, annualBalance: { available: 0, hrConfirmed: 'DEFERRED' } }).status, 'UNAVAILABLE');
+});
+
+test('員工手動改過假別後，日期改變不會覆蓋', async function () {
+  const { context, state } = host();
+  state.available = 192;
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  context.$('leaveType').value = 'SICK';
+  context.$('leaveType').dispatchEvent({ type: 'change' });
+  state.available = 0;
+  context.$('startDate').value = '2026-12-20';
+  context.$('startDate').dispatchEvent({ type: 'change' });
+  await settle();
+  assert.equal(context.$('leaveType').value, 'SICK');
+  assert.equal(context.$('submitLeaveBtn').disabled, false);
+});
+
+test('系統預設尚未被手動改過時，時數變多會從特休改成事假', async function () {
+  const { context, state } = host();
+  state.available = 192;
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  state.available = 4;
+  context.$('startDate').value = '2026-12-14';
+  context.$('endDate').value = '2026-12-14';
+  context.$('applicationType').value = 'FULL';
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.recomputeIfSystem();
+  assert.equal(context.$('leaveType').value, 'PERSONAL');
+});
+
+test('直接採用 suggestedLeaveTypeCode，餘額夠也不推翻後端建議', async function () {
+  const { context, state } = host();
+  state.defaultType = function (payload) {
+    state.lastDefaultPayload = payload;
+    return {
+      suggestedLeaveTypeCode: 'PERSONAL',
+      suggestedLeaveTypeName: '事假',
+      annualAvailableHours: 192,
+      annualReservedHours: 40,
+      requestHours: 8,
+      readOnly: true
+    };
+  };
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'PERSONAL');
+  assert.equal(state.calls.some(function (row) { return row.action === 'home'; }), false);
+});
+
+test('假別空白不能存草稿；有假別時即使畫面沒標成 dirty 也會先同步', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = '';
+  context.p5a108DraftDirty = true;
+  assert.equal(await context.p5a108FlushDraft_(), false);
+  assert.equal(state.saves.length, 0);
+  context.$('leaveType').value = 'ANNUAL';
+  context.p5a108DraftDirty = false;
+  assert.equal(await context.p5a108FlushDraft_(), true);
+  assert.equal(state.saves.length, 1);
+  assert.equal(state.saves[0].leaveTypeCode, 'ANNUAL');
+});
+
+test('LEAVE_TYPE_REQUIRED 與空白假別的「假別不存在或未啟用」都顯示請選擇假別', function () {
+  const { context } = host();
+  const required = context.apiError_({ code: 'LEAVE_TYPE_REQUIRED', message: '請選擇假別' }, 'BUSINESS');
+  assert.equal(required.code, 'LEAVE_TYPE_REQUIRED');
+  assert.equal(context.hf9PublicError_(required, 'HF9_076'), '請選擇假別');
+  context.$('leaveType').value = '';
+  assert.equal(context.hf9PublicError_(new Error('假別不存在或未啟用'), 'HF9_076'), '請選擇假別');
+  const invalid = context.apiError_({ code: 'LEAVE_TYPE_INVALID', message: '假別不存在或未啟用' }, 'BUSINESS');
+  assert.equal(context.hf9PublicError_(invalid, 'HF9_076'), '假別不存在或未啟用');
+  assert.equal(context.hf9PublicError_(context.apiError_({ code: 'DRAFT_INACTIVE', message: '' }, 'BUSINESS')), '請假草稿已失效，請重新載入');
+  assert.equal(context.hf9PublicError_(context.apiError_({ code: 'DRAFT_VERSION_CONFLICT', message: '' }, 'BUSINESS')), '請假草稿已有較新的版本，請重新載入後再送出');
+  assert.equal(context.hf9PublicError_(context.apiError_({ code: 'REQUEST_PAYLOAD_CONFLICT', message: '此送出要求已結束，請重新送出' }, 'BUSINESS')), '此送出要求已結束，請重新送出');
+  assert.equal(context.hf9PublicError_(context.apiError_({ code: 'SUBMIT_FAILED', message: '特休餘額不足' }, 'BUSINESS')), '特休餘額不足');
+});
+
+test('送出先寫入本地佇列再呼叫後端，紀錄不含 session 或 PIN', async function () {
+  const { context, state, storage } = host();
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-14';
+  let seen = '';
+  state.enqueue = function (payload) {
+    seen = storage.get('abis_leave_submit_queue_v1') || '';
+    assert.equal(payload.sessionToken, 'synthetic-session');
+    assert.equal(payload.leave.leaveTypeCode, 'ANNUAL');
+    return { requestId: payload.requestId, status: 'QUEUED' };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(rec.status, 'QUEUED');
+  assert.match(seen, /WEB-SUBMIT-/);
+  assert.equal(seen.indexOf('synthetic-session'), -1);
+  assert.equal(seen.toLowerCase().indexOf('pin'), -1);
+  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1'));
+  assert.equal(Object.hasOwn(stored, 'sessionToken'), false);
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '送出中');
+});
+
+test('重複按下送出沿用同一個 requestId，不會送出第二次', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = 'ANNUAL';
+  let release;
+  state.enqueue = function (payload) {
+    return new Promise(function (resolve) {
+      release = function () { resolve({ requestId: payload.requestId, status: 'QUEUED' }); };
+    });
+  };
+  const first = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const second = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  for (var i = 0; i < 20 && state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; }).length < 1; i++) {
+    await Promise.resolve();
+  }
+  await Promise.resolve();
+  const enqueues = state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; });
+  assert.equal(enqueues.length, 1);
+  assert.equal(typeof release, 'function');
+  release();
+  const a = await first;
+  const b = await second;
+  assert.equal(a.requestId, b.requestId);
+});
+
+test('後端還沒有 leaveSubmitEnqueue 時改走既有 submitLeave，requestId 不變', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = 'PERSONAL';
+  state.enqueue = function () {
+    const err = new Error('不支援的操作');
+    err.kind = 'BUSINESS';
+    throw err;
+  };
+  state.submit = function (payload) {
+    return { leaveId: 'LV-77', status: '待主管', hours: 8, requestId: payload.requestId };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(rec.status, 'SUBMITTED');
+  assert.equal(rec.leaveId, 'LV-77');
+  const enqueue = state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; }).pop();
+  const submit = state.calls.filter(function (row) { return row.action === 'submitLeave'; }).pop();
+  assert.equal(enqueue.payload.requestId, submit.payload.requestId);
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '已送出 LV-77');
+});
+
+test('關閉後再開：本地還是送出中時，用同一個 requestId 向狀態介面確認', async function () {
+  const { context, state, storage } = host();
+  const requestId = 'WEB-SUBMIT-reopen-1';
+  storage.set('abis_leave_submit_queue_v1', JSON.stringify({
+    requestId: requestId,
+    draftId: 'LD-1',
+    draftVersion: 2,
+    leave: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-12-14', endDate: '2026-12-14', startTime: '', endTime: '', proxyEmployeeId: '', handover: '', reason: '', attachmentUrl: '', emergency: false },
+    status: 'SENDING',
+    leaveId: '',
+    errorCode: '',
+    message: '',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    employeeId: 'B09706'
+  }));
+  state.status = function (payload) {
+    assert.equal(payload.requestId, requestId);
+    return { requests: [{ requestId: requestId, status: 'FAILED', errorCode: 'LEAVE_TYPE_REQUIRED', message: '請選擇假別' }] };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  assert.equal(rec.status, 'FAILED');
+  assert.equal(rec.message, '請選擇假別');
+  assert.match(context.$('leaveSubmitQueueText').textContent, /^失敗：請選擇假別/);
+});
+
+test('業務失敗是 status FAILED，同內容重試沿用 requestId，改內容或衝突則換新的', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('reason').value = '原內容';
+  var phase = 'fail';
+  state.enqueue = function (payload) {
+    if (phase === 'fail') {
+      return { requestId: payload.requestId, status: 'FAILED', leaveId: '', errorCode: 'SUBMIT_FAILED', message: '特休餘額不足' };
+    }
+    if (phase === 'conflict') {
+      const err = new Error('此送出要求已結束，請重新送出');
+      err.code = 'REQUEST_PAYLOAD_CONFLICT';
+      err.kind = 'BUSINESS';
+      throw err;
+    }
+    return { requestId: payload.requestId, status: 'QUEUED', leaveId: '', errorCode: '', message: '' };
+  };
+  const failed = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(failed.status, 'FAILED');
+  assert.equal(failed.message, '特休餘額不足');
+  assert.match(context.$('leaveSubmitQueueText').textContent, /失敗：特休餘額不足/);
+  const same = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(same.requestId, failed.requestId);
+  context.$('reason').value = '改過的內容';
+  phase = 'conflict';
+  const conflict = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.notEqual(conflict.requestId, failed.requestId);
+  assert.equal(conflict.errorCode, 'REQUEST_PAYLOAD_CONFLICT');
+  assert.equal(conflict.message, '此送出要求已結束，請重新送出');
+  assert.equal(conflict.requestClosed, true);
+  phase = 'ok';
+  const after = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.notEqual(after.requestId, conflict.requestId);
+});
+
+test('假別空白的自動儲存不呼叫後端，也不跳錯誤', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = '';
+  state.messages.length = 0;
+  assert.equal(await context.p5a108SaveDraftNow_(true), true);
+  assert.equal(state.saves.length, 0);
+  assert.equal(state.messages.length, 0);
+  assert.equal(state.calls.some(function (row) { return row.action === 'saveLeaveDraft'; }), false);
+});
+
+test('純函式：餘額比較、未知 action、狀態清單', function () {
+  const api = host().context.ABIS_LEAVE_DRAFT_SUBMIT;
+  assert.equal(api.decideDefault({ balanceStatus: 'OK', annualAvailableHours: 8, annualReservedHours: 100, requestedHours: 8, hasAnnual: true, hasPersonal: true }).code, 'ANNUAL');
+  assert.equal(api.decideDefault({ balanceStatus: 'OK', annualAvailableHours: 7.5, annualReservedHours: 0, requestedHours: 8, hasAnnual: true, hasPersonal: true }).code, 'PERSONAL');
+  assert.equal(api.decideDefault({ balanceStatus: 'OK', annualAvailableHours: 0, requestedHours: 8, hasAnnual: true, hasPersonal: true }).code, 'PERSONAL');
+  assert.equal(api.decideDefault({ balanceStatus: 'UNAVAILABLE', annualAvailableHours: null, requestedHours: 8, hasAnnual: true, hasPersonal: true }).code, '');
+  assert.equal(api.interpretBalance({ annualBalance: { available: 51.5, hrConfirmed: '已確認' } }).status, 'OK');
+  assert.equal(api.interpretBalance({ annualBalance: { available: 0, hrConfirmed: '無台帳' } }).status, 'UNAVAILABLE');
+  assert.equal(api.interpretBalance({ __fast4Partial: true, annualBalance: { available: 0, hrConfirmed: 'DEFERRED' } }).status, 'UNAVAILABLE');
+  assert.equal(api.isUnknownAction(new Error('不支援的操作')), true);
+  assert.equal(api.isUnknownAction(Object.assign(new Error('請選擇假別'), { code: 'LEAVE_TYPE_REQUIRED' })), false);
+  assert.deepEqual(api.normalizeStatusList({ requests: [{ requestId: 'A', status: 'SUBMITTED' }] }).map(function (row) { return row.status; }), ['SUBMITTED']);
+  assert.equal(api.CONTRACT.backendPullRequest, 245);
+  assert.equal(api.CONTRACT.statusListField, 'requests');
+  assert.equal(api.estimateRequestedHours({ applicationType: 'HOURLY', startTime: '08:00', endTime: '12:00' }), 4);
+  const clean = api.sanitizeQueue({ requestId: 'R', sessionToken: 'secret', pin: '123456', leave: { leaveTypeCode: 'ANNUAL', sessionToken: 'nope' } });
+  assert.equal(clean.sessionToken, undefined);
+  assert.equal(clean.pin, undefined);
+  assert.equal(clean.leave.sessionToken, undefined);
+  assert.equal(clean.leave.leaveTypeCode, 'ANNUAL');
+});
