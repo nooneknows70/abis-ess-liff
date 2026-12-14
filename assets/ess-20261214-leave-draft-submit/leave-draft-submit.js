@@ -814,6 +814,59 @@
     }
     return true;
   }
+  // EB-29 v2: after a password login homeData is the login shell
+  // (loginShell:true, leaveTypes:[], proxyCandidates:[]). The PERF3 home
+  // bootstrap that should replace it is dropped as stale when the PERF7/PERF3
+  // session switch bumps PERF3_LOAD_SEQ_.home after the request left, so the
+  // shell can stay for the whole session. When the leave form is shown on a
+  // shell, fetch the full home once (read-only 'home' API) and refill.
+  var homeRefreshFlight = null;
+  function needsFullHome_() {
+    try {
+      return !!(homeData && homeData.canSubmitLeave && (homeData.loginShell || !leaveTypeCodes_().length));
+    } catch (ignore) { return false; }
+  }
+  function ensureFullHome_() {
+    if (!needsFullHome_() || typeof call !== 'function' || !token_()) return Promise.resolve(false);
+    if (homeRefreshFlight) return homeRefreshFlight;
+    var tok = token_();
+    var empId = employeeId_();
+    homeRefreshFlight = Promise.resolve().then(function () {
+      return call('home', { sessionToken: tok });
+    }).then(function (fresh) {
+      if (!fresh || !fresh.employee || token_() !== tok) return false;
+      if (empId && String(fresh.employee.id || '').toUpperCase() !== empId) return false;
+      if (needsFullHome_()) homeData = fresh;
+      refillLeaveLists_('bootstrap');
+      try {
+        var homeEl = el_('home');
+        if (homeEl && homeEl.classList && !homeEl.classList.contains('hide') && typeof renderHome === 'function') renderHome();
+      } catch (ignore) {}
+      syncGate_();
+      return true;
+    }).catch(function () {
+      return false;
+    }).then(function (ok) {
+      homeRefreshFlight = null;
+      return ok;
+    });
+    return homeRefreshFlight;
+  }
+  function leaveFormVisible_() {
+    var form = el_('leaveForm');
+    return !!(form && form.classList && !form.classList.contains('hide'));
+  }
+  function watchLeaveForm_() {
+    var form = el_('leaveForm');
+    if (!form || form.__abisLeaveFormWatch || typeof MutationObserver !== 'function') return;
+    form.__abisLeaveFormWatch = true;
+    var observer = new MutationObserver(function () {
+      if (!leaveFormVisible_()) return;
+      refillLeaveLists_('bootstrap');
+      ensureFullHome_();
+    });
+    observer.observe(form, { attributes: true, attributeFilter: ['class'] });
+  }
   function wrap(name, next) {
     var base = global[name];
     if (typeof base !== 'function') return;
@@ -987,6 +1040,7 @@
       return function () {
         refillLeaveLists_('open');
         var result = base.apply(this, arguments);
+        ensureFullHome_();
         bindFields_();
         syncGate_();
         resumeQueue_();
@@ -998,7 +1052,10 @@
         var result = base.apply(this, arguments);
         bindFields_();
         syncGate_();
-        resumeQueue_();
+        // EB-29 v2: do not issue an RPC inside the login -> enterApp step; an RPC
+        // there races the PERF7 login-session bind, which bumps PERF3 load seqs
+        // and makes the in-flight homeBootstrap reply be dropped as stale.
+        setTimeout(function () { resumeQueue_(); }, 3000);
         return result;
       };
     });
@@ -1045,6 +1102,10 @@
       };
     }
 
+    watchLeaveForm_();
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('DOMContentLoaded', function () { watchLeaveForm_(); });
+    }
     bindFields_();
     if (typeof fillLeaveTypes === 'function' && homeData && homeData.canSubmitLeave) {
       try { fillLeaveTypes(); } catch (ignore) {}
