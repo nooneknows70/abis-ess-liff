@@ -21,6 +21,12 @@
  * leaveSubmitStatus 輸出 { requests: [...] }。省略 requestId 時後端回
  * 該員工最近 20 筆；指定且仍在佇列超過 90 秒時，後端會先跑完再回。
  * 佇列紀錄不存 session、PIN、token。
+ *
+ * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
+ * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
+ * 伺服器（saveLeaveDraft 會擋 LEAVE_TYPE_REQUIRED），改存本機快照
+ * abis_leave_draft_blank_v1，同版本重開時還原；後端若回
+ * draft.blankLeaveTypeOk=true 則直接把空白存進伺服器。
  */
 (function (global) {
   'use strict';
@@ -62,6 +68,10 @@
   var lastStatusRefreshAt = 0;   // resumeQueue_ status throttle
   var applySkipped = false;      // a late server draft was not applied over local edits
   var defaultStartedForLoad = false; // default already requested while the draft payload was applied
+  // EB-29 v4 state
+  var BLANK_KEY = 'abis_leave_draft_blank_v1';
+  var blankSaveOk = false;       // backend accepts a blank leaveTypeCode in saveLeaveDraft (draft.blankLeaveTypeOk)
+  var userBlankApplied = false;  // the last draft apply restored a local user-cleared (blank) snapshot
 
   function lang_() {
     return typeof currentLang === 'string' ? currentLang : 'ZH';
@@ -278,6 +288,40 @@
     };
     storageSet_(PICK_KEY, JSON.stringify(row));
   }
+  // EB-29 v4: a type the employee cleared to blank cannot be saved on @195
+  // (saveLeaveDraft_ -> assertLeaveTypeSelected_). Keep the cleared form locally,
+  // tied to the draft id and the server version it was based on.
+  function blankSaveOk_() {
+    return blankSaveOk || global.ABIS_LEAVE_DRAFT_BLANK_SAVE === true;
+  }
+  function readBlank_() {
+    try {
+      var snap = JSON.parse(storageGet_(BLANK_KEY) || 'null');
+      if (!snap || !snap.draftId) return null;
+      if (snap.employeeId && employeeId_() && snap.employeeId !== employeeId_()) return null;
+      if (Date.now() - Number(snap.at || 0) > 30 * 24 * 60 * 60 * 1000) { storageRemove_(BLANK_KEY); return null; }
+      return snap;
+    } catch (ignore) { return null; }
+  }
+  function writeBlank_() {
+    var id = draftId_();
+    if (!id) return;
+    var leave = currentLeave_();
+    leave.leaveTypeCode = '';
+    storageSet_(BLANK_KEY, JSON.stringify({ employeeId: employeeId_(), draftId: id, baseVersion: draftVersion_(), leave: leave, at: Date.now() }));
+  }
+  function clearBlank_() { storageRemove_(BLANK_KEY); }
+  function userClearedType_() {
+    return pick.source === 'manual' && !pick.code && !selectedCode_();
+  }
+  function recheckFailText_(msg) {
+    var text = String(msg || '').trim();
+    if (/session|token|pin|password/i.test(text)) text = '';
+    text = text.slice(0, 120);
+    if (lang_() === 'VI') return 'Không thể kiểm tra lại phép năm' + (text ? ' (' + text + ')' : '') + ', vui lòng xác nhận loại nghỉ';
+    if (lang_() === 'TH') return 'ตรวจสอบวันลาพักร้อนใหม่ไม่ได้' + (text ? ' (' + text + ')' : '') + ' โปรดยืนยันประเภทการลา';
+    return '無法重新判斷特休是否足夠' + (text ? '（' + text + '）' : '') + '，請確認假別';
+  }
   function sanitizeQueue_(row) {
     var src = row || {};
     var out = {};
@@ -486,8 +530,9 @@
         endTime: leave.endTime
       });
       return decisionFromDefaultType_(res);
-    } catch (ignore) {
-      return blank;
+    } catch (err) {
+      // EB-29 v4: keep the error so a restored/system type is not wiped by a failed re-check.
+      return { code: '', hint: requiredText_(), reason: 'RPC_ERROR', error: err && err.message ? String(err.message) : '' };
     }
   }
   async function applyDefault_(reason) {
@@ -505,6 +550,13 @@
     var sel = el_('leaveType');
     if (!sel) return false;
     ensurePlaceholder_(sel);
+    if (!decision.code && before && pick.source === 'system' && optionExists_(sel, before)
+        && (decision.reason === 'RPC_ERROR' || reason === 'restore')) {
+      lastDecision = null;
+      syncGate_();
+      if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(recheckFailText_(decision.error), 'warning');
+      return false;
+    }
     if (!decision.code || !optionExists_(sel, decision.code)) {
       sel.value = '';
       pick.source = '';
@@ -525,6 +577,7 @@
     if ((before !== decision.code || reason === 'new' || reason === 'blank-draft') && typeof message === 'function') {
       message((decision.hint || defaultHint_(decision.code)) + defaultHintDetail_(decision.code), 'warning');
     }
+    if (before === decision.code) return true; // EB-29 v4: re-check only (restore / same result), nothing to save
     if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
     if (typeof p5a108SaveDraftNow_ === 'function') {
       await p5a108SaveDraftNow_(true);
@@ -770,6 +823,7 @@
         pick.source = '';
         pick.code = '';
         storageRemove_(PICK_KEY);
+        clearBlank_();
         var fake = { leaveId: rec.leaveId, status: rec.serverStatus || rec.status, hours: rec.hours };
         if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
           await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
@@ -856,6 +910,9 @@
     if (leaveFormVisible_() && !draftLoadsPending && !selectedCode_() && pick.source !== 'manual'
         && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
       applyDefault_(draftId_() ? 'blank-draft' : 'new');
+    } else if (leaveFormVisible_() && !draftLoadsPending && selectedCode_() && pick.source === 'system' && !lastDecision
+        && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+      applyDefault_('restore');
     }
     syncGate_();
     return true;
@@ -977,8 +1034,9 @@
     });
     wrap('fillLeaveTypes', function (base) {
       return function () {
-        var prev = selectedCode_();
         var keepSource = pick.source === 'manual' || pick.source === 'system';
+        // EB-29 v4: a draft applied while the select had no options lost its value; restore it from pick.
+        var prev = selectedCode_() || (keepSource && pick.code && pick.draftId && pick.draftId === draftId_() ? String(pick.code) : '');
         base.apply(this, arguments);
         var sel = el_('leaveType');
         if (!sel) return;
@@ -1013,22 +1071,58 @@
           return;
         }
         var data = raw || {};
+        // EB-29 v4: the employee cleared the type on this draft version, which the
+        // server could not store. Show that cleared form instead of the old server type.
+        userBlankApplied = false;
+        var snap = readBlank_();
+        if (snap) {
+          if (snap.draftId === draftId_() && Number(snap.baseVersion || 0) === draftVersion_()) {
+            data = Object.assign({}, data, cloneLeave_(snap.leave), { leaveTypeCode: '' });
+            userBlankApplied = true;
+          } else if (snap.draftId !== draftId_() || draftVersion_() > Number(snap.baseVersion || 0)) {
+            clearBlank_();
+          }
+        }
         var code = String(data.leaveTypeCode || '').trim();
         var sel = el_('leaveType');
         if (sel && !code) sel.value = '';
-        base.apply(this, arguments);
+        base.call(this, data);
         sel = el_('leaveType');
         if (sel) {
           ensurePlaceholder_(sel);
           sel.value = code;
         }
+        if (userBlankApplied) {
+          pick.source = 'manual';
+          pick.code = '';
+          pick.draftId = draftId_();
+          writePick_();
+          lastDecision = null;
+          syncGate_();
+          return;
+        }
         if (code) {
           var stored = readPick_();
           var id = draftId_();
-          if (stored && stored.source === 'system' && stored.code === code && (!stored.draftId || !id || stored.draftId === id)) {
+          var sameDraft = !!stored && (!stored.draftId || !id || stored.draftId === id);
+          lastDecision = null;
+          if (sameDraft && stored.source === 'system' && stored.code === code) {
             pick.source = 'system';
             pick.code = code;
             pick.draftId = id || stored.draftId || '';
+          } else if (sameDraft && stored.source === 'manual' && stored.code === code) {
+            pick.source = 'manual';
+            pick.code = code;
+            pick.draftId = id || stored.draftId || '';
+          } else if (code === ANNUAL || code === PERSONAL) {
+            // EB-29 v4: no matching local record (other device/browser, or a later
+            // local action that never reached the server). Only the system default
+            // ever picks ANNUAL/PERSONAL by itself, so treat it as a system pick:
+            // the hint shows and date changes re-check it. Manual choice still wins.
+            pick.source = 'system';
+            pick.code = code;
+            pick.draftId = id;
+            writePick_();
           } else {
             pick.source = 'manual';
             pick.code = code;
@@ -1052,15 +1146,35 @@
         syncGate_();
       };
     });
+    wrap('p5a108AdoptServerDraft_', function (base) {
+      return function (draft) {
+        if (draft && typeof draft === 'object' && draft.blankLeaveTypeOk === true) blankSaveOk = true;
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('p5a108DiscardLeaveDraft_', function (base) {
+      return async function () {
+        var result = await base.apply(this, arguments);
+        if (!draftId_()) clearBlank_();
+        return result;
+      };
+    });
     wrap('p5a108SaveDraftNow_', function (base) {
       return async function (silent) {
-        if (!(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) && !selectedCode_()) {
+        var blankNow = !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) && !selectedCode_();
+        if (blankNow && !blankSaveOk_()) {
+          // EB-29 v4: @195 rejects a blank type; keep the employee's cleared form locally.
+          if (userClearedType_() && typeof p5a108DraftDirty !== 'undefined' && p5a108DraftDirty) writeBlank_();
           syncGate_();
           return !!silent;
         }
         var startedIdle = !(typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight);
         var before = startedIdle ? JSON.stringify(currentLeave_()) : '';
         var result = await base.apply(this, arguments);
+        if (result && startedIdle && !(typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight)) {
+          if (selectedCode_()) clearBlank_();
+          else if (blankNow && userClearedType_()) writeBlank_();
+        }
         if (typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight) {
           // Another save is running; the base returned without saving. Retry after it.
           if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
@@ -1102,6 +1216,7 @@
     wrap('p5a108LoadDraft_', function (base) {
       return async function () {
         if (!draftLoadsPending) draftLoadEditMark = editSeq;
+        userBlankApplied = false;
         draftLoadsPending += 1;
         var draft;
         try {
@@ -1110,6 +1225,7 @@
           draftLoadsPending -= 1;
         }
         if (applySkipped) { applySkipped = false; syncGate_(); return draft; }
+        if (draft && userBlankApplied) { userBlankApplied = false; syncGate_(); return draft; }
         if (draft && !leaveTypeCodes_().length) return draft;
         if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return draft;
         if (!draft) {
@@ -1132,6 +1248,10 @@
           if (el_('leaveType')) el_('leaveType').value = '';
           syncGate_();
           await applyDefault_('blank-draft');
+        } else if (pick.source === 'system' && selectedCode_() === code && !draftLoadsPending) {
+          // EB-29 v4: re-check a restored system type against the current dates
+          // (fills the hint numbers; switches the type if the balance no longer covers it).
+          await applyDefault_('restore');
         }
         return draft;
       };
@@ -1259,7 +1379,8 @@
       annualCode: ANNUAL,
       personalCode: PERSONAL,
       hoursPerFullDay: HOURS_PER_FULL_DAY,
-      storageKeys: [PICK_KEY, QUEUE_KEY]
+      storageKeys: [PICK_KEY, QUEUE_KEY, BLANK_KEY],
+      blankDraftFlag: 'blankLeaveTypeOk'
     }
   };
 
