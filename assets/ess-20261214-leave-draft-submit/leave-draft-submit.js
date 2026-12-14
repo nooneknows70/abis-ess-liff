@@ -314,6 +314,13 @@
   function userClearedType_() {
     return pick.source === 'manual' && !pick.code && !selectedCode_();
   }
+  // EB-29 v5: only a real choice (manual + a code) locks the system default. A type the
+  // employee cleared to blank (manual + '') is NOT a lock: v3/v4 treated it as manual, so
+  // applyDefault_/scheduleDefault_/refillLeaveLists_ returned early and a blank form could
+  // never get the system default again (round 5 regression).
+  function manualLock_() {
+    return pick.source === 'manual' && !!pick.code;
+  }
   function recheckFailText_(msg) {
     var text = String(msg || '').trim();
     if (/session|token|pin|password/i.test(text)) text = '';
@@ -536,7 +543,7 @@
     }
   }
   async function applyDefault_(reason) {
-    if (pick.source === 'manual') return false;
+    if (manualLock_()) return false;
     if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return false;
     if (!leaveTypeCodes_().length) {
       // EB-29 v3: lists not loaded yet (login shell). refillLeaveLists_ re-runs this.
@@ -545,8 +552,9 @@
     }
     var seq = ++defaultSeq;
     var before = selectedCode_();
+    var wasCleared = userClearedType_();
     var decision = await resolveDefault_();
-    if (seq !== defaultSeq || pick.source === 'manual') return false;
+    if (seq !== defaultSeq || manualLock_()) return false;
     var sel = el_('leaveType');
     if (!sel) return false;
     ensurePlaceholder_(sel);
@@ -559,8 +567,10 @@
     }
     if (!decision.code || !optionExists_(sel, decision.code)) {
       sel.value = '';
-      pick.source = '';
-      pick.code = '';
+      if (!wasCleared) {
+        pick.source = '';
+        pick.code = '';
+      }
       syncGate_();
       if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(requiredText_(), 'warning');
       return false;
@@ -588,13 +598,18 @@
     return true;
   }
   function scheduleDefault_(reason) {
-    if (pick.source === 'manual') return;
+    if (manualLock_()) return;
     clearTimeout(defaultTimer);
     var wait = typeof ABIS_LEAVE_DEFAULT_DEBOUNCE_MS === 'number' ? ABIS_LEAVE_DEFAULT_DEBOUNCE_MS : 200;
     defaultTimer = setTimeout(function () { applyDefault_(reason || 'hours'); }, wait);
   }
   function onLeaveTypeChange_() {
     var code = selectedCode_();
+    // EB-29 v5: any employee change invalidates a pending/in-flight default
+    // (a late result must not refill a type the employee just cleared or chose).
+    clearTimeout(defaultTimer);
+    defaultSeq += 1;
+    lastDecision = null;
     pick.source = 'manual';
     pick.code = code;
     pick.draftId = draftId_();
@@ -907,7 +922,7 @@
     // EB-29 v3: do not reload the draft here (a second getLeaveDraft overwrote
     // local edits and re-queued RPCs). A load still in flight applies the
     // default itself; otherwise apply it now on the restored form.
-    if (leaveFormVisible_() && !draftLoadsPending && !selectedCode_() && pick.source !== 'manual'
+    if (leaveFormVisible_() && !draftLoadsPending && !selectedCode_() && !manualLock_()
         && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
       applyDefault_(draftId_() ? 'blank-draft' : 'new');
     } else if (leaveFormVisible_() && !draftLoadsPending && selectedCode_() && pick.source === 'system' && !lastDecision
@@ -1099,6 +1114,12 @@
           writePick_();
           lastDecision = null;
           syncGate_();
+          // EB-29 v5: blank + dates -> system default (same as a blank server draft).
+          // Lists not loaded yet: refillLeaveLists_ applies it once they arrive.
+          if (draftLoadsPending && leaveTypeCodes_().length && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+            defaultStartedForLoad = true;
+            applyDefault_('blank-draft');
+          }
           return;
         }
         if (code) {
@@ -1225,7 +1246,7 @@
           draftLoadsPending -= 1;
         }
         if (applySkipped) { applySkipped = false; syncGate_(); return draft; }
-        if (draft && userBlankApplied) { userBlankApplied = false; syncGate_(); return draft; }
+        if (draft && userBlankApplied) { userBlankApplied = false; defaultStartedForLoad = false; syncGate_(); return draft; }
         if (draft && !leaveTypeCodes_().length) return draft;
         if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return draft;
         if (!draft) {
