@@ -594,3 +594,78 @@ test('純函式：餘額比較、未知 action、狀態清單', function () {
   assert.equal(clean.leave.sessionToken, undefined);
   assert.equal(clean.leave.leaveTypeCode, 'ANNUAL');
 });
+
+
+test('EB-29 v4：還原的草稿已是特休、本機沒有對應的手動紀錄時視為系統預設，顯示提示與數字，時數變多改判事假', async function () {
+  const { context, state, storage } = host();
+  storage.set('abis_leave_type_pick_v1', JSON.stringify({ employeeId: '', draftId: 'LD-9', source: 'manual', code: '' }));
+  state.available = 40;
+  state.requestHours = 8;
+  state.draft = { draftId: 'LD-9', version: 9, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-25' } };
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /已預設為特休，請確認假別/);
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 8 HR/);
+  assert.equal(state.saves.length, 0, '只重新判斷、結果相同時不寫草稿');
+  state.requestHours = 120;
+  context.$('startDate').value = '2026-12-30';
+  context.$('endDate').value = '2027-01-20';
+  context.$('endDate').dispatchEvent({ type: 'change' });
+  await settle();
+  assert.equal(context.$('leaveType').value, 'PERSONAL');
+  assert.equal(state.lastDefaultPayload.endDate, '2027-01-20');
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /已預設為事假/);
+  assert.equal(state.saves[state.saves.length - 1].leaveTypeCode, 'PERSONAL');
+});
+
+test('EB-29 v4：還原的草稿是其他假別（只可能是員工選的）維持手動，日期改變不改判', async function () {
+  const { context, state } = host();
+  state.available = 0;
+  state.draft = { draftId: 'LD-14', version: 14, payload: { leaveTypeCode: 'SICK', applicationType: 'FULL', startDate: '2026-12-30', endDate: '2027-01-22' } };
+  await context.p5a108LoadDraft_(true);
+  context.$('endDate').value = '2027-01-23';
+  context.$('endDate').dispatchEvent({ type: 'change' });
+  await settle();
+  assert.equal(context.$('leaveType').value, 'SICK');
+  assert.equal(context.$('leaveTypeRequiredHint').hidden, true);
+});
+
+test('EB-29 v4：員工清成空白的假別在 @195 存不進伺服器時，同版本重開還原本機空白，不被舊假別蓋回', async function () {
+  const { context, state } = host();
+  state.draft = { draftId: 'LD-14', version: 14, payload: { leaveTypeCode: 'SICK', applicationType: 'FULL', startDate: '2026-12-30', endDate: '2027-01-22', reason: 'r' } };
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'SICK');
+  context.$('leaveType').value = '';
+  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('startDate').value = '2026-11-25';
+  context.$('endDate').value = '2026-11-25';
+  context.p5a108DraftDirty = true;
+  assert.equal(await context.p5a108SaveDraftNow_(true), true);
+  assert.equal(state.saves.length, 0);
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '';
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.equal(context.$('leaveType').value, '');
+  assert.equal(context.$('startDate').value, '2026-11-25');
+  assert.equal(context.$('leaveTypeRequiredHint').textContent, '請選擇假別');
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  assert.equal(state.calls.some(function (row) { return row.action === 'leaveDefaultType'; }), false, '員工自己清空的不自動帶預設');
+  state.draft.version = 15;
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'SICK', '伺服器有更新版本（其他裝置）時以伺服器為準');
+  assert.equal(context.$('startDate').value, '2026-12-30');
+});
+
+test('EB-29 v4：重新判斷時 leaveDefaultType 失敗，不清掉系統帶入的假別，改顯示提醒', async function () {
+  const { context, state } = host();
+  state.available = 192;
+  await context.p5a108LoadDraft_(true);
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  state.defaultMode = 'throw';
+  state.defaultError = '公司行事曆尚未建立 2027-01-04，請聯絡HR';
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.recomputeIfSystem();
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  assert.match(state.statuses[state.statuses.length - 1], /無法重新判斷特休是否足夠（公司行事曆尚未建立 2027-01-04/);
+});
