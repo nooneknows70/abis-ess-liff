@@ -54,6 +54,14 @@
   var submitFlight = null;
   var installed = false;
   var polling = false;
+  // EB-29 v3 state
+  var lastDecision = null;       // {code, available, requested} from the last leaveDefaultType reply
+  var draftLoadsPending = 0;     // p5a108LoadDraft_ calls in flight
+  var draftLoadEditMark = -1;    // editSeq when the oldest pending load started
+  var editSeq = 0;               // user input/change events on the leave form
+  var lastStatusRefreshAt = 0;   // resumeQueue_ status throttle
+  var applySkipped = false;      // a late server draft was not applied over local edits
+  var defaultStartedForLoad = false; // default already requested while the draft payload was applied
 
   function lang_() {
     return typeof currentLang === 'string' ? currentLang : 'ZH';
@@ -67,6 +75,14 @@
     if (lang_() === 'VI') return 'Chọn';
     if (lang_() === 'TH') return 'เลือก';
     return '請選擇';
+  }
+  function defaultHintDetail_(code) {
+    var d = lastDecision;
+    if (!d || d.code !== code || d.available == null || d.requested == null) return '';
+    var a = round2_(d.available), r = round2_(d.requested);
+    if (lang_() === 'VI') return ' (phep nam con ' + a + ' gio / don nay ' + r + ' gio)';
+    if (lang_() === 'TH') return ' (ลาพักร้อนคงเหลือ ' + a + ' ชม. / ครั้งนี้ ' + r + ' ชม.)';
+    return '（特休可用 ' + a + ' HR／本次 ' + r + ' HR）';
   }
   function defaultHint_(code) {
     if (lang_() === 'VI') return code === PERSONAL ? 'Đã chọn sẵn nghỉ việc riêng, vui lòng xác nhận' : 'Đã chọn sẵn phép năm, vui lòng xác nhận';
@@ -350,7 +366,7 @@
     }
     if (hint) {
       if (pick.source === 'system' && pick.code === code) {
-        hint.textContent = defaultHint_(code);
+        hint.textContent = defaultHint_(code) + defaultHintDetail_(code);
         if (hint.classList) hint.classList.remove('hide');
         hint.hidden = false;
       } else {
@@ -441,7 +457,9 @@
   function decisionFromDefaultType_(res) {
     if (!res || typeof res !== 'object') return { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
     var code = String(res.suggestedLeaveTypeCode || '').trim();
-    if (code === ANNUAL || code === PERSONAL) return { code: code, hint: defaultHint_(code), reason: 'BACKEND' };
+    if (code === ANNUAL || code === PERSONAL) {
+      return { code: code, hint: defaultHint_(code), reason: 'BACKEND', available: finiteOrNull_(res.annualAvailableHours), requested: finiteOrNull_(res.requestHours) };
+    }
     if (res.annualAvailableHours == null && res.requestHours == null) {
       return { code: '', hint: requiredText_(), reason: 'BALANCE_UNAVAILABLE' };
     }
@@ -475,6 +493,11 @@
   async function applyDefault_(reason) {
     if (pick.source === 'manual') return false;
     if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return false;
+    if (!leaveTypeCodes_().length) {
+      // EB-29 v3: lists not loaded yet (login shell). refillLeaveLists_ re-runs this.
+      ensureFullHome_();
+      return false;
+    }
     var seq = ++defaultSeq;
     var before = selectedCode_();
     var decision = await resolveDefault_();
@@ -490,6 +513,7 @@
       if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(requiredText_(), 'warning');
       return false;
     }
+    lastDecision = { code: decision.code, available: decision.available == null ? null : decision.available, requested: decision.requested == null ? null : decision.requested };
     setLeaveType_(decision.code);
     pick.source = 'system';
     pick.code = decision.code;
@@ -499,7 +523,7 @@
     syncGate_();
     if (typeof p5a108SetDraftStatus_ === 'function') p5a108SetDraftStatus_(decision.hint || defaultHint_(decision.code), '');
     if ((before !== decision.code || reason === 'new' || reason === 'blank-draft') && typeof message === 'function') {
-      message(decision.hint || defaultHint_(decision.code), 'warning');
+      message((decision.hint || defaultHint_(decision.code)) + defaultHintDetail_(decision.code), 'warning');
     }
     if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
     if (typeof p5a108SaveDraftNow_ === 'function') {
@@ -525,7 +549,16 @@
     writePick_();
     syncGate_();
   }
+  function bindEditCounter_() {
+    var form = el_('leaveForm');
+    if (!form || form.__abisEditCounter || !form.addEventListener) return;
+    form.__abisEditCounter = true;
+    var bump = function () { editSeq += 1; };
+    form.addEventListener('input', bump, true);
+    form.addEventListener('change', bump, true);
+  }
   function bindFields_() {
+    bindEditCounter_();
     var type = el_('leaveType');
     if (type && !type.__abisLeaveTypeBound && type.addEventListener) {
       type.__abisLeaveTypeBound = true;
@@ -781,6 +814,9 @@
   async function resumeQueue_() {
     var local = readQueue_();
     if (!local) {
+      var nowMs = Date.now();
+      if (nowMs - lastStatusRefreshAt < 30000) return null;
+      lastStatusRefreshAt = nowMs;
       if (token_() && typeof call === 'function') await refreshStatus_('');
       return readQueue_();
     }
@@ -805,13 +841,23 @@
   // fillLeaveTypes/fillProxyCandidates. Refill the lists once real data exists.
   function refillLeaveLists_(reason) {
     if (!leaveListsStale_()) return false;
+    var appEl = el_('applicationType');
+    var proxyEl = el_('proxyId');
+    var keepApp = appEl ? String(appEl.value || '') : '';
+    var keepProxy = proxyEl ? String(proxyEl.value || '') : '';
     try { if (typeof fillLeaveTypes === 'function') fillLeaveTypes(); } catch (ignore) {}
     try { if (typeof fillProxyCandidates === 'function') fillProxyCandidates(); } catch (ignore) {}
-    var form = el_('leaveForm');
-    var visible = form && form.classList && !form.classList.contains('hide');
-    if (visible && reason === 'bootstrap' && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
-      if (typeof p5a108LoadDraft_ === 'function') { try { p5a108LoadDraft_(false); } catch (ignore) {} }
+    if (appEl && keepApp && optionExists_(appEl, keepApp)) appEl.value = keepApp;
+    if (proxyEl && keepProxy && optionExists_(proxyEl, keepProxy)) proxyEl.value = keepProxy;
+    if (typeof toggleTimeFields === 'function') { try { toggleTimeFields(); } catch (ignore) {} }
+    // EB-29 v3: do not reload the draft here (a second getLeaveDraft overwrote
+    // local edits and re-queued RPCs). A load still in flight applies the
+    // default itself; otherwise apply it now on the restored form.
+    if (leaveFormVisible_() && !draftLoadsPending && !selectedCode_() && pick.source !== 'manual'
+        && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+      applyDefault_(draftId_() ? 'blank-draft' : 'new');
     }
+    syncGate_();
     return true;
   }
   // EB-29 v2: after a password login homeData is the login shell
@@ -826,14 +872,35 @@
       return !!(homeData && homeData.canSubmitLeave && (homeData.loginShell || !leaveTypeCodes_().length));
     } catch (ignore) { return false; }
   }
+  function bootstrapInFlight_() {
+    try {
+      if (typeof PERF3_INFLIGHT_ === 'undefined' || !PERF3_INFLIGHT_) return false;
+      return Object.keys(PERF3_INFLIGHT_).some(function (k) { return k.indexOf('home\n') === 0; });
+    } catch (ignore) { return false; }
+  }
+  function waitBootstrap_(maxMs) {
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      (function tick() {
+        if (!needsFullHome_()) return resolve(true);
+        if (!bootstrapInFlight_() || Date.now() - started >= maxMs) return resolve(false);
+        setTimeout(tick, 150);
+      })();
+    });
+  }
   function ensureFullHome_() {
-    if (!needsFullHome_() || typeof call !== 'function' || !token_()) return Promise.resolve(false);
+    if (!needsFullHome_() || typeof call !== 'function' || !token_()) {
+      refillLeaveLists_('bootstrap');
+      return Promise.resolve(false);
+    }
     if (homeRefreshFlight) return homeRefreshFlight;
     var tok = token_();
     var empId = employeeId_();
-    homeRefreshFlight = Promise.resolve().then(function () {
+    homeRefreshFlight = waitBootstrap_(12000).then(function (landed) {
+      if (landed || !needsFullHome_()) return null;
       return call('home', { sessionToken: tok });
     }).then(function (fresh) {
+      if (!fresh) { refillLeaveLists_('bootstrap'); return !needsFullHome_(); }
       if (!fresh || !fresh.employee || token_() !== tok) return false;
       if (empId && String(fresh.employee.id || '').toUpperCase() !== empId) return false;
       if (needsFullHome_()) homeData = fresh;
@@ -866,6 +933,7 @@
       ensureFullHome_();
     });
     observer.observe(form, { attributes: true, attributeFilter: ['class'] });
+    bindEditCounter_();
   }
   function wrap(name, next) {
     var base = global[name];
@@ -930,6 +998,20 @@
     });
     wrap('p5a108ApplyDraftPayload_', function (base) {
       return function (raw) {
+        // EB-29 v3: a server draft that arrives after the employee already
+        // edited the form must not overwrite those edits. Keep the server
+        // version number (adopted by the caller) and save the local form over it.
+        if (draftLoadsPending && draftLoadEditMark >= 0 && editSeq > draftLoadEditMark) {
+          if (typeof p5a108DraftDirty !== 'undefined') {
+            setTimeout(function () {
+              try { p5a108DraftDirty = true; } catch (ignore) {}
+              if (typeof p5a108ScheduleSave_ === 'function') p5a108ScheduleSave_(true);
+            }, 0);
+          }
+          applySkipped = true;
+          syncGate_();
+          return;
+        }
         var data = raw || {};
         var code = String(data.leaveTypeCode || '').trim();
         var sel = el_('leaveType');
@@ -962,6 +1044,10 @@
           pick.source = '';
           pick.code = '';
           pick.draftId = draftId_();
+          if (draftLoadsPending && leaveTypeCodes_().length && !(typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId)) {
+            defaultStartedForLoad = true;
+            applyDefault_('blank-draft');
+          }
         }
         syncGate_();
       };
@@ -972,7 +1058,21 @@
           syncGate_();
           return !!silent;
         }
-        return base.apply(this, arguments);
+        var startedIdle = !(typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight);
+        var before = startedIdle ? JSON.stringify(currentLeave_()) : '';
+        var result = await base.apply(this, arguments);
+        if (typeof p5a108DraftInFlight !== 'undefined' && p5a108DraftInFlight) {
+          // Another save is running; the base returned without saving. Retry after it.
+          if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
+          if (typeof p5a108ScheduleSave_ === 'function') p5a108ScheduleSave_(true);
+          return result;
+        }
+        if (startedIdle && result && JSON.stringify(currentLeave_()) !== before
+            && !(typeof p5a108DraftConflict !== 'undefined' && p5a108DraftConflict)) {
+          if (typeof p5a108DraftDirty !== 'undefined') p5a108DraftDirty = true;
+          if (typeof p5a108ScheduleSave_ === 'function') p5a108ScheduleSave_(true);
+        }
+        return result;
       };
     });
     wrap('p5a108FlushDraft_', function (base) {
@@ -1001,7 +1101,16 @@
     });
     wrap('p5a108LoadDraft_', function (base) {
       return async function () {
-        var draft = await base.apply(this, arguments);
+        if (!draftLoadsPending) draftLoadEditMark = editSeq;
+        draftLoadsPending += 1;
+        var draft;
+        try {
+          draft = await base.apply(this, arguments);
+        } finally {
+          draftLoadsPending -= 1;
+        }
+        if (applySkipped) { applySkipped = false; syncGate_(); return draft; }
+        if (draft && !leaveTypeCodes_().length) return draft;
         if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return draft;
         if (!draft) {
           pick.source = '';
@@ -1011,6 +1120,11 @@
           return draft;
         }
         var code = String(draft.payload && draft.payload.leaveTypeCode || '').trim();
+        if (!code && defaultStartedForLoad) {
+          defaultStartedForLoad = false;
+          return draft;
+        }
+        defaultStartedForLoad = false;
         if (!code) {
           pick.source = '';
           pick.code = '';
@@ -1043,7 +1157,7 @@
         ensureFullHome_();
         bindFields_();
         syncGate_();
-        resumeQueue_();
+        setTimeout(function () { resumeQueue_(); }, 5000);
         return result;
       };
     });
