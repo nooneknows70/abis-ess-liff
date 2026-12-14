@@ -307,7 +307,7 @@ test('特休餘額夠一張整日假時預設 ANNUAL，並把預設寫進草稿'
   await context.p5a108LoadDraft_(true);
   assert.equal(context.$('leaveType').value, 'ANNUAL');
   assert.equal(context.$('submitLeaveBtn').disabled, false);
-  assert.equal(context.$('leaveTypeRequiredHint').textContent, '已預設為特休，請確認假別');
+  assert.match(context.$('leaveTypeRequiredHint').textContent, /^已預設為特休，請確認假別（特休可用 192 HR／本次 8 HR）$/);
   assert.equal(state.saves.length > 0, true);
   assert.equal(state.saves[state.saves.length - 1].leaveTypeCode, 'ANNUAL');
   assert.equal(state.lastDefaultPayload.startDate, '2026-12-14');
