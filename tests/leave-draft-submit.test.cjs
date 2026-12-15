@@ -321,6 +321,27 @@ function host() {
   })();
   context.refreshLeaves = function () { state.refreshLeaves += 1; return Promise.resolve(); };
   context.withdrawLeave = async function () { await state.withdrawGate; state.afterWithdraw(); };
+  // EB-29 v10: perf6 receipt + login screen stubs
+  state.loginShown = 0;
+  context.perf6PaintReceipt_ = function (kind) {
+    let el = context.$('perf6Receipt');
+    if (!el) {
+      el = context.document.createElement('div');
+      el.id = 'perf6Receipt';
+      context.$('app').appendChild(el);
+    }
+    el.className = 'perf6-receipt';
+    el.classList.remove('hide'); // stub classList does not follow className writes; a real browser resets it
+    el.setAttribute('data-perf6-flow', kind);
+    el.setAttribute('data-perf6-state', 'pending');
+    el.textContent = kind === 'withdraw' ? 'ถอนแล้ว' : 'ok';
+    return el;
+  };
+  context.showLogin = function () {
+    state.loginShown += 1;
+    const login = context.$('login');
+    if (login) login.classList.remove('hide');
+  };
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
   return { context: context, state: state, storage: storage, document: document };
@@ -1173,6 +1194,68 @@ test('EB-29 v9：撤回後 我的假單 只剩「無資料」時，會再向 bun
 });
 
 test('EB-29 v9：這版仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
+  assert.doesNotMatch(source, /abis_session|localStorage\.removeItem\('abis_session|action:\s*'login'|call\('logout'/);
+  assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
+});
+
+
+function receiptNode(context) {
+  const login = context.document.createElement('section');
+  login.id = 'login';
+  login.classList.add('hide');
+  context.$('app').appendChild(login);
+  return login;
+}
+
+test('EB-29 v10：撤回後的 perf6 收據（#perf6Receipt「ถอนแล้ว」）在換畫面時，若已超過 2.5 秒就隱藏；剛畫出的不隱藏；retry 狀態不隱藏', function () {
+  const { context } = host();
+  receiptNode(context);
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  context.perf6PaintReceipt_('withdraw');
+  const el = context.$('perf6Receipt');
+  assert.equal(el.textContent, 'ถอนแล้ว');
+  context.hideAppSections();
+  assert.equal(el.classList.contains('hide'), false, '剛畫出的收據不隱藏');
+  const realNow = Date.now;
+  const later = realNow() + 6000;
+  Date.now = function () { return later; };
+  try {
+    context.hideAppSections();
+    assert.equal(el.classList.contains('hide'), true, '過時的收據在換畫面時隱藏');
+    // new receipt painted later: className reset by the painter -> visible again
+    context.perf6PaintReceipt_('withdraw');
+    assert.equal(el.classList.contains('hide'), false);
+    el.setAttribute('data-perf6-state', 'retry');
+    Date.now = function () { return later + 6000; };
+    context.hideAppSections();
+    assert.equal(el.classList.contains('hide'), false, 'retry 狀態保留');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('EB-29 v10：顯示登入畫面（登出後）時，收據一律隱藏，即使剛畫出', function () {
+  const { context, state } = host();
+  receiptNode(context);
+  context.perf6PaintReceipt_('withdraw');
+  const el = context.$('perf6Receipt');
+  context.showLogin();
+  assert.equal(state.loginShown, 1, '原本的 showLogin 仍會執行');
+  assert.equal(el.classList.contains('hide'), true);
+});
+
+test('EB-29 v10：換畫面時仍不清掉警告／錯誤的 #msg 與進行中的 #opStatus（v9 行為不變）', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const msg = context.document.createElement('div');
+  msg.id = 'msg';
+  context.$('app').appendChild(msg);
+  context.message('代理人不可用', 'warning');
+  assert.equal(api.clearStaleNotices(Date.now() + 9000), 0);
+  assert.match(msg.innerHTML, /代理人不可用/);
+});
+
+test('EB-29 v10：仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
   assert.doesNotMatch(source, /abis_session|localStorage\.removeItem\('abis_session|action:\s*'login'|call\('logout'/);
   assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
 });

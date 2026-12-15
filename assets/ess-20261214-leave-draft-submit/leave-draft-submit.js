@@ -66,6 +66,8 @@
   var lastMsgType = '';
   var lastOpSuccessAt = 0;
   var STALE_NOTICE_MS = 2500;
+  // EB-29 v10: when the perf6 receipt (#perf6Receipt, "ถอนแล้ว" after a withdraw) was last painted
+  var lastReceiptAt = 0;
   var installed = false;
   var polling = false;
   // EB-29 v3 state
@@ -1250,6 +1252,47 @@
   // EB-29 v9 (item 2): after a withdraw the bundle re-renders 我的假單 from call('myLeaves'); round 10 showed
   // only "ยังไม่มีข้อมูล" although the list had rows before. If the list still says "no data" shortly after a
   // withdraw, ask the bundle for one normal (read-only) refresh of the list.
+  // EB-29 v10: the banner that survived v9 is not #opStatus or #msg. It is the perf6 receipt
+  // <div id="perf6Receipt" class="perf6-receipt"> (prod inner.html, perf6PaintReceipt_), painted after
+  // every successful write (withdraw -> tr('withdrawn') = "ถอนแล้ว"). It sits right after #opStatus inside
+  // #opStatusSlot, has no timer, and nothing removes it, so it followed the employee to home, the form and
+  // even the login page after logout. Hide it (class "hide") on view change when it is older than
+  // STALE_NOTICE_MS, and always when the login screen is shown. A receipt in state "retry" (list refresh
+  // failed, retry button shown) is kept on view change. The next receipt paint resets className, so a new
+  // receipt is visible again.
+  function receiptEl_() {
+    var el = el_('perf6Receipt');
+    return el && el.classList ? el : null;
+  }
+  function hideReceipt_(force) {
+    try {
+      var el = receiptEl_();
+      if (!el || el.classList.contains('hide')) return false;
+      if (!force) {
+        var state = el.getAttribute ? el.getAttribute('data-perf6-state') : el['data-perf6-state'];
+        if (state === 'retry') return false;
+        if (Date.now() - lastReceiptAt <= STALE_NOTICE_MS) return false;
+      }
+      el.classList.add('hide');
+      var retry = el_('perf6Retry');
+      if (force && retry && retry.classList) retry.classList.add('hide');
+      return true;
+    } catch (ignore) {
+      return false;
+    }
+  }
+  function installReceiptWatch_() {
+    // fallback for login screens shown without going through showLogin: watch the login section's class
+    try {
+      var login = el_('login');
+      if (!login || login.__abisReceiptWatch || typeof MutationObserver !== 'function') return;
+      login.__abisReceiptWatch = true;
+      new MutationObserver(function () {
+        if (login.classList && !login.classList.contains('hide')) hideReceipt_(true);
+      }).observe(login, { attributes: true, attributeFilter: ['class'] });
+    } catch (ignore) {}
+  }
+
   function leavesListShowsNoData_() {
     var leaves = el_('leaves'), list = el_('leaveList');
     if (!leaves || !leaves.classList || leaves.classList.contains('hide') || !list) return false;
@@ -1284,6 +1327,7 @@
     installed = true;
     ensureStyle_();
     installInnerViewGuard_();
+    installReceiptWatch_();
     translateStaticText_();
     var saved = readPick_();
     if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
@@ -1665,6 +1709,20 @@
       return function () {
         var result = base.apply(this, arguments);
         clearStaleNotices_();
+        hideReceipt_(false);
+        return result;
+      };
+    });
+    wrap('perf6PaintReceipt_', function (base) {
+      return function () {
+        lastReceiptAt = Date.now();
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('showLogin', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        hideReceipt_(true);
         return result;
       };
     });
@@ -1728,6 +1786,7 @@
     bannerText: bannerText_, // EB-29 v6: exposed for tests
     clearStaleNotices: clearStaleNotices_, // EB-29 v9: exposed for tests
     healEmptyLeaves: healEmptyLeaves_,
+    hideReceipt: hideReceipt_, // EB-29 v10: exposed for tests
     renderBanner: renderBanner_,
     uiText: uiText_,
     submittedFake: submittedFake_, // EB-29 v7: exposed for tests
