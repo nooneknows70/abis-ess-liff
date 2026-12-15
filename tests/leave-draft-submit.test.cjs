@@ -280,6 +280,25 @@ function host() {
   };
   context.submitLeave = async function () { state.calls.push({ action: 'legacy-submitLeave' }); };
 
+  // EB-29 v8: discard-draft stubs (the bundle's discard is one slow RPC that resets the form when it returns)
+  state.busy = [];
+  state.discardGate = Promise.resolve();
+  state.discardOk = true;
+  context.mutationBusy = false;
+  context.setAreaBusy_ = function (area, busy) { state.busy.push([area, busy]); };
+  context.p5a108DiscardLeaveDraft_ = async function () {
+    context.mutationBusy = true;
+    context.setAreaBusy_('leaveForm', true);
+    await state.discardGate;
+    if (state.discardOk) {
+      context.p5a108DraftId = '';
+      state.draft = null;
+      ['startDate', 'endDate', 'startTime', 'endTime', 'handover', 'reason', 'attachmentUrl'].forEach(function (id) { context.$(id).value = ''; });
+      context.fillLeaveTypes();
+    }
+    context.mutationBusy = false;
+    context.setAreaBusy_('leaveForm', false);
+  };
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
   return { context: context, state: state, storage: storage, document: document };
@@ -923,4 +942,84 @@ test('EB-29 v7：開著請假表單時 body 被改回 home-view（bundle 的 pai
   context.$('app').classList.add('hide');
   assert.equal(api.ensureInnerView(), false, 'app 隱藏（登出／登入頁）時不補');
   assert.equal(body.classList.contains('inner-view'), false);
+});
+
+
+test('EB-29 v8：放棄草稿進行中，表單先清空；此時重開（getLeaveDraft 仍回舊草稿）不會把舊日期載回來；放棄完成後假別是空白、pick 與 localStorage 都清掉', async function () {
+  const { context, state, storage } = host();
+  state.available = 40;
+  state.draft = { draftId: 'LD-41', version: 41, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-26' } };
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+  assert.ok(storage.get('abis_leave_type_pick_v1'), '放棄前有 pick');
+  let release;
+  state.discardGate = new Promise(function (resolve) { release = resolve; });
+  const pending = context.p5a108DiscardLeaveDraft_();
+  await settle();
+  assert.equal(context.$('startDate').value, '', '放棄進行中先清空日期，不再顯示舊日期');
+  assert.equal(context.$('leaveType').value, '');
+  const saved = state.draft;
+  const reopened = await context.p5a108LoadDraft_(true);
+  assert.equal(reopened, null, '放棄進行中重開：不載入伺服器上還沒作廢的舊草稿');
+  assert.equal(context.$('startDate').value, '');
+  state.draft = saved;
+  release();
+  await pending;
+  await settle();
+  assert.equal(context.$('leaveType').value, '', '放棄完成後假別是空白（不是 ANNUAL／PERSONAL）');
+  assert.equal(storage.has('abis_leave_type_pick_v1'), false);
+  assert.equal(storage.has('abis_leave_draft_blank_v1'), false);
+  state.draft = null;
+  state.defaultMode = 'throw'; // 後端 calculateLeave_ 對空日期丟「請假日期錯誤」
+  state.defaultError = '請假日期錯誤';
+  await context.p5a108LoadDraft_(true);
+  await settle();
+  assert.equal(context.$('leaveType').value, '', '新草稿：沒有日期時維持空白（預設要等填了日期才帶入，和第一次開表單一樣）');
+});
+
+test('EB-29 v8：放棄草稿失敗（草稿仍在）時，原本填的內容與假別會還原', async function () {
+  const { context, state } = host();
+  state.available = 40;
+  state.draft = { draftId: 'LD-42', version: 42, payload: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-26', reason: '家事' } };
+  await context.p5a108LoadDraft_(true);
+  context.$('reason').value = '家事';
+  await settle();
+  state.discardOk = false;
+  await context.p5a108DiscardLeaveDraft_();
+  assert.equal(context.p5a108DraftId, 'LD-42');
+  assert.equal(context.$('startDate').value, '2026-11-25');
+  assert.equal(context.$('endDate').value, '2026-11-26');
+  assert.equal(context.$('reason').value, '家事');
+  assert.equal(context.$('leaveType').value, 'ANNUAL');
+});
+
+test('EB-29 v8：頁尾規則說明的「半日」等單位與全形標點在泰文／越南文改成當地文字；中文不動', function () {
+  const api = host().context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const han = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
+  const src = 'หน่วย：小時/半日；ขั้นต่ำ：2。สำนักงานใช้ปฏิทินบริษัท';
+  const th = api.localizeRuleText(src, 'TH');
+  assert.ok(!han.test(th), th);
+  assert.match(th, /หน่วย: ชั่วโมง\/ครึ่งวัน; ขั้นต่ำ: 2\. สำนักงาน/);
+  const vi = api.localizeRuleText('Đơn vị：整日/前半班；Tối thiểu：1。Văn phòng', 'VI');
+  assert.ok(!han.test(vi), vi);
+  assert.equal(api.localizeRuleText(src, 'ZH'), src);
+  assert.equal(api.localizeRuleText('Unit: hours; min: 2', 'TH'), 'Unit: hours; min: 2');
+});
+
+test('EB-29 v8：我的假單（leaves）開著、body 被 bundle 改回 home-view（撤回後 call(home) → paintShell）時，補回 inner-view 讓返回列顯示', function () {
+  const { context, document } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const leaves = document.createElement('section');
+  leaves.id = 'leaves';
+  document.getElementById('app').appendChild(leaves);
+  context.$('leaveForm').classList.add('hide');
+  document.body.classList.add('home-view');
+  assert.equal(api.ensureInnerView(), true);
+  assert.equal(document.body.classList.contains('inner-view'), true);
+  assert.equal(document.body.classList.contains('home-view'), false);
+  leaves.classList.add('hide');
+  document.body.classList.remove('inner-view');
+  document.body.classList.add('home-view');
+  assert.equal(api.ensureInnerView(), false, '兩個區塊都關閉（回首頁）時不補');
 });

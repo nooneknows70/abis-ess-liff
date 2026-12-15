@@ -538,9 +538,16 @@
   // Result: the bar is display:none, bbox null, with no inline style. Put it back.
   function ensureInnerView_() {
     try {
-      var body = document.body, form = el_('leaveForm'), app = el_('app');
-      if (!body || !body.classList || !form || !form.classList || !app || !app.classList) return false;
-      if (form.classList.contains('hide') || app.classList.contains('hide')) return false;
+      var body = document.body, app = el_('app');
+      if (!body || !body.classList || !app || !app.classList || app.classList.contains('hide')) return false;
+      // EB-29 v8: also the leave list. withdrawLeave() ends with call('home') -> hf9 paintShell()
+      // which removes body.inner-view while 我的假單 is open (round 9: no back button after a withdraw).
+      var open = false;
+      ['leaveForm', 'leaves'].forEach(function (id) {
+        var node = el_(id);
+        if (node && node.classList && !node.classList.contains('hide')) open = true;
+      });
+      if (!open) return false;
       if (body.classList.contains('inner-view') && !body.classList.contains('home-view')) return false;
       body.classList.remove('home-view');
       body.classList.add('inner-view');
@@ -553,6 +560,71 @@
     if (innerGuard || typeof MutationObserver !== 'function' || !document.body) return;
     innerGuard = true;
     new MutationObserver(function () { ensureInnerView_(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+  // EB-29 v8 (item 2): leaveRuleHint is built by the bundle as
+  //   單位：<unit>；最小單位：<n>；證明：<x>。<calendarHint>
+  // with hard-coded full-width punctuation, and <unit> is a LEAVE_RULES sheet value that
+  // localizedUnit() only maps for four exact strings (e.g. 半日 is left as is).
+  var RULE_TERMS = {
+    TH: [['前半班', 'ครึ่งกะแรก'], ['後半班', 'ครึ่งกะหลัง'], ['半日', 'ครึ่งวัน'], ['整日', 'เต็มวัน'], ['小時', 'ชั่วโมง'], ['日', 'วัน']],
+    VI: [['前半班', 'nửa ca đầu'], ['後半班', 'nửa ca sau'], ['半日', 'nửa ngày'], ['整日', 'cả ngày'], ['小時', 'giờ'], ['日', 'ngày']]
+  };
+  var RULE_PUNCT = [['：', ': '], ['；', '; '], ['。', '. '], ['，', ', '], ['、', ', '], ['（', ' ('], ['）', ') '], ['／', '/']];
+  function localizeRuleText_(text, lang) {
+    var out = String(text == null ? '' : text);
+    var terms = RULE_TERMS[lang];
+    if (!terms || !/[　-〿一-鿿＀-￯]/.test(out)) return out;
+    var i;
+    for (i = 0; i < terms.length; i++) out = out.split(terms[i][0]).join(terms[i][1]);
+    for (i = 0; i < RULE_PUNCT.length; i++) out = out.split(RULE_PUNCT[i][0]).join(RULE_PUNCT[i][1]);
+    return out.replace(/\s+([;:.,)])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+  function localizeRuleHint_() {
+    try {
+      var node = el_('leaveRuleHint');
+      if (!node || lang_() === 'ZH') return;
+      var before = String(node.textContent || '');
+      var after = localizeRuleText_(before, lang_());
+      if (after !== before) node.textContent = after;
+    } catch (ignore) {}
+  }
+  var discardPending = false;
+  var discardSnapshot = null;
+  var FORM_FIELDS = ['startDate', 'endDate', 'startTime', 'endTime', 'handover', 'reason', 'attachmentUrl'];
+  function optimisticDiscardClear_() {
+    discardSnapshot = { leave: currentLeave_(), pick: { source: pick.source, code: pick.code, draftId: pick.draftId, employeeId: pick.employeeId }, decision: lastDecision };
+    FORM_FIELDS.forEach(function (id) { var n = el_(id); if (n) n.value = ''; });
+    var type = el_('leaveType');
+    if (type) type.value = '';
+    lastDecision = null;
+    syncGate_();
+  }
+  // discard finished on the server: the next form is a brand-new draft (blank type; the system
+  // default comes back as soon as dates are filled in, exactly like a first-time form)
+  function resetAfterDiscard_() {
+    pick.source = '';
+    pick.code = '';
+    pick.draftId = '';
+    pick.employeeId = employeeId_();
+    storageRemove_(PICK_KEY);
+    clearBlank_();
+    lastDecision = null;
+    clearTimeout(defaultTimer);
+    defaultSeq += 1;
+    var type = el_('leaveType');
+    if (type) type.value = '';
+    syncGate_();
+  }
+  function restoreAfterFailedDiscard_(snap) {
+    var leave = snap.leave || {};
+    FORM_FIELDS.forEach(function (id) { var n = el_(id); if (n) n.value = leave[id] == null ? '' : leave[id]; });
+    if (leave.leaveTypeCode) setLeaveType_(leave.leaveTypeCode);
+    var app = el_('applicationType');
+    if (app && leave.applicationType) app.value = leave.applicationType;
+    pick = snap.pick;
+    lastDecision = snap.decision;
+    writePick_();
+    syncGate_();
   }
   function bannerText_(rec) {
     var status = String(rec && rec.status || '').toUpperCase();
@@ -1303,10 +1375,29 @@
         return base.apply(this, arguments);
       };
     });
+    // EB-29 v8: discardLeaveDraft is one slow RPC (round 9: ~13s; backend takes the script lock).
+    // The bundle only clears the form when it returns, so (4) reopening in the meantime reloaded the
+    // still-ACTIVE server draft with the old dates, and (5) the leave type survived because
+    // fillLeaveTypes (our wrapper) keeps the current selection and pick/localStorage still held it.
     wrap('p5a108DiscardLeaveDraft_', function (base) {
       return async function () {
-        var result = await base.apply(this, arguments);
-        if (!draftId_()) clearBlank_();
+        var hadDraft = !!draftId_();
+        discardPending = true;
+        discardSnapshot = null;
+        var result;
+        try {
+          result = await base.apply(this, arguments);
+        } finally {
+          discardPending = false;
+        }
+        var snap = discardSnapshot;
+        discardSnapshot = null;
+        if (!draftId_()) {
+          clearBlank_();
+          if (hadDraft) resetAfterDiscard_();
+        } else if (snap) {
+          restoreAfterFailedDiscard_(snap);
+        }
         return result;
       };
     });
@@ -1366,6 +1457,8 @@
     });
     wrap('p5a108LoadDraft_', function (base) {
       return async function () {
+        // EB-29 v8: a discard is in flight; the server still returns the old ACTIVE draft.
+        if (discardPending && discardSnapshot) return null;
         if (!draftLoadsPending) draftLoadEditMark = editSeq;
         userBlankApplied = false;
         restoreStartedForLoad = false;
@@ -1422,10 +1515,18 @@
         syncGate_();
       };
     });
+    wrap('refreshApplicationModes', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        localizeRuleHint_();
+        return result;
+      };
+    });
     wrap('setLanguage', function (base) {
       return function () {
         var result = base.apply(this, arguments);
         translateStaticText_();
+        localizeRuleHint_();
         return result;
       };
     });
@@ -1475,6 +1576,8 @@
     });
     wrap('setAreaBusy_', function (base) {
       return function (areaId, busy) {
+        // first busy=true of a discard that the employee confirmed: clear the form right away
+        if (discardPending && !discardSnapshot && areaId === 'leaveForm' && busy) optimisticDiscardClear_();
         var result = base.apply(this, arguments);
         if (areaId === 'leaveForm' && !busy) syncGate_();
         return result;
@@ -1534,6 +1637,7 @@
     queueStatusText: queueStatusText_,
     ensureInnerView: ensureInnerView_,
     translateStaticText: translateStaticText_,
+    localizeRuleText: localizeRuleText_,
     readQueue: readQueue_,
     isUnknownAction: isUnknownAction_,
     mapLeaveTypeError: mapLeaveTypeError_,
