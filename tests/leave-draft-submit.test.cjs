@@ -299,6 +299,28 @@ function host() {
     context.mutationBusy = false;
     context.setAreaBusy_('leaveForm', false);
   };
+  // EB-29 v9: stubs for the bundle pieces the new code wraps (toast, operation panel, navigation, leave list)
+  state.nav = 0;
+  state.refreshLeaves = 0;
+  state.withdrawGate = Promise.resolve();
+  state.afterWithdraw = function () {};
+  context.tr = function (key) { return key === 'noData' ? '暫無資料' : String(key); };
+  context.hideAppSections = function () { state.nav += 1; };
+  context.finishOperationSuccess_ = function (id, title) {
+    const op = context.$('opStatus');
+    if (op) { op.classList.remove('hide'); op.classList.remove('error'); op.classList.add('op-status'); op.classList.add('success'); op.textContent = String(title || ''); }
+  };
+  context.clearMessage = function () { const m = context.$('msg'); if (m) { m.innerHTML = ''; m.textContent = ''; } };
+  (function () {
+    const baseMessage = context.message;
+    context.message = function (text, type) {
+      baseMessage(text, type);
+      const m = context.$('msg');
+      if (m) { m.innerHTML = '<div class="' + (type || 'error') + '">' + String(text) + '</div>'; m.textContent = String(text); }
+    };
+  })();
+  context.refreshLeaves = function () { state.refreshLeaves += 1; return Promise.resolve(); };
+  context.withdrawLeave = async function () { await state.withdrawGate; state.afterWithdraw(); };
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
   return { context: context, state: state, storage: storage, document: document };
@@ -1022,4 +1044,135 @@ test('EB-29 v8：我的假單（leaves）開著、body 被 bundle 改回 home-vi
   document.body.classList.remove('inner-view');
   document.body.classList.add('home-view');
   assert.equal(api.ensureInnerView(), false, '兩個區塊都關閉（回首頁）時不補');
+});
+
+
+function addNode(context, id, hidden) {
+  const node = context.document.createElement('div');
+  node.id = id;
+  if (hidden) node.classList.add('hide');
+  context.$('app').appendChild(node);
+  return node;
+}
+
+test('EB-29 v9：第一次送出還在路上（後端 enqueue 很慢）時，橫幅只顯示「送出中」，不附「再試一次」按鈕；結果未知（TRANSPORT）才出現按鈕', async function () {
+  const { context, state } = host();
+  const buttons = [];
+  const baseCreate = context.document.createElement;
+  context.document.createElement = function (tag) {
+    const node = baseCreate(tag);
+    if (String(tag).toLowerCase() === 'button') buttons.push(node);
+    return node;
+  };
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-14';
+  let release;
+  state.enqueue = function () {
+    return new Promise(function (resolve, reject) {
+      release = function () {
+        const err = new Error('timeout');
+        err.kind = 'TRANSPORT';
+        reject(err);
+      };
+    });
+  };
+  const pending = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  for (var i = 0; i < 50 && typeof release !== 'function'; i++) await Promise.resolve();
+  assert.equal(typeof release, 'function');
+  assert.equal(buttons.length, 0, '第一次送出進行中不應建立重試按鈕');
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '送出中');
+  release();
+  const rec = await pending;
+  assert.equal(rec.status, 'SENDING');
+  assert.equal(buttons.length >= 1, true, '嘗試結束但結果未知時，顯示手動重試按鈕');
+  assert.equal(buttons[buttons.length - 1].id, 'leaveSubmitQueueRetry');
+});
+
+test('EB-29 v9：本機紀錄是 SENDING 但沒有請求在跑（例如重新載入後）時仍顯示重試按鈕；FAILED 一律顯示', function () {
+  const { context } = host();
+  const buttons = [];
+  const baseCreate = context.document.createElement;
+  context.document.createElement = function (tag) {
+    const node = baseCreate(tag);
+    if (String(tag).toLowerCase() === 'button') buttons.push(node);
+    return node;
+  };
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  context.localStorage.setItem('abis_leave_submit_queue_v1', JSON.stringify({ requestId: 'WEB-SUBMIT-x', status: 'SENDING', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
+  api.renderBanner({ requestId: 'WEB-SUBMIT-x', status: 'SENDING' });
+  assert.equal(buttons.length, 1);
+  api.renderBanner({ requestId: 'WEB-SUBMIT-x', status: 'FAILED', message: 'x' });
+  assert.equal(buttons.length, 2);
+  api.renderBanner({ requestId: 'WEB-SUBMIT-x', status: 'QUEUED' });
+  assert.equal(buttons.length, 2, 'QUEUED 不顯示按鈕');
+});
+
+test('EB-29 v9：換畫面時清掉已過時的成功提示（#opStatus 成功面板、#msg 成功／資訊 toast）；剛產生的（送出成功後立刻開清單）與警告／錯誤／進行中的不動', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const op = addNode(context, 'opStatus');
+  const msg = addNode(context, 'msg');
+  context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
+  context.message('ถอนแล้ว', 'success');
+  // same flow opens the next view right away: keep
+  context.hideAppSections();
+  assert.equal(op.classList.contains('hide'), false);
+  assert.match(msg.innerHTML, /ถอนแล้ว/);
+  // employee moves on several seconds later: clear both
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 2);
+  assert.equal(op.classList.contains('hide'), true);
+  assert.equal(msg.innerHTML, '');
+  // warnings / errors stay (they carry a reason the employee must read)
+  context.message('代理人不可用', 'warning');
+  context.message('失敗', 'error');
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 0);
+  assert.match(msg.innerHTML, /失敗/);
+  // a running or failed operation panel stays
+  context.finishOperationSuccess_(2, 'x');
+  op.classList.remove('success');
+  op.classList.add('error');
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 0);
+  assert.equal(op.classList.contains('hide'), false);
+});
+
+test('EB-29 v9：hideAppSections（任何換畫面）會呼叫清除，已過時的成功提示不會跟到下一個畫面', function () {
+  const { context, state } = host();
+  const op = addNode(context, 'opStatus');
+  context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
+  const realNow = Date.now;
+  const fake = Date.now() + 8000;
+  context.Date = { now: function () { return fake; } };
+  context.hideAppSections();
+  assert.equal(state.nav, 1, '原本的 hideAppSections 仍會執行');
+  assert.equal(op.classList.contains('hide'), true);
+  context.Date = { now: realNow };
+});
+
+test('EB-29 v9：撤回後 我的假單 只剩「無資料」時，會再向 bundle 要一次正常重新整理（唯讀）；有資料或不在清單頁時不動；撤回的本機橫幅仍會清掉', async function () {
+  const { context, state, storage } = host();
+  context.ABIS_LEAVE_HEAL_DELAY_MS = 0;
+  const leaves = addNode(context, 'leaves');
+  const list = addNode(context, 'leaveList');
+  list.textContent = '暫無資料';
+  storage.set('abis_leave_submit_queue_v1', JSON.stringify({ requestId: 'WEB-SUBMIT-w', status: 'SUBMITTED', leaveId: '909E', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
+  await context.withdrawLeave('909E');
+  await settle();
+  assert.equal(state.refreshLeaves, 1);
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '撤回的假單本機橫幅被清掉');
+  // list has rows -> no refresh
+  list.textContent = '909E 已撤回';
+  await context.withdrawLeave('x');
+  await settle();
+  assert.equal(state.refreshLeaves, 1);
+  // not on the list page -> no refresh
+  list.textContent = '暫無資料';
+  leaves.classList.add('hide');
+  await context.withdrawLeave('x');
+  await settle();
+  assert.equal(state.refreshLeaves, 1);
+});
+
+test('EB-29 v9：這版仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
+  assert.doesNotMatch(source, /abis_session|localStorage\.removeItem\('abis_session|action:\s*'login'|call\('logout'/);
+  assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
 });
