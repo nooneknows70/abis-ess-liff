@@ -59,6 +59,13 @@
   var requestSeq = 0;
   var defaultTimer = null;
   var submitFlight = null;
+  // EB-29 v9: number of sendRecord_ calls currently in flight (a retry button must not be shown for them)
+  var sendingNow = 0;
+  // EB-29 v9: when the bundle last showed a success toast (#msg) / finished a success operation (#opStatus)
+  var lastMsgAt = 0;
+  var lastMsgType = '';
+  var lastOpSuccessAt = 0;
+  var STALE_NOTICE_MS = 2500;
   var installed = false;
   var polling = false;
   // EB-29 v3 state
@@ -658,7 +665,11 @@
     span.textContent = bannerText_(rec);
     banner.appendChild(span);
     var status = String(rec.status).toUpperCase();
-    if (status === 'FAILED' || status === 'SENDING') {
+    // EB-29 v9 (item 3): the first attempt of a slow enqueue (the backend runs the whole submit inside
+    // leaveSubmitEnqueue, ~40 s in round 10) rendered "กำลังส่ง" + button "ลองอีกครั้ง", which reads as
+    // "กำลังส่งลองอีกครั้ง" (sending, retrying). Offer the button only for FAILED or for a SENDING record
+    // that no request is working on (e.g. restored after a reload).
+    if (status === 'FAILED' || (status === 'SENDING' && !sendingNow)) {
       var button = document.createElement('button');
       button.type = 'button';
       button.id = 'leaveSubmitQueueRetry';
@@ -959,6 +970,19 @@
     }
   }
   async function sendRecord_(record) {
+    sendingNow++;
+    try {
+      return await sendRecordOnce_(record);
+    } finally {
+      sendingNow--;
+      try {
+        var cur = readQueue_();
+        // attempt finished but still unknown (TRANSPORT): now the manual retry button is appropriate
+        if (!sendingNow && cur && String(cur.status).toUpperCase() === 'SENDING') renderBanner_(cur);
+      } catch (ignore) {}
+    }
+  }
+  async function sendRecordOnce_(record) {
     writeQueue_(record);
     renderBanner_(record);
     try {
@@ -1200,6 +1224,55 @@
     observer.observe(form, { attributes: true, attributeFilter: ['class'] });
     bindEditCounter_();
   }
+  // EB-29 v9 (item 1): #opStatus (finished operation panel, e.g. "เข้าสู่ระบบ 08:37:43", "ถอนใบลาแล้ว") and
+  // the #msg toast are hidden by the bundle only by a 12 s timer (15 s for warnings); nothing clears them
+  // when the employee moves to another view, so they followed the employee to the form / home.
+  // Clear finished success notices on view change, but not one that was just created by the same flow
+  // (a submit success toast is written right before the bundle opens the list).
+  function clearStaleNotices_(nowMs) {
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    var cleared = 0;
+    try {
+      var op = el_('opStatus');
+      if (op && op.classList && !op.classList.contains('hide') && op.classList.contains('success') && now - lastOpSuccessAt > STALE_NOTICE_MS) {
+        op.classList.add('hide');
+        cleared++;
+      }
+      var msg = el_('msg');
+      if (msg && (msg.innerHTML || msg.textContent) && (lastMsgType === 'success' || lastMsgType === 'info') && now - lastMsgAt > STALE_NOTICE_MS) {
+        if (typeof clearMessage === 'function') clearMessage();
+        else { msg.innerHTML = ''; msg.textContent = ''; }
+        cleared++;
+      }
+    } catch (ignore) {}
+    return cleared;
+  }
+  // EB-29 v9 (item 2): after a withdraw the bundle re-renders 我的假單 from call('myLeaves'); round 10 showed
+  // only "ยังไม่มีข้อมูล" although the list had rows before. If the list still says "no data" shortly after a
+  // withdraw, ask the bundle for one normal (read-only) refresh of the list.
+  function leavesListShowsNoData_() {
+    var leaves = el_('leaves'), list = el_('leaveList');
+    if (!leaves || !leaves.classList || leaves.classList.contains('hide') || !list) return false;
+    var empty = '';
+    try { if (typeof tr === 'function') empty = String(tr('noData') || ''); } catch (ignore) {}
+    var text = String(list.textContent || '').trim();
+    return !!empty && text === empty.trim();
+  }
+  function healEmptyLeaves_() {
+    try {
+      if (!leavesListShowsNoData_() || typeof refreshLeaves !== 'function') return false;
+      var p = refreshLeaves();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+      return true;
+    } catch (ignore) {
+      return false;
+    }
+  }
+  function scheduleHeal_() {
+    var delay = typeof global.ABIS_LEAVE_HEAL_DELAY_MS === 'number' ? global.ABIS_LEAVE_HEAL_DELAY_MS : 1200;
+    setTimeout(function () { healEmptyLeaves_(); }, delay);
+  }
+
   function wrap(name, next) {
     var base = global[name];
     if (typeof base !== 'function') return;
@@ -1571,6 +1644,27 @@
           var q = readQueue_();
           if (q && q.status === 'SUBMITTED' && q.leaveId && String(q.leaveId) === String(leaveId)) clearQueue_();
         } catch (ignore) {}
+        scheduleHeal_();
+        return result;
+      };
+    });
+    wrap('message', function (base) {
+      return function (text, type) {
+        lastMsgAt = Date.now();
+        lastMsgType = String(type || 'error');
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('finishOperationSuccess_', function (base) {
+      return function () {
+        lastOpSuccessAt = Date.now();
+        return base.apply(this, arguments);
+      };
+    });
+    wrap('hideAppSections', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearStaleNotices_();
         return result;
       };
     });
@@ -1632,6 +1726,9 @@
     estimateRequestedHours: estimateRequestedHours,
     interpretBalance: interpretBalance_,
     bannerText: bannerText_, // EB-29 v6: exposed for tests
+    clearStaleNotices: clearStaleNotices_, // EB-29 v9: exposed for tests
+    healEmptyLeaves: healEmptyLeaves_,
+    renderBanner: renderBanner_,
     uiText: uiText_,
     submittedFake: submittedFake_, // EB-29 v7: exposed for tests
     queueStatusText: queueStatusText_,
