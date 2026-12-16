@@ -32,6 +32,15 @@
  * 輪詢到 SUBMITTED／FAILED 用既有成功／失敗文案。重新載入沿用
  * localStorage 的同一筆要求。10 分鐘的 leaveSubmitRetryQueued 仍是後端安全網。
  *
+ * 預設代理人（後端 #252，欄位名已定）：defaultDelegateId、
+ * defaultDelegateName、defaultDelegateOverlap。出現在 home／homeBootstrap
+ * （含快速部分首頁，overlap 恆為 false）、proxyAvailability（沒選代理人
+ * 也會回；overlap 為真只警告、不擋送出），以及送出錯誤
+ * {ok:false, error:'此假別需指定代理人', 同上三欄}。getProxyCandidates
+ * 仍是陣列。後端不會把預設寫進 proxyEmployeeId，要由這裡寫進選單。
+ * 只有該 id 在候選清單裡才預選。員工改過，或草稿還原了 proxyEmployeeId
+ * （含空白），都不覆蓋。提示是「已帶入預設代理人」。錯誤時提供一鍵帶入。
+ *
  * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
  * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
  * 伺服器（saveLeaveDraft 會擋 LEAVE_TYPE_REQUIRED），改存本機快照
@@ -87,6 +96,16 @@
   var pollGen = 0;
   // op from the click that enqueued; used when a later poll reaches SUBMITTED. Not stored.
   var pendingFinish = null;
+  // Default delegate: explicit choice and a restored draft both block preselect.
+  var delegateUserSet = false;
+  var delegateDraftHeld = false;
+  var delegateHintOn = false;
+  var delegateOverlapOn = false;
+  var delegateApplying = false;
+  var delegateOffer = null;
+  var delegateFromHome = null;
+  var delegateAvailability = null;
+  var delegateRequiredStash = null;
   // EB-29 v3 state
   var lastDecision = null;       // {code, available, requested} from the last leaveDefaultType reply
   var draftLoadsPending = 0;     // p5a108LoadDraft_ calls in flight
@@ -158,7 +177,10 @@
       ZH: '仍在處理中，可以離開此頁；結果會出現在您的假單清單。',
       VI: 'Vẫn đang xử lý. Có thể rời trang; kết quả sẽ hiện trong danh sách đơn nghỉ.',
       TH: 'ยังกำลังดำเนินการ สามารถออกจากหน้านี้ได้ ผลจะแสดงในรายการใบลา'
-    }
+    },
+    defaultDelegate: { ZH: '已帶入預設代理人', VI: 'Đã chọn người thay thế mặc định', TH: 'ใส่ผู้แทนเริ่มต้นแล้ว' },
+    defaultDelegateOverlap: { ZH: '預設代理人此時段可能已有假單', VI: 'Người thay thế mặc định có thể trùng lịch nghỉ', TH: 'ผู้แทนเริ่มต้นอาจมีวันลาซ้อนในช่วงนี้' },
+    useDefaultDelegate: { ZH: '帶入預設代理人', VI: 'Chọn người thay thế mặc định', TH: 'ใช้ผู้แทนเริ่มต้น' }
   };
   function uiText_(key) {
     var row = UI_TEXT[key] || {};
@@ -460,7 +482,7 @@
     if (!document.head || document.getElementById('abisLeaveDraftSubmitStyle')) return;
     var style = document.createElement('style');
     style.id = 'abisLeaveDraftSubmitStyle';
-    style.textContent = '.leave-type-required-hint{display:inline-block;margin:4px 0 4px 8px;color:#b91c1c;font-weight:700;line-height:1.4}.leave-type-required-hint.hide{display:none!important}#leaveSubmitQueueBanner{margin:8px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.5}#leaveSubmitQueueBanner.failed{background:#fef2f2;color:#991b1b}#leaveSubmitQueueBanner.submitted{background:#ecfdf5;color:#166534}#leaveSubmitQueueBanner.hide{display:none!important}#leaveSubmitQueueRetry{margin-left:8px}';
+    style.textContent = '.leave-type-required-hint{display:inline-block;margin:4px 0 4px 8px;color:#b91c1c;font-weight:700;line-height:1.4}.leave-type-required-hint.hide{display:none!important}#leaveSubmitQueueBanner{margin:8px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.5}#leaveSubmitQueueBanner.failed{background:#fef2f2;color:#991b1b}#leaveSubmitQueueBanner.submitted{background:#ecfdf5;color:#166534}#leaveSubmitQueueBanner.hide{display:none!important}#leaveSubmitQueueRetry{margin-left:8px}.leave-default-delegate-hint{display:inline-block;margin:4px 0 4px 8px;color:#1e3a8a;font-weight:700}.leave-default-delegate-warn{display:block;margin:4px 0;color:#92400e;font-weight:700}.leave-default-delegate-hint.hide,.leave-default-delegate-warn.hide,#leaveDefaultDelegateApply.hide{display:none!important}#leaveDefaultDelegateApply{margin-left:8px}';
     document.head.appendChild(style);
   }
   function ensurePlaceholder_(sel) {
@@ -656,6 +678,14 @@
     defaultSeq += 1;
     var type = el_('leaveType');
     if (type) type.value = '';
+    delegateUserSet = false;
+    delegateDraftHeld = false;
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    delegateOffer = null;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    maybeApplyDefaultDelegate_();
     syncGate_();
   }
   function restoreAfterFailedDiscard_(snap) {
@@ -862,6 +892,255 @@
     form.addEventListener('input', bump, true);
     form.addEventListener('change', bump, true);
   }
+  // Exact fields from backend #252. Absent id => nothing to do.
+  // home overlap is ignored (the server always sends false). A true overlap
+  // comes from proxyAvailability or the submit error and only adds a warning.
+  function pickDelegateInfo_(node) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
+    var id = node.defaultDelegateId != null ? String(node.defaultDelegateId).trim() : '';
+    if (!id) return null;
+    return {
+      id: id,
+      name: node.defaultDelegateName != null ? String(node.defaultDelegateName).trim() : '',
+      overlap: node.defaultDelegateOverlap === true
+    };
+  }
+  function readDefaultDelegate_() {
+    var info = null;
+    try {
+      info = pickDelegateInfo_(homeData);
+      if (!info && homeData && homeData.home && typeof homeData.home === 'object') info = pickDelegateInfo_(homeData.home);
+    } catch (ignore) {}
+    if (!info) info = delegateFromHome;
+    if (!info) return null;
+    var overlap = false;
+    var name = info.name;
+    if (delegateAvailability && delegateAvailability.id === info.id) {
+      name = delegateAvailability.name || name;
+      overlap = delegateAvailability.overlap === true;
+    }
+    return { id: info.id, name: name, overlap: overlap };
+  }
+  function delegateInList_(id) {
+    var code = String(id || '').trim();
+    if (!code) return false;
+    var list = null;
+    try { list = homeData && homeData.proxyCandidates; } catch (ignore) {}
+    if (Array.isArray(list)) {
+      var found = false;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].id || '') === code) { found = true; break; }
+      }
+      if (!found) return false;
+    }
+    var sel = el_('proxyId');
+    if (!sel || !sel.options || !sel.options.length) return false;
+    for (var n = 0; n < sel.options.length; n++) {
+      if (String(sel.options[n].value || '') === code) return true;
+    }
+    return false;
+  }
+  function ensureDelegateNode_(id, tag) {
+    var node = el_(id);
+    if (node) return node;
+    node = document.createElement(tag || 'span');
+    node.id = id;
+    var sel = el_('proxyId');
+    if (sel && sel.parentNode && typeof sel.parentNode.insertBefore === 'function') sel.parentNode.insertBefore(node, sel.nextSibling || null);
+    else if (document.body) document.body.appendChild(node);
+    return node;
+  }
+  function showNode_(node, on) {
+    if (!node || !node.classList) return;
+    if (on) node.classList.remove('hide');
+    else node.classList.add('hide');
+  }
+  function syncDelegateHint_() {
+    var hint = ensureDelegateNode_('leaveDefaultDelegateHint', 'span');
+    var warn = ensureDelegateNode_('leaveDefaultDelegateWarn', 'span');
+    if (hint && hint.classList) hint.classList.add('leave-default-delegate-hint');
+    if (warn && warn.classList) warn.classList.add('leave-default-delegate-warn');
+    if (hint) hint.textContent = delegateHintOn ? uiText_('defaultDelegate') : '';
+    var warnOn = !!(delegateOverlapOn && (delegateHintOn || (delegateOffer && delegateOffer.overlap)));
+    if (warn) warn.textContent = warnOn ? uiText_('defaultDelegateOverlap') : '';
+    showNode_(hint, delegateHintOn);
+    showNode_(warn, warnOn);
+  }
+  function renderDelegateOffer_() {
+    var sel = el_('proxyId');
+    var id = delegateOffer && delegateOffer.id;
+    var show = !!(id && sel && !sel.disabled && delegateInList_(id) && String(sel.value || '') !== id);
+    var btn = el_('leaveDefaultDelegateApply');
+    if (!show) {
+      if (btn && btn.classList) btn.classList.add('hide');
+      return false;
+    }
+    if (!btn) {
+      btn = ensureDelegateNode_('leaveDefaultDelegateApply', 'button');
+      btn.type = 'button';
+      if (btn.addEventListener && !btn.__abisDelegateOffer) {
+        btn.__abisDelegateOffer = true;
+        btn.addEventListener('click', function () {
+          if (!delegateOffer || !selectDelegate_(delegateOffer.id)) return;
+          delegateUserSet = true;
+          delegateHintOn = true;
+          delegateOverlapOn = !!delegateOffer.overlap;
+          delegateOffer = null;
+          syncDelegateHint_();
+          renderDelegateOffer_();
+        });
+      }
+    }
+    btn.textContent = uiText_('useDefaultDelegate');
+    if (btn.classList) btn.classList.remove('hide');
+    return true;
+  }
+  function selectDelegate_(id) {
+    var sel = el_('proxyId');
+    if (!sel || sel.disabled) return false;
+    var chosen = String(id || '').trim();
+    if (!chosen || !delegateInList_(chosen)) return false;
+    delegateApplying = true;
+    try {
+      sel.value = chosen;
+      if (typeof sel.dispatchEvent === 'function') sel.dispatchEvent({ type: 'change' });
+    } finally {
+      delegateApplying = false;
+    }
+    return true;
+  }
+  function maybeApplyDefaultDelegate_() {
+    if (delegateUserSet || delegateDraftHeld) return false;
+    if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return false;
+    var sel = el_('proxyId');
+    if (!sel || sel.disabled) return false;
+    if (String(sel.value || '').trim()) return false;
+    var info = readDefaultDelegate_();
+    if (!info || !delegateInList_(info.id)) return false;
+    if (!selectDelegate_(info.id)) return false;
+    delegateHintOn = true;
+    delegateOverlapOn = !!info.overlap;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    try { if (typeof scheduleProxyAvailabilityCheck === 'function') scheduleProxyAvailabilityCheck(); } catch (ignore) {}
+    return true;
+  }
+  function onProxyChange_() {
+    if (delegateApplying) return;
+    delegateUserSet = true;
+    var info = readDefaultDelegate_();
+    var sel = el_('proxyId');
+    if (!info || !sel || String(sel.value || '') !== info.id) {
+      delegateHintOn = false;
+      delegateOverlapOn = false;
+    }
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function delegateRequiredText_(source) {
+    source = source || {};
+    var message = source.message || source.error || '';
+    if (message && typeof message === 'object') message = message.message || message.error || '';
+    return String(message || '');
+  }
+  function isDelegateRequired_(source) {
+    return delegateRequiredText_(source).indexOf('此假別需指定代理人') >= 0;
+  }
+  function noteDelegateCall_(action, data) {
+    if (!data || typeof data !== 'object') return;
+    if (action === 'home' || action === 'homeBootstrap') {
+      var home = data.home && typeof data.home === 'object' ? data.home : data;
+      var fromHome = pickDelegateInfo_(home);
+      if (fromHome) delegateFromHome = { id: fromHome.id, name: fromHome.name, overlap: false };
+      return;
+    }
+    if (action !== 'proxyAvailability') return;
+    var avail = pickDelegateInfo_(data);
+    if (!avail) return;
+    delegateAvailability = avail;
+    var sel = el_('proxyId');
+    if (delegateHintOn && sel && String(sel.value || '') === avail.id) {
+      delegateOverlapOn = avail.overlap === true;
+      syncDelegateHint_();
+    }
+  }
+  function noteDelegateResponse_(res) {
+    if (!res || typeof res !== 'object' || res.ok !== false) return null;
+    var text = typeof res.error === 'string' ? res.error : delegateRequiredText_(res.error || res);
+    if (text.indexOf('此假別需指定代理人') < 0) return null;
+    var info = pickDelegateInfo_(res);
+    if (!info && res.error && typeof res.error === 'object') info = pickDelegateInfo_(res.error);
+    if (!info) return null;
+    delegateRequiredStash = info;
+    return info;
+  }
+  function noteDelegateRequired_(source) {
+    source = source || {};
+    if (!isDelegateRequired_(source)) {
+      delegateOffer = null;
+      renderDelegateOffer_();
+      return false;
+    }
+    var info = pickDelegateInfo_(source) || delegateRequiredStash;
+    if (!info || !delegateInList_(info.id)) {
+      delegateOffer = null;
+      renderDelegateOffer_();
+      return false;
+    }
+    delegateOffer = info;
+    if (info.overlap) delegateOverlapOn = true;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    return true;
+  }
+  function attachDelegateStash_(err) {
+    if (!err || !delegateRequiredStash || err.defaultDelegateId) return err;
+    if (!isDelegateRequired_(err)) return err;
+    try {
+      err.defaultDelegateId = delegateRequiredStash.id;
+      err.defaultDelegateName = delegateRequiredStash.name;
+      err.defaultDelegateOverlap = delegateRequiredStash.overlap;
+    } catch (ignore) {}
+    return err;
+  }
+  function installDelegateResponseHook_() {
+    var g = null;
+    try { g = global.google; } catch (ignore) { g = null; }
+    if (!g || !g.script || !g.script.run || g.script.run.__abisDelegateHook || typeof Proxy !== 'function') return;
+    var root = g.script.run;
+    function wrapRun(target) {
+      return new Proxy(target, {
+        get: function (obj, prop) {
+          var value = obj[prop];
+          if (prop === 'withSuccessHandler' && typeof value === 'function') {
+            return function (fn) {
+              return wrapRun(value.call(obj, function (res) {
+                try { noteDelegateResponse_(res); } catch (ignore) {}
+                return fn(res);
+              }));
+            };
+          }
+          return typeof value === 'function' ? value.bind(obj) : value;
+        }
+      });
+    }
+    try {
+      var wrapped = wrapRun(root);
+      wrapped.__abisDelegateHook = true;
+      g.script.run = wrapped;
+    } catch (ignore) {}
+  }
+  function noteDraftProxy_(data) {
+    if (data && Object.prototype.hasOwnProperty.call(data, 'proxyEmployeeId')) delegateDraftHeld = true;
+  }
+  function bindDelegate_() {
+    var sel = el_('proxyId');
+    if (!sel || sel.__abisDelegateBound || !sel.addEventListener) return;
+    sel.__abisDelegateBound = true;
+    sel.addEventListener('change', onProxyChange_);
+  }
+
   function bindFields_() {
     bindEditCounter_();
     var type = el_('leaveType');
@@ -880,6 +1159,7 @@
       node.addEventListener('change', fire);
       node.addEventListener('input', fire);
     });
+    bindDelegate_();
   }
 
   async function refreshStatus_(requestId) {
@@ -915,6 +1195,8 @@
       local.serverStatus = hit.serverStatus || local.serverStatus || '';
       writeQueue_(local);
       renderBanner_(readQueue_());
+      if (local.status === 'FAILED') noteDelegateRequired_(hit);
+      else if (local.status === 'SUBMITTED') { delegateOffer = null; renderDelegateOffer_(); }
       onTerminal_(previous, readQueue_());
       return readQueue_();
     } catch (err) {
@@ -1026,6 +1308,7 @@
     record.updatedAt = Date.now();
     writeQueue_(record);
     renderBanner_(record);
+    noteDelegateRequired_(err);
     if (record.message === '請選擇假別') syncGate_();
     return record;
   }
@@ -1042,6 +1325,8 @@
     record.updatedAt = Date.now();
     writeQueue_(record);
     renderBanner_(record);
+    if (status === 'FAILED') noteDelegateRequired_(res);
+    else { delegateOffer = null; renderDelegateOffer_(); }
     if (status === 'QUEUED' || status === 'PROCESSING') pollSoon_(record.requestId);
     else {
       pollGen += 1;
@@ -1538,10 +1823,28 @@
     installInnerViewGuard_();
     installReceiptWatch_();
     installBootDiag_();
+    installDelegateResponseHook_();
     translateStaticText_();
     var saved = readPick_();
     if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
 
+    wrap('call', function (base) {
+      return function (action, payload) {
+        var result;
+        try {
+          result = base.apply(this, arguments);
+        } catch (err) {
+          throw attachDelegateStash_(err);
+        }
+        if (!result || typeof result.then !== 'function') return result;
+        return result.then(function (data) {
+          noteDelegateCall_(action, data);
+          return data;
+        }, function (err) {
+          throw attachDelegateStash_(err);
+        });
+      };
+    });
     wrap('apiError_', function (base) {
       return function (value, kind) {
         var err = base.apply(this, arguments);
@@ -1574,6 +1877,18 @@
         var out = base.apply(this, arguments);
         try { fixThaiProxyColon_(); } catch (ignore) {}
         return out;
+      };
+    });
+    wrap('fillProxyCandidates', function (base) {
+      return function () {
+        var sel = el_('proxyId');
+        var keep = sel ? String(sel.value || '') : '';
+        var result = base.apply(this, arguments);
+        sel = el_('proxyId');
+        if (sel && keep && !sel.disabled && optionExists_(sel, keep)) sel.value = keep;
+        bindDelegate_();
+        if (!keep) maybeApplyDefaultDelegate_();
+        return result;
       };
     });
     wrap('fillLeaveTypes', function (base) {
@@ -1630,6 +1945,7 @@
         var code = String(data.leaveTypeCode || '').trim();
         var sel = el_('leaveType');
         if (sel && !code) sel.value = '';
+        noteDraftProxy_(data);
         base.call(this, data);
         sel = el_('leaveType');
         if (sel) {
@@ -1839,6 +2155,7 @@
       return function (row) {
         var data = row && row.leave || {};
         var code = String(data.leaveTypeCode || '').trim();
+        noteDraftProxy_(data);
         base.apply(this, arguments);
         if (el_('leaveType')) el_('leaveType').value = code;
         if (!code) {
@@ -1861,6 +2178,8 @@
         var result = base.apply(this, arguments);
         translateStaticText_();
         localizeRuleHint_();
+        syncDelegateHint_();
+        renderDelegateOffer_();
         return result;
       };
     });
@@ -1871,6 +2190,7 @@
         ensureInnerView_();
         ensureFullHome_();
         bindFields_();
+        maybeApplyDefaultDelegate_();
         syncGate_();
         setTimeout(function () { resumeQueue_(); }, 5000);
         return result;
@@ -2017,6 +2337,9 @@
     stampBootDiag: stampBootDiag_,
     withBootDiag: withBootDiag_,
     bootDiagCode: bootDiagCode_,
+    readDefaultDelegate: readDefaultDelegate_,
+    maybeApplyDefaultDelegate: maybeApplyDefaultDelegate_,
+    noteDelegateResponse: noteDelegateResponse_,
     renderBanner: renderBanner_,
     uiText: uiText_,
     submittedFake: submittedFake_, // EB-29 v7: exposed for tests
@@ -2040,6 +2363,7 @@
       companionPullRequest: 252,
       asyncFlag: true,
       pollCapMs: POLL_CAP_MS,
+      defaultDelegateField: 'defaultDelegateId',
       statusAction: 'leaveSubmitStatus',
       statusListField: 'requests',
       defaultAction: 'leaveDefaultType',

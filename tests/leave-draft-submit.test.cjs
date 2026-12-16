@@ -228,6 +228,8 @@ function host() {
       if (action === 'leaveSubmitEnqueue') return Promise.resolve().then(function () { return state.enqueue(payload); });
       if (action === 'leaveSubmitStatus') return Promise.resolve().then(function () { return state.status(payload); });
       if (action === 'submitLeave') return Promise.resolve().then(function () { return state.submit(payload); });
+      if (action === 'proxyAvailability') return Promise.resolve().then(function () { return state.proxyAvailability ? state.proxyAvailability(payload) : {}; });
+      if (action === 'homeBootstrap') return Promise.resolve().then(function () { return state.homeBootstrap ? state.homeBootstrap(payload) : {}; });
       return Promise.resolve({});
     }
   };
@@ -250,6 +252,22 @@ function host() {
     sel.options = context.homeData.leaveTypes.map(function (item) { return { value: item.code, textContent: item.name }; });
     sel.value = sel.options[0].value;
   };
+  context.fillProxyCandidates = function () {
+    const sel = context.$('proxyId');
+    const list = (context.homeData && context.homeData.proxyCandidates) || [];
+    const mode = context.homeData && context.homeData.employee && context.homeData.employee.proxyMode;
+    if (mode === 'SUPERVISOR_ASSIGN') {
+      sel.options = [{ value: '', textContent: '待主管' }];
+      sel.value = '';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    sel.options = [{ value: '', textContent: '請選擇' }].concat(list.map(function (item) {
+      return { value: String(item.id || ''), textContent: item.name || item.id };
+    }));
+    sel.value = '';
+  };
   context.departmentConflictInputReady = function () { return !!context.$('startDate').value; };
   context.p5a108ApplyDraftPayload_ = function (data) {
     data = data || {};
@@ -257,6 +275,7 @@ function host() {
     if (data.applicationType) context.$('applicationType').value = data.applicationType;
     context.$('startDate').value = data.startDate || '';
     context.$('endDate').value = data.endDate || data.startDate || '';
+    if (Object.prototype.hasOwnProperty.call(data, 'proxyEmployeeId')) context.$('proxyId').value = data.proxyEmployeeId || '';
   };
   context.p5a108SaveDraftNow_ = async function () {
     if (context.returnedEditLeaveId || !context.p5a108DraftDirty || context.p5a108DraftInFlight || !context.sessionToken) {
@@ -988,6 +1007,7 @@ test('EB-29 v7：登入後沒有本機紀錄時，伺服器最新一筆已完成
   const second = host();
   second.state.status = function () { return { requests: [{ requestId: 'OLD', status: 'SUBMITTED', leaveId: 'F4DD' }, { requestId: 'NEW', status: 'PROCESSING', leaveId: '' }] }; };
   await second.context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  await settle();
   assert.equal(JSON.parse(second.storage.get('abis_leave_submit_queue_v1')).requestId, 'NEW');
 });
 
@@ -1467,4 +1487,140 @@ test('泰文假單清單的ผู้แทน改半形冒號；中文冒號不�
   assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.uiText('confirmWithdraw'), '確定撤回');
   context.currentLang = 'TH';
   assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.uiText('confirmCancel'), 'ยกเลิก');
+});
+
+function useProxies(context, rows, fields) {
+  context.homeData.proxyCandidates = rows;
+  const extra = fields || {};
+  ['defaultDelegateId', 'defaultDelegateName', 'defaultDelegateOverlap'].forEach(function (key) {
+    if (Object.prototype.hasOwnProperty.call(extra, key)) context.homeData[key] = extra[key];
+    else delete context.homeData[key];
+  });
+  context.fillProxyCandidates();
+}
+
+test('沒有 defaultDelegateId 時不預選代理人；陣列上的同名欄位也不算', function () {
+  const { context } = host();
+  const list = [{ id: 'B1', name: '甲' }];
+  list.defaultDelegateId = 'B1';
+  useProxies(context, list);
+  assert.equal(context.$('proxyId').value, '');
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readDefaultDelegate(), null);
+});
+
+test('預設 id 在候選清單裡才預選並顯示提示；不在清單、主管指派、退回修改都不覆蓋', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], {
+    defaultDelegateId: 'B9',
+    defaultDelegateName: '不在清單',
+    defaultDelegateOverlap: true
+  });
+  assert.equal(context.$('proxyId').value, '', '不在候選清單不預選');
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], {
+    defaultDelegateId: 'B1',
+    defaultDelegateName: '甲',
+    defaultDelegateOverlap: true
+  });
+  assert.equal(context.$('proxyId').value, 'B1');
+  assert.equal(context.$('leaveDefaultDelegateHint').textContent, '已帶入預設代理人');
+  assert.equal(context.$('leaveDefaultDelegateWarn').classList.contains('hide'), true, 'home 的 overlap 不警告');
+  context.currentLang = 'TH';
+  api.maybeApplyDefaultDelegate();
+  assert.equal(api.uiText('defaultDelegate'), 'ใส่ผู้แทนเริ่มต้นแล้ว');
+  context.currentLang = 'VI';
+  assert.equal(api.uiText('defaultDelegate'), 'Đã chọn người thay thế mặc định');
+  assert.ok(!/[\u4e00-\u9fff]/.test(api.uiText('defaultDelegateOverlap')));
+  context.homeData.employee = { id: 'B09706', proxyMode: 'SUPERVISOR_ASSIGN' };
+  context.$('proxyId').value = '';
+  context.fillProxyCandidates();
+  assert.equal(context.$('proxyId').disabled, true);
+  assert.equal(context.$('proxyId').value, '');
+  const returned = host();
+  returned.context.returnedEditLeaveId = 'LV-R';
+  useProxies(returned.context, [{ id: 'B1', name: '甲' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  assert.equal(returned.context.$('proxyId').value, '');
+});
+
+test('員工改過的代理人，以及草稿還原的 proxyEmployeeId（含空白），不會被預設蓋掉', function () {
+  const { context } = host();
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  assert.equal(context.$('proxyId').value, 'B1');
+  context.$('proxyId').value = 'B2';
+  context.$('proxyId').dispatchEvent({ type: 'change' });
+  context.fillProxyCandidates();
+  assert.equal(context.$('proxyId').value, 'B2');
+  const fresh = host();
+  useProxies(fresh.context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  fresh.context.p5a108ApplyDraftPayload_({ leaveTypeCode: 'ANNUAL', proxyEmployeeId: 'B2', startDate: '2026-12-16' });
+  fresh.context.fillProxyCandidates();
+  assert.equal(fresh.context.$('proxyId').value, 'B2');
+  const blank = host();
+  useProxies(blank.context, [{ id: 'B1', name: '甲' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  blank.context.p5a108ApplyDraftPayload_({ leaveTypeCode: 'ANNUAL', proxyEmployeeId: '' });
+  blank.context.fillProxyCandidates();
+  assert.equal(blank.context.$('proxyId').value, '');
+});
+
+test('proxyAvailability 的 defaultDelegateOverlap 只加警告，不改已預選的代理人', async function () {
+  const { context, state } = host();
+  useProxies(context, [{ id: 'B1', name: '甲' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: false });
+  assert.equal(context.$('proxyId').value, 'B1');
+  state.proxyAvailability = function (payload) {
+    assert.equal(payload.proxyEmployeeId, 'B1');
+    return { available: true, defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: true };
+  };
+  await context.call('proxyAvailability', { proxyEmployeeId: context.$('proxyId').value });
+  assert.equal(context.$('proxyId').value, 'B1');
+  assert.equal(context.$('leaveDefaultDelegateWarn').classList.contains('hide'), false);
+  assert.match(context.$('leaveDefaultDelegateWarn').textContent, /可能已有假單/);
+});
+
+test('homeBootstrap 的預設 overlap 視為 false；送出錯誤此假別需指定代理人可一鍵寫入 proxyEmployeeId', async function () {
+  const { context, state } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  state.homeBootstrap = function () {
+    return { home: { defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: true, employee: { id: 'B09706' } } };
+  };
+  await context.call('homeBootstrap', {});
+  assert.equal(api.readDefaultDelegate().overlap, false);
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }]);
+  context.homeData.defaultDelegateId = undefined;
+  delete context.homeData.defaultDelegateId;
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  context.$('proxyId').value = '';
+  api.noteDelegateResponse({ ok: false, error: '此假別需指定代理人', defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: true });
+  state.enqueue = function (payload) {
+    if (!payload.leave.proxyEmployeeId) throw new Error('此假別需指定代理人');
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'LV-D', hours: 8 };
+  };
+  const failed = await api.commit();
+  assert.equal(failed.status, 'FAILED');
+  const btn = context.$('leaveDefaultDelegateApply');
+  assert.equal(btn.classList.contains('hide'), false);
+  assert.equal(btn.textContent, '帶入預設代理人');
+  assert.equal(context.$('proxyId').value, '');
+  btn.dispatchEvent({ type: 'click' });
+  assert.equal(context.$('proxyId').value, 'B1');
+  assert.equal(context.currentLeaveDraft().proxyEmployeeId, 'B1');
+  assert.match(context.$('leaveDefaultDelegateHint').textContent, /已帶入預設代理人/);
+  const done = await api.commit();
+  assert.equal(done.status, 'SUBMITTED');
+  const sent = state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; }).pop();
+  assert.equal(sent.payload.leave.proxyEmployeeId, 'B1');
+  const missing = host();
+  useProxies(missing.context, [{ id: 'B2', name: '乙' }]);
+  missing.context.$('leaveType').value = 'ANNUAL';
+  missing.state.enqueue = function () {
+    const err = new Error('此假別需指定代理人');
+    err.defaultDelegateId = 'B9';
+    err.defaultDelegateName = '不在清單';
+    err.defaultDelegateOverlap = false;
+    throw err;
+  };
+  await missing.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const hidden = missing.context.$('leaveDefaultDelegateApply');
+  assert.ok(!hidden || hidden.classList.contains('hide'));
+  assert.equal(missing.context.$('proxyId').value, '');
 });
