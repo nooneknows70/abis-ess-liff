@@ -136,6 +136,10 @@ function host() {
   const emergency = makeNode('input');
   emergency.id = 'emergency';
   form.appendChild(emergency);
+  const leaveList = makeNode('div');
+  leaveList.id = 'leaveList';
+  leaveList.innerHTML = '';
+  app.appendChild(leaveList);
 
   const document = {
     readyState: 'complete',
@@ -279,6 +283,13 @@ function host() {
     return state.draft;
   };
   context.submitLeave = async function () { state.calls.push({ action: 'legacy-submitLeave' }); };
+  context.renderLeaves = function () {
+    const node = context.$('leaveList');
+    if (node && state.leaveHtml != null) node.innerHTML = state.leaveHtml;
+  };
+  context.HF9_UI_ROUND = {
+    friendlyBoot: function () { return '登入還沒完成，請稍後再試（HF9_LOGIN_BOOT）'; }
+  };
 
   // EB-29 v8: discard-draft stubs (the bundle's discard is one slow RPC that resets the form when it returns)
   state.busy = [];
@@ -508,6 +519,7 @@ test('送出先寫入本地佇列再呼叫後端，紀錄不含 session 或 PIN'
     seen = storage.get('abis_leave_submit_queue_v1') || '';
     assert.equal(payload.sessionToken, 'synthetic-session');
     assert.equal(payload.leave.leaveTypeCode, 'ANNUAL');
+    assert.equal(payload.async, true);
     return { requestId: payload.requestId, status: 'QUEUED' };
   };
   const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
@@ -517,7 +529,8 @@ test('送出先寫入本地佇列再呼叫後端，紀錄不含 session 或 PIN'
   assert.equal(seen.toLowerCase().indexOf('pin'), -1);
   const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1'));
   assert.equal(Object.hasOwn(stored, 'sessionToken'), false);
-  assert.equal(context.$('leaveSubmitQueueText').textContent, '送出中');
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '已送出，處理中');
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
 });
 
 test('重複按下送出沿用同一個 requestId，不會送出第二次', async function () {
@@ -648,6 +661,12 @@ test('純函式：餘額比較、未知 action、狀態清單', function () {
   assert.equal(api.isUnknownAction(Object.assign(new Error('請選擇假別'), { code: 'LEAVE_TYPE_REQUIRED' })), false);
   assert.deepEqual(api.normalizeStatusList({ requests: [{ requestId: 'A', status: 'SUBMITTED' }] }).map(function (row) { return row.status; }), ['SUBMITTED']);
   assert.equal(api.CONTRACT.backendPullRequest, 245);
+  assert.equal(api.CONTRACT.companionPullRequest, 252);
+  assert.equal(api.CONTRACT.asyncFlag, true);
+  assert.equal(api.CONTRACT.pollCapMs, 60000);
+  const waits = api.pollWaits();
+  const cap = waits.reduce(function (sum, n) { return sum + n; }, 0);
+  assert.ok(cap >= 55000 && cap <= 60000, 'poll backoff caps near 60s, got ' + cap);
   assert.equal(api.CONTRACT.statusListField, 'requests');
   assert.equal(api.estimateRequestedHours({ applicationType: 'HOURLY', startTime: '08:00', endTime: '12:00' }), 4);
   const clean = api.sanitizeQueue({ requestId: 'R', sessionToken: 'secret', pin: '123456', leave: { leaveTypeCode: 'ANNUAL', sessionToken: 'nope' } });
@@ -824,12 +843,16 @@ test('EB-29 v6：送出狀態文字（已送出／失敗／送出中）依介面
   const han = /[\u4e00-\u9fff]/;
   assert.equal(api.bannerText({ status: 'SUBMITTED', leaveId: 'L1' }), '已送出 L1');
   assert.equal(api.bannerText({ status: 'SENDING' }), '送出中');
+  assert.equal(api.bannerText({ status: 'QUEUED' }), '已送出，處理中');
+  assert.match(api.bannerText({ status: 'PROCESSING', pollPaused: true }), /假單清單/);
   ['TH', 'VI'].forEach(function (lang) {
     context.currentLang = lang;
-    ['SUBMITTED', 'SENDING', 'FAILED'].forEach(function (status) {
+    ['SUBMITTED', 'SENDING', 'FAILED', 'QUEUED'].forEach(function (status) {
       const text = api.bannerText({ status: status, leaveId: 'L1' });
       assert.ok(text && !han.test(text), lang + ' ' + status + ' 不應含中文：' + text);
     });
+    const paused = api.bannerText({ status: 'QUEUED', pollPaused: true });
+    assert.ok(paused && !han.test(paused), lang + ' still-processing 不應含中文：' + paused);
     assert.ok(!han.test(api.uiText('retryBtn')) && !han.test(api.uiText('queued')));
   });
   context.currentLang = 'TH';
@@ -1258,4 +1281,190 @@ test('EB-29 v10：換畫面時仍不清掉警告／錯誤的 #msg 與進行中�
 test('EB-29 v10：仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
   assert.doesNotMatch(source, /abis_session|localStorage\.removeItem\('abis_session|action:\s*'login'|call\('logout'/);
   assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
+});
+
+function wait(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+test('async 送出：QUEUED 立刻顯示處理中並鎖住送出鍵，輪詢到 SUBMITTED 用既有成功文案且沿用同一個 requestId', async function () {
+  const { context, state } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  context.ABIS_LEAVE_POLL_WAITS_MS = [40, 40, 40];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  let polls = 0;
+  state.enqueue = function (payload) {
+    assert.equal(payload.async, true);
+    requestId = payload.requestId;
+    return { requestId: payload.requestId, status: 'QUEUED', accepted: true, async: true, process: 'leaveSubmitStatus' };
+  };
+  state.status = function (payload) {
+    polls += 1;
+    assert.equal(payload.requestId, requestId);
+    if (polls < 2) return { requests: [{ requestId: payload.requestId, status: 'PROCESSING' }] };
+    return { requests: [{ requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'LV-9', hours: 8 }] };
+  };
+  const rec = await api.commit();
+  assert.equal(rec.status, 'QUEUED');
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '已送出，處理中');
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  context.currentLang = 'TH';
+  assert.equal(api.bannerText({ status: 'QUEUED' }), 'ส่งแล้ว กำลังดำเนินการ');
+  context.currentLang = 'VI';
+  assert.equal(api.bannerText({ status: 'PROCESSING' }), 'Đã gửi, đang xử lý');
+  context.currentLang = 'ZH';
+  await wait(200);
+  const done = api.readQueue();
+  assert.equal(done.status, 'SUBMITTED');
+  assert.equal(done.leaveId, 'LV-9');
+  assert.equal(done.requestId, requestId);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /^已送出 LV-9/);
+  assert.equal(context.$('submitLeaveBtn').disabled, false);
+  assert.equal(state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; }).length, 1);
+  const after = polls;
+  await wait(60);
+  assert.equal(polls, after, 'SUBMITTED 之後停止輪詢');
+});
+
+test('輪詢超過上限仍是 QUEUED 時，改顯示可離開此頁並停止，送出鍵維持鎖定', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [30, 30];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let polls = 0;
+  state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function (payload) {
+    polls += 1;
+    return { requests: [{ requestId: payload.requestId, status: 'QUEUED' }] };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(rec.status, 'QUEUED');
+  assert.equal(context.$('leaveSubmitQueueText').textContent, '已送出，處理中');
+  await wait(160);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /可以離開此頁/);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /假單清單/);
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue().pollPaused, true);
+  const stopped = polls;
+  assert.ok(stopped >= 1);
+  await wait(60);
+  assert.equal(polls, stopped);
+});
+
+test('重新載入沿用本機同一筆 QUEUED，輪詢到結果後才結束', async function () {
+  const { context, state, storage } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [30, 30];
+  context.$('leaveType').value = 'ANNUAL';
+  const requestId = 'WEB-SUBMIT-reload-1';
+  storage.set('abis_leave_submit_queue_v1', JSON.stringify({
+    requestId: requestId,
+    status: 'QUEUED',
+    pollPaused: true,
+    employeeId: 'B09706',
+    leave: { leaveTypeCode: 'ANNUAL', applicationType: 'FULL', startDate: '2026-12-16', endDate: '2026-12-16', startTime: '', endTime: '', proxyEmployeeId: '', handover: '', reason: '', attachmentUrl: '', emergency: false },
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  }));
+  let polls = 0;
+  state.status = function (payload) {
+    if (payload.requestId !== requestId) return { requests: [] };
+    polls += 1;
+    assert.equal(Object.hasOwn(payload, 'pin'), false);
+    if (polls === 1) return { requests: [{ requestId: requestId, status: 'QUEUED' }] };
+    return { requests: [{ requestId: requestId, status: 'SUBMITTED', leaveId: 'LV-2', hours: 8 }] };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  assert.equal(rec.status, 'QUEUED');
+  assert.equal(rec.requestId, requestId);
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  await wait(160);
+  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1'));
+  assert.equal(stored.status, 'SUBMITTED');
+  assert.equal(stored.leaveId, 'LV-2');
+  assert.equal(stored.requestId, requestId);
+  assert.equal(stored.sessionToken, undefined);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /已送出 LV-2/);
+  assert.equal(state.calls.filter(function (row) { return row.action === 'leaveSubmitEnqueue'; }).length, 0);
+});
+
+test('舊後端忽略 async 仍直接回 SUBMITTED 或 FAILED 時，視為已結束、不輪詢', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [15];
+  context.$('leaveType').value = 'PERSONAL';
+  context.$('startDate').value = '2026-12-16';
+  state.enqueue = function (payload) {
+    assert.equal(payload.async, true);
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'LV-198', hours: 8, serverStatus: '待主管' };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(rec.status, 'SUBMITTED');
+  assert.equal(rec.leaveId, 'LV-198');
+  assert.match(context.$('leaveSubmitQueueText').textContent, /已送出 LV-198/);
+  await wait(50);
+  assert.equal(state.calls.filter(function (row) {
+    return row.action === 'leaveSubmitStatus' && row.payload.requestId === rec.requestId;
+  }).length, 0);
+});
+
+test('PERF-6 已負責清收據與狀態列時，LIFF 不再加 hide、也不另排 8 秒計時器', function () {
+  const { context, state } = host();
+  receiptNode(context);
+  context.perf6PaintReceipt_('withdraw');
+  const el = context.$('perf6Receipt');
+  context.perf6ClearSuccessReceipt_ = function () {};
+  const realNow = Date.now;
+  Date.now = function () { return realNow() + 9000; };
+  try {
+    context.hideAppSections();
+    assert.equal(state.nav, 1);
+    assert.equal(el.classList.contains('hide'), false, '交給 PERF-6，LIFF 不再隱藏');
+    context.showLogin();
+    assert.equal(state.loginShown, 1);
+    assert.equal(el.classList.contains('hide'), false);
+  } finally {
+    Date.now = realNow;
+  }
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), true);
+  assert.doesNotMatch(source, /setTimeout\(\s*function\s*\(\)\s*\{[^}]*perf6/s);
+});
+
+test('開機失敗文案附上 __hf9BootDiag 短碼；不像短碼的內容（個資、token）不附', function () {
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const note = context.document.createElement('p');
+  note.id = 'hf9BootRetryNote';
+  note.textContent = '登入還沒完成，請稍後再試（HF9_LOGIN_BOOT）';
+  context.$('app').appendChild(note);
+  context.__hf9BootDiag = 'HF9_LOGIN_BOOT_HOME:840';
+  assert.match(context.HF9_UI_ROUND.friendlyBoot(), /HF9_LOGIN_BOOT_HOME:840$/);
+  assert.equal(api.stampBootDiag(), 1);
+  assert.match(note.textContent, /HF9_LOGIN_BOOT_HOME:840/);
+  assert.equal(note.textContent.split('HF9_LOGIN_BOOT_HOME:840').length, 2);
+  assert.equal(api.stampBootDiag(), 0);
+  context.__hf9BootDiag = 'emp B09706 token';
+  note.textContent = '登入還沒完成，請稍後再試（HF9_LOGIN_BOOT）';
+  assert.equal(api.bootDiagCode(), '');
+  assert.equal(api.stampBootDiag(), 0);
+  assert.equal(note.textContent.indexOf('B09706'), -1);
+  context.__hf9BootDiag = 'user@example.com';
+  assert.equal(api.bootDiagCode(), '');
+});
+
+test('泰文假單清單的ผู้แทน改半形冒號；中文冒號不動。撤回鈕文案仍由既有 i18n 提供', function () {
+  const { context, state } = host();
+  state.leaveHtml = '<span class="tiny">ผู้แทน：สมชาย</span>';
+  context.currentLang = 'TH';
+  context.renderLeaves([{ leaveId: 'L1' }]);
+  assert.equal(context.$('leaveList').innerHTML, '<span class="tiny">ผู้แทน: สมชาย</span>');
+  state.leaveHtml = '<span class="tiny">代理人：甲</span><span>ผู้แทน：X</span>';
+  context.currentLang = 'ZH';
+  context.renderLeaves([]);
+  assert.equal(context.$('leaveList').innerHTML, '<span class="tiny">代理人：甲</span><span>ผู้แทน：X</span>');
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.uiText('confirmWithdraw'), '確定撤回');
+  context.currentLang = 'TH';
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.uiText('confirmCancel'), 'ยกเลิก');
 });

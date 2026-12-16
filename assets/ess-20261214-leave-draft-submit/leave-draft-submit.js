@@ -22,6 +22,16 @@
  * 該員工最近 20 筆；指定且仍在佇列超過 90 秒時，後端會先跑完再回。
  * 佇列紀錄不存 session、PIN、token。
  *
+ * 對齊後端 Draft PR #252（尚未部署；正式後端仍是 @198）：
+ * 送出帶 async:true。新後端先寫耐久列，回 status QUEUED（另有
+ * accepted、process:'leaveSubmitStatus'）。舊後端忽略這個旗標，
+ * 仍直接回 SUBMITTED 或 FAILED，視為已結束，不再輪詢。
+ * QUEUED／PROCESSING 立刻顯示「已送出，處理中」，送出鍵維持鎖定，
+ * 用同一個 requestId 輪詢 leaveSubmitStatus（1.5s、2s、3s…，合計
+ * 不超過 60 秒）。逾時改顯示可離開此頁、結果會出現在假單清單，並停止。
+ * 輪詢到 SUBMITTED／FAILED 用既有成功／失敗文案。重新載入沿用
+ * localStorage 的同一筆要求。10 分鐘的 leaveSubmitRetryQueued 仍是後端安全網。
+ *
  * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
  * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
  * 伺服器（saveLeaveDraft 會擋 LEAVE_TYPE_REQUIRED），改存本機快照
@@ -44,8 +54,12 @@
   ];
   var QUEUE_FIELDS = [
     'requestId', 'draftId', 'draftVersion', 'leave', 'status', 'leaveId', 'errorCode',
-    'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed'
+    'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed',
+    'pollPaused'
   ];
+  // Backoff after a QUEUED enqueue. The sum is the cap (~60s); then polling stops.
+  var POLL_WAITS_MS = [1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 10000, 10000];
+  var POLL_CAP_MS = 60000;
   var ERROR_TEXT = {
     LEAVE_TYPE_REQUIRED: '請選擇假別',
     LEAVE_TYPE_INVALID: '假別不存在或未啟用',
@@ -70,6 +84,9 @@
   var lastReceiptAt = 0;
   var installed = false;
   var polling = false;
+  var pollGen = 0;
+  // op from the click that enqueued; used when a later poll reaches SUBMITTED. Not stored.
+  var pendingFinish = null;
   // EB-29 v3 state
   var lastDecision = null;       // {code, available, requested} from the last leaveDefaultType reply
   var draftLoadsPending = 0;     // p5a108LoadDraft_ calls in flight
@@ -134,7 +151,14 @@
     confirmCancel: { ZH: '取消', VI: 'Hủy', TH: 'ยกเลิก' },
     confirmWithdraw: { ZH: '確定撤回', VI: 'Xác nhận rút', TH: 'ยืนยันถอน' },
     closeViewer: { ZH: '關閉', VI: 'Đóng', TH: 'ปิด' },
-    queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' }
+    queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' },
+    // async enqueue: durable "submitted, processing" while leaveSubmitStatus is still open
+    processing: { ZH: '已送出，處理中', VI: 'Đã gửi, đang xử lý', TH: 'ส่งแล้ว กำลังดำเนินการ' },
+    stillProcessing: {
+      ZH: '仍在處理中，可以離開此頁；結果會出現在您的假單清單。',
+      VI: 'Vẫn đang xử lý. Có thể rời trang; kết quả sẽ hiện trong danh sách đơn nghỉ.',
+      TH: 'ยังกำลังดำเนินการ สามารถออกจากหน้านี้ได้ ผลจะแสดงในรายการใบลา'
+    }
   };
   function uiText_(key) {
     var row = UI_TEXT[key] || {};
@@ -398,6 +422,7 @@
     out.message = String(out.message || '');
     out.employeeId = String(out.employeeId || '');
     out.requestClosed = src.requestClosed === true;
+    out.pollPaused = src.pollPaused === true;
     out.createdAt = Number(out.createdAt || Date.now());
     out.updatedAt = Number(out.updatedAt || Date.now());
     delete out.sessionToken;
@@ -488,7 +513,16 @@
         hint.hidden = true;
       }
     }
-    if (btn) btn.disabled = !!locked;
+    if (btn) btn.disabled = !!locked || queueLocksButton_();
+  }
+  // QUEUED / PROCESSING (and a send still in flight) keep the submit button locked
+  // until SUBMITTED or FAILED. Navigation is still allowed.
+  function queueLocksButton_() {
+    if (sendingNow > 0) return true;
+    var q = readQueue_();
+    if (!q) return false;
+    var st = String(q.status || '').toUpperCase();
+    return st === 'QUEUED' || st === 'PROCESSING' || st === 'SENDING';
   }
   function setLeaveType_(code) {
     var sel = el_('leaveType');
@@ -639,6 +673,8 @@
     var status = String(rec && rec.status || '').toUpperCase();
     if (status === 'SUBMITTED') return uiText_('submitted') + (rec.leaveId ? (lang_() === 'ZH' ? ' ' : ' · ') + rec.leaveId : '');
     if (status === 'FAILED') return uiText_('failedPrefix') + (rec.message || uiText_('retryHint'));
+    if ((status === 'QUEUED' || status === 'PROCESSING') && rec && rec.pollPaused) return uiText_('stillProcessing');
+    if (status === 'QUEUED' || status === 'PROCESSING') return uiText_('processing');
     return uiText_('sending');
   }
   function renderBanner_(rec) {
@@ -679,6 +715,7 @@
       button.addEventListener('click', function () { api.retry(); });
       banner.appendChild(button);
     }
+    syncGate_();
   }
 
   function normalizeStatusList_(res) {
@@ -878,26 +915,106 @@
       local.serverStatus = hit.serverStatus || local.serverStatus || '';
       writeQueue_(local);
       renderBanner_(readQueue_());
-      if (previous !== 'SUBMITTED' && local.status === 'SUBMITTED' && typeof message === 'function') message(uiText_('submitted'), 'success');
+      onTerminal_(previous, readQueue_());
       return readQueue_();
     } catch (err) {
       return readQueue_();
     }
   }
+  // A poll (or a reload) learned the final row. startDurable_ still owns the
+  // click that is in flight, so this stays quiet until that promise settles.
+  function onTerminal_(previous, local) {
+    if (!local) return;
+    var status = String(local.status || '').toUpperCase();
+    var prev = String(previous || '').toUpperCase();
+    if (!status || status === prev) return;
+    if (status !== 'SUBMITTED' && status !== 'FAILED') return;
+    if (local.pollPaused) {
+      local.pollPaused = false;
+      writeQueue_(local);
+      renderBanner_(local);
+    }
+    if (submitFlight) return;
+    pendingFinish = pendingFinish && pendingFinish.requestId === local.requestId ? pendingFinish : null;
+    if (status === 'SUBMITTED') {
+      pick.source = '';
+      pick.code = '';
+      storageRemove_(PICK_KEY);
+      clearBlank_();
+      var finish = pendingFinish;
+      pendingFinish = null;
+      if (finish && finish.op && typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function') {
+        Promise.resolve(p5a1LeaveSubmitHf3FinishSuccess_(submittedFake_(local), finish.op, local.requestId, false)).catch(function () {
+          if (typeof message === 'function') message(uiText_('submitted'), 'success');
+        });
+      } else if (typeof message === 'function') {
+        message(uiText_('submitted'), 'success');
+      }
+    } else {
+      pendingFinish = null;
+      if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+      if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+      if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('failedTitle'), local.message || uiText_('retryHint'), '');
+      if (typeof message === 'function') message(uiText_('failedPrefix') + (local.message || uiText_('retryHint')), 'warning');
+    }
+    syncGate_();
+  }
+  function pollWaits_() {
+    var custom = global.ABIS_LEAVE_POLL_WAITS_MS;
+    var src = Array.isArray(custom) ? custom : POLL_WAITS_MS;
+    var out = [];
+    var sum = 0;
+    var i;
+    for (i = 0; i < src.length; i++) {
+      var n = Number(src[i]);
+      if (!isFinite(n) || n < 0) continue;
+      if (sum >= POLL_CAP_MS) break;
+      if (sum + n > POLL_CAP_MS) n = POLL_CAP_MS - sum;
+      out.push(n);
+      sum += n;
+    }
+    return out;
+  }
+  function pausePoll_(requestId) {
+    polling = false;
+    var row = readQueue_();
+    if (!row || row.requestId !== requestId) return;
+    var status = String(row.status || '').toUpperCase();
+    if (status !== 'QUEUED' && status !== 'PROCESSING' && status !== 'SENDING') return;
+    row.pollPaused = true;
+    row.updatedAt = Date.now();
+    writeQueue_(row);
+    renderBanner_(row);
+    syncGate_();
+  }
   function pollSoon_(requestId) {
-    if (polling) return;
+    if (!requestId) return;
+    var row = readQueue_();
+    if (row && row.requestId === requestId && row.pollPaused) {
+      row.pollPaused = false;
+      writeQueue_(row);
+      renderBanner_(row);
+    }
+    pollGen += 1;
+    var gen = pollGen;
     polling = true;
-    var waits = [800, 2000];
+    var waits = pollWaits_();
     var index = 0;
     var step = function () {
-      if (index >= waits.length) { polling = false; return; }
+      if (gen !== pollGen) return;
+      if (index >= waits.length) { pausePoll_(requestId); return; }
       var wait = waits[index++];
-      setTimeout(function () {
-        refreshStatus_(requestId).then(function (row) {
-          if (row && (row.status === 'QUEUED' || row.status === 'PROCESSING' || row.status === 'SENDING')) step();
+      var timer = setTimeout(function () {
+        if (gen !== pollGen) return;
+        refreshStatus_(requestId).then(function (next) {
+          if (gen !== pollGen) return;
+          var status = String(next && next.status || '').toUpperCase();
+          if (status === 'QUEUED' || status === 'PROCESSING' || status === 'SENDING') step();
           else polling = false;
         });
       }, wait);
+      // Synthetic tests must not sit for the full minute. Browsers have no unref.
+      if (timer && typeof timer.unref === 'function') timer.unref();
     };
     step();
   }
@@ -926,6 +1043,10 @@
     writeQueue_(record);
     renderBanner_(record);
     if (status === 'QUEUED' || status === 'PROCESSING') pollSoon_(record.requestId);
+    else {
+      pollGen += 1;
+      polling = false;
+    }
     return record;
   }
   async function fallbackSubmit_(record) {
@@ -993,7 +1114,8 @@
         requestId: record.requestId,
         draftId: record.draftId,
         draftVersion: record.draftVersion,
-        leave: record.leave
+        leave: record.leave,
+        async: true
       });
       return applyEnqueueResult_(record, result);
     } catch (err) {
@@ -1005,7 +1127,10 @@
         writeQueue_(record);
         renderBanner_(record);
         await refreshStatus_(record.requestId);
-        return readQueue_() || record;
+        var cur = readQueue_() || record;
+        var st = String(cur.status || '').toUpperCase();
+        if (st === 'QUEUED' || st === 'PROCESSING') pollSoon_(cur.requestId);
+        return cur;
       }
       return failRecord_(record, err);
     }
@@ -1070,10 +1195,15 @@
         if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('failedTitle'), rec.message || uiText_('retryHint'), '');
         if (typeof message === 'function') message(uiText_('failedPrefix') + (rec.message || uiText_('retryHint')), 'warning');
       } else if (rec && ctx && ctx.fromUser) {
+        var openStatus = String(rec.status || '').toUpperCase();
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
-        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('sending'), uiText_('queued'), '');
-        if (typeof message === 'function') message(uiText_('sending'), 'warning');
+        if (openStatus === 'QUEUED' || openStatus === 'PROCESSING') {
+          pendingFinish = { requestId: rec.requestId, op: ctx.op || null };
+        } else {
+          if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('sending'), uiText_('queued'), '');
+          if (typeof message === 'function') message(uiText_('sending'), 'warning');
+        }
       }
         return rec;
       }).catch(function (err) {
@@ -1106,12 +1236,15 @@
       if (nowMs - lastStatusRefreshAt < 30000) return null;
       lastStatusRefreshAt = nowMs;
       if (token_() && typeof call === 'function') await refreshStatus_('');
-      return readQueue_();
+      local = readQueue_();
+      if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
+      return local;
     }
     renderBanner_(local);
     await refreshStatus_(local.requestId);
     local = readQueue_();
     if (local && local.status === 'SENDING') return retry();
+    if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
     return local;
   }
 
@@ -1281,13 +1414,26 @@
       return false;
     }
   }
+  // PERF-6 (backend #252) clears success receipts after 8s and on hideAppSections /
+  // showLogin, and clears #opStatus / #msg on those same calls. It loads after this
+  // file, so the check is at call time. When it is present this overlay does not
+  // start a second timer and does not hide the same nodes (that flickers).
+  function perf6OwnsClear_() {
+    try {
+      if (typeof perf6ClearSuccessReceipt_ === 'function') return true;
+      if (typeof PERF6_RECEIPT_MS_ === 'number' && PERF6_RECEIPT_MS_ > 0) return true;
+    } catch (ignore) {}
+    return false;
+  }
   function installReceiptWatch_() {
-    // fallback for login screens shown without going through showLogin: watch the login section's class
+    // fallback for login screens shown without going through showLogin, and only
+    // when PERF-6 is not the owner of the clear.
     try {
       var login = el_('login');
       if (!login || login.__abisReceiptWatch || typeof MutationObserver !== 'function') return;
       login.__abisReceiptWatch = true;
       new MutationObserver(function () {
+        if (perf6OwnsClear_()) return;
         if (login.classList && !login.classList.contains('hide')) hideReceipt_(true);
       }).observe(login, { attributes: true, attributeFilter: ['class'] });
     } catch (ignore) {}
@@ -1316,6 +1462,69 @@
     setTimeout(function () { healEmptyLeaves_(); }, delay);
   }
 
+  // HF9 attempt() builds new Error(friendlyBoot()) before the outer client sees
+  // the server code. Index.html stores that code on __hf9BootDiag ('CODE:ms').
+  // Append it to a boot-fail string. Reject anything that is not a short code.
+  function bootDiagCode_() {
+    var raw = '';
+    try { raw = global.__hf9BootDiag; } catch (ignore) {}
+    raw = String(raw == null ? '' : raw).trim();
+    if (!/^[A-Za-z0-9_:]{1,48}$/.test(raw)) return '';
+    return raw;
+  }
+  function withBootDiag_(text) {
+    var body = String(text == null ? '' : text);
+    if (body.indexOf('HF9_LOGIN_BOOT') < 0) return body;
+    var code = bootDiagCode_();
+    if (!code || body.indexOf(code) >= 0) return body;
+    return body.replace(/\s+$/, '') + ' ' + code;
+  }
+  function stampBootDiag_() {
+    var changed = 0;
+    ['hf9BootRetryNote', 'msg', 'opStatus'].forEach(function (id) {
+      var node = el_(id);
+      if (!node) return;
+      var before = String(node.textContent || '');
+      var after = withBootDiag_(before);
+      if (after !== before) {
+        node.textContent = after;
+        changed += 1;
+      }
+    });
+    return changed;
+  }
+  function installBootDiag_() {
+    try {
+      var round = global.HF9_UI_ROUND;
+      if (round && typeof round.friendlyBoot === 'function' && !round.friendlyBoot.__abisBootDiag) {
+        var baseBoot = round.friendlyBoot;
+        var wrappedBoot = function () { return withBootDiag_(baseBoot.apply(this, arguments)); };
+        wrappedBoot.__abisBootDiag = true;
+        round.friendlyBoot = wrappedBoot;
+      }
+    } catch (ignore) {}
+    // The bundle writes #hf9BootRetryNote from a closure, not the exported friendlyBoot.
+    try {
+      var home = el_('home');
+      if (home && !home.__abisBootDiag && typeof MutationObserver === 'function') {
+        home.__abisBootDiag = true;
+        new MutationObserver(function () { stampBootDiag_(); }).observe(home, { childList: true, subtree: true, characterData: true });
+      }
+    } catch (ignore) {}
+  }
+  // Item 8: the frozen bundle prints tr('proxyLabel') plus a full-width colon.
+  // PERF-6 does the same replacement after this file. Doing it here covers
+  // backend @198, and repeating it is a no-op.
+  function fixThaiProxyColon_() {
+    if (lang_() !== 'TH') return false;
+    var host = el_('leaveList');
+    if (!host || host.innerHTML == null) return false;
+    var html = String(host.innerHTML);
+    if (html.indexOf('ผู้แทน：') < 0) return false;
+    host.innerHTML = html.split('ผู้แทน：').join('ผู้แทน: ');
+    return true;
+  }
+
   function wrap(name, next) {
     var base = global[name];
     if (typeof base !== 'function') return;
@@ -1328,6 +1537,7 @@
     ensureStyle_();
     installInnerViewGuard_();
     installReceiptWatch_();
+    installBootDiag_();
     translateStaticText_();
     var saved = readPick_();
     if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
@@ -1350,13 +1560,20 @@
           syncGate_();
           return mapped;
         }
-        return base.apply(this, arguments);
+        return withBootDiag_(base.apply(this, arguments));
       };
     });
     wrap('currentLeaveRule', function (base) {
       return function () {
         if (!selectedCode_()) return null;
         return base.apply(this, arguments);
+      };
+    });
+    wrap('renderLeaves', function (base) {
+      return function () {
+        var out = base.apply(this, arguments);
+        try { fixThaiProxyColon_(); } catch (ignore) {}
+        return out;
       };
     });
     wrap('fillLeaveTypes', function (base) {
@@ -1696,7 +1913,11 @@
       return function (text, type) {
         lastMsgAt = Date.now();
         lastMsgType = String(type || 'error');
-        return base.apply(this, arguments);
+        var shown = text;
+        try { shown = withBootDiag_(text); } catch (ignore) {}
+        var result = base.call(this, shown, type);
+        try { stampBootDiag_(); } catch (ignore) {}
+        return result;
       };
     });
     wrap('finishOperationSuccess_', function (base) {
@@ -1708,13 +1929,17 @@
     wrap('hideAppSections', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        clearStaleNotices_();
-        hideReceipt_(false);
+        if (!perf6OwnsClear_()) {
+          clearStaleNotices_();
+          hideReceipt_(false);
+        }
         return result;
       };
     });
     wrap('perf6PaintReceipt_', function (base) {
       return function () {
+        // Remember the paint for the fallback hider. Do not schedule a timer:
+        // PERF-6 already clears a success receipt after 8s.
         lastReceiptAt = Date.now();
         return base.apply(this, arguments);
       };
@@ -1722,7 +1947,7 @@
     wrap('showLogin', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        hideReceipt_(true);
+        if (!perf6OwnsClear_()) hideReceipt_(true);
         return result;
       };
     });
@@ -1787,6 +2012,11 @@
     clearStaleNotices: clearStaleNotices_, // EB-29 v9: exposed for tests
     healEmptyLeaves: healEmptyLeaves_,
     hideReceipt: hideReceipt_, // EB-29 v10: exposed for tests
+    perf6OwnsClear: perf6OwnsClear_,
+    pollWaits: pollWaits_,
+    stampBootDiag: stampBootDiag_,
+    withBootDiag: withBootDiag_,
+    bootDiagCode: bootDiagCode_,
     renderBanner: renderBanner_,
     uiText: uiText_,
     submittedFake: submittedFake_, // EB-29 v7: exposed for tests
@@ -1807,6 +2037,9 @@
     CONTRACT: {
       enqueueAction: 'leaveSubmitEnqueue',
       backendPullRequest: 245,
+      companionPullRequest: 252,
+      asyncFlag: true,
+      pollCapMs: POLL_CAP_MS,
       statusAction: 'leaveSubmitStatus',
       statusListField: 'requests',
       defaultAction: 'leaveDefaultType',
