@@ -32,14 +32,14 @@
  * 輪詢到 SUBMITTED／FAILED 用既有成功／失敗文案。重新載入沿用
  * localStorage 的同一筆要求。10 分鐘的 leaveSubmitRetryQueued 仍是後端安全網。
  *
- * 預設代理人（後端 #252，欄位名已定）：defaultDelegateId、
- * defaultDelegateName、defaultDelegateOverlap。出現在 home／homeBootstrap
- * （含快速部分首頁，overlap 恆為 false）、proxyAvailability（沒選代理人
- * 也會回；overlap 為真只警告、不擋送出），以及送出錯誤
- * {ok:false, error:'此假別需指定代理人', 同上三欄}。getProxyCandidates
- * 仍是陣列。後端不會把預設寫進 proxyEmployeeId，要由這裡寫進選單。
- * 只有該 id 在候選清單裡才預選。員工改過，或草稿還原了 proxyEmployeeId
- * （含空白），都不覆蓋。提示是「已帶入預設代理人」。錯誤時提供一鍵帶入。
+ * 預設代理人（後端 #252）：defaultDelegateIds 最多 3 個、已驗證、有順序。
+ * defaultDelegateId／defaultDelegateName 是後端選中的那一個（home 取第一個
+ * 有效；proxyAvailability 有日期時取第一個不重疊的，否則第一個且
+ * defaultDelegateOverlap 為真）。送出錯誤「此假別需指定代理人」同樣帶這組。
+ * 沒有 defaultDelegateIds 的舊後端仍只看 defaultDelegateId。只預選
+ * defaultDelegateId，且該 id 必須在候選清單裡。員工改過，或草稿還原了
+ * proxyEmployeeId（含空白），都不覆蓋。若目前選的是我們自動帶入的，而
+ * proxyAvailability 改選了另一個 id（前面的重疊），就改選新的並顯示提示。
  *
  * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
  * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
@@ -103,6 +103,7 @@
   var delegateOverlapOn = false;
   var delegateApplying = false;
   var delegateOffer = null;
+  var delegateAutoId = '';
   var delegateFromHome = null;
   var delegateAvailability = null;
   var delegateRequiredStash = null;
@@ -682,6 +683,7 @@
     delegateDraftHeld = false;
     delegateHintOn = false;
     delegateOverlapOn = false;
+    delegateAutoId = '';
     delegateOffer = null;
     syncDelegateHint_();
     renderDelegateOffer_();
@@ -899,10 +901,19 @@
     if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
     var id = node.defaultDelegateId != null ? String(node.defaultDelegateId).trim() : '';
     if (!id) return null;
+    var ids = [];
+    if (Array.isArray(node.defaultDelegateIds)) {
+      var i;
+      for (i = 0; i < node.defaultDelegateIds.length && ids.length < 3; i++) {
+        var one = node.defaultDelegateIds[i] != null ? String(node.defaultDelegateIds[i]).trim() : '';
+        if (one) ids.push(one);
+      }
+    }
     return {
       id: id,
       name: node.defaultDelegateName != null ? String(node.defaultDelegateName).trim() : '',
-      overlap: node.defaultDelegateOverlap === true
+      overlap: node.defaultDelegateOverlap === true,
+      ids: ids
     };
   }
   function readDefaultDelegate_() {
@@ -912,14 +923,16 @@
       if (!info && homeData && homeData.home && typeof homeData.home === 'object') info = pickDelegateInfo_(homeData.home);
     } catch (ignore) {}
     if (!info) info = delegateFromHome;
-    if (!info) return null;
-    var overlap = false;
-    var name = info.name;
-    if (delegateAvailability && delegateAvailability.id === info.id) {
-      name = delegateAvailability.name || name;
-      overlap = delegateAvailability.overlap === true;
+    if (delegateAvailability && delegateAvailability.id) {
+      return {
+        id: delegateAvailability.id,
+        name: delegateAvailability.name || (info && info.id === delegateAvailability.id ? info.name : '') || '',
+        overlap: delegateAvailability.overlap === true,
+        ids: delegateAvailability.ids && delegateAvailability.ids.length ? delegateAvailability.ids : (info && info.ids) || []
+      };
     }
-    return { id: info.id, name: name, overlap: overlap };
+    if (!info) return null;
+    return { id: info.id, name: info.name, overlap: false, ids: info.ids || [] };
   }
   function delegateInList_(id) {
     var code = String(id || '').trim();
@@ -1019,6 +1032,7 @@
     var info = readDefaultDelegate_();
     if (!info || !delegateInList_(info.id)) return false;
     if (!selectDelegate_(info.id)) return false;
+    delegateAutoId = info.id;
     delegateHintOn = true;
     delegateOverlapOn = !!info.overlap;
     syncDelegateHint_();
@@ -1052,7 +1066,7 @@
     if (action === 'home' || action === 'homeBootstrap') {
       var home = data.home && typeof data.home === 'object' ? data.home : data;
       var fromHome = pickDelegateInfo_(home);
-      if (fromHome) delegateFromHome = { id: fromHome.id, name: fromHome.name, overlap: false };
+      if (fromHome) delegateFromHome = { id: fromHome.id, name: fromHome.name, overlap: false, ids: fromHome.ids || [] };
       return;
     }
     if (action !== 'proxyAvailability') return;
@@ -1060,7 +1074,19 @@
     if (!avail) return;
     delegateAvailability = avail;
     var sel = el_('proxyId');
-    if (delegateHintOn && sel && String(sel.value || '') === avail.id) {
+    var current = sel ? String(sel.value || '') : '';
+    // An earlier ranked id overlapped, so the backend picked another. Follow it
+    // only while this field is still the one we auto-filled.
+    var autoFilled = !delegateUserSet && !delegateDraftHeld && delegateHintOn && delegateAutoId && current === delegateAutoId;
+    if (autoFilled && avail.id !== current && delegateInList_(avail.id) && selectDelegate_(avail.id)) {
+      delegateAutoId = avail.id;
+      delegateHintOn = true;
+      delegateOverlapOn = avail.overlap === true;
+      syncDelegateHint_();
+      renderDelegateOffer_();
+      return;
+    }
+    if (delegateHintOn && current === avail.id) {
       delegateOverlapOn = avail.overlap === true;
       syncDelegateHint_();
     }
