@@ -40,6 +40,9 @@
  * defaultDelegateId，且該 id 必須在候選清單裡。員工改過，或草稿還原了
  * proxyEmployeeId（含空白），都不覆蓋。若目前選的是我們自動帶入的，而
  * proxyAvailability 改選了另一個 id（前面的重疊），就改選新的並顯示提示。
+ * 「此假別需指定代理人」在非同步送出時來自 leaveSubmitStatus 的 FAILED 列
+ * （或包在該回應外層），不是 ok:false 的 enqueue。沒有選中的 id 就不預選、
+ * 不顯示提示。proxyAvailability 的結果只對當時的日期與假別有效。
  *
  * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
  * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
@@ -679,12 +682,15 @@
     defaultSeq += 1;
     var type = el_('leaveType');
     if (type) type.value = '';
+    var proxy = el_('proxyId');
+    if (proxy && delegateAutoId && !delegateUserSet && String(proxy.value || '') === delegateAutoId) proxy.value = '';
     delegateUserSet = false;
     delegateDraftHeld = false;
     delegateHintOn = false;
     delegateOverlapOn = false;
     delegateAutoId = '';
     delegateOffer = null;
+    clearDelegateAvailability_();
     syncDelegateHint_();
     renderDelegateOffer_();
     maybeApplyDefaultDelegate_();
@@ -884,6 +890,7 @@
     pick.draftId = draftId_();
     pick.employeeId = employeeId_();
     writePick_();
+    onDelegateContextChange_();
     syncGate_();
   }
   function bindEditCounter_() {
@@ -923,16 +930,59 @@
       if (!info && homeData && homeData.home && typeof homeData.home === 'object') info = pickDelegateInfo_(homeData.home);
     } catch (ignore) {}
     if (!info) info = delegateFromHome;
-    if (delegateAvailability && delegateAvailability.id) {
+    var avail = freshAvailability_();
+    if (avail && avail.blocked) return null;
+    if (avail && avail.id) {
       return {
-        id: delegateAvailability.id,
-        name: delegateAvailability.name || (info && info.id === delegateAvailability.id ? info.name : '') || '',
-        overlap: delegateAvailability.overlap === true,
-        ids: delegateAvailability.ids && delegateAvailability.ids.length ? delegateAvailability.ids : (info && info.ids) || []
+        id: avail.id,
+        name: avail.name || (info && info.id === avail.id ? info.name : '') || '',
+        overlap: avail.overlap === true,
+        ids: avail.ids && avail.ids.length ? avail.ids : (info && info.ids) || []
       };
     }
     if (!info) return null;
     return { id: info.id, name: info.name, overlap: false, ids: info.ids || [] };
+  }
+  function delegateKeyFromLeave_(leave) {
+    leave = leave || {};
+    return [leave.leaveTypeCode || '', leave.startDate || '', leave.endDate || '', leave.applicationType || '', leave.startTime || '', leave.endTime || ''].join('|');
+  }
+  function delegateAvailKey_() {
+    return delegateKeyFromLeave_(currentLeave_());
+  }
+  function freshAvailability_() {
+    if (!delegateAvailability || delegateAvailability.key !== delegateAvailKey_()) return null;
+    return delegateAvailability;
+  }
+  function clearDelegateAvailability_() {
+    delegateAvailability = null;
+  }
+  function dropAutoDelegate_() {
+    if (delegateUserSet || delegateDraftHeld) return;
+    var sel = el_('proxyId');
+    if (delegateAutoId && sel && String(sel.value || '') === delegateAutoId) {
+      delegateApplying = true;
+      try { sel.value = ''; } finally { delegateApplying = false; }
+    }
+    delegateAutoId = '';
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function onDelegateContextChange_() {
+    var key = delegateAvailKey_();
+    if (delegateAvailability && delegateAvailability.key === key) return;
+    clearDelegateAvailability_();
+    if (delegateUserSet || delegateDraftHeld || !delegateAutoId) return;
+    dropAutoDelegate_();
+    maybeApplyDefaultDelegate_();
+  }
+  function clearDelegateForNewForm_() {
+    clearDelegateAvailability_();
+    delegateOffer = null;
+    if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
+    renderDelegateOffer_();
   }
   function delegateInList_(id) {
     var code = String(id || '').trim();
@@ -1054,30 +1104,65 @@
   }
   function delegateRequiredText_(source) {
     source = source || {};
-    var message = source.message || source.error || '';
-    if (message && typeof message === 'object') message = message.message || message.error || '';
-    return String(message || '');
+    var parts = [source.message, source.error];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var message = parts[i];
+      if (message && typeof message === 'object') message = message.message || message.error || '';
+      if (String(message || '').indexOf('此假別需指定代理人') >= 0) return String(message);
+    }
+    return '';
+  }
+  function delegateFieldsFrom_(row, res) {
+    return pickDelegateInfo_(row) || pickDelegateInfo_(res);
+  }
+  function delegateStatusSource_(res, hit) {
+    var info = delegateFieldsFrom_(hit, res);
+    var text = delegateRequiredText_(hit) || delegateRequiredText_(res);
+    var source = { message: text, error: text };
+    if (info) {
+      source.defaultDelegateId = info.id;
+      source.defaultDelegateName = info.name;
+      source.defaultDelegateOverlap = info.overlap === true;
+      source.defaultDelegateIds = info.ids || [];
+    }
+    return source;
   }
   function isDelegateRequired_(source) {
     return delegateRequiredText_(source).indexOf('此假別需指定代理人') >= 0;
   }
-  function noteDelegateCall_(action, data) {
+  function noteDelegateCall_(action, data, payload) {
     if (!data || typeof data !== 'object') return;
     if (action === 'home' || action === 'homeBootstrap') {
       var home = data.home && typeof data.home === 'object' ? data.home : data;
+      if (!home || typeof home !== 'object' || Array.isArray(home)) return;
       var fromHome = pickDelegateInfo_(home);
+      var tells = Object.prototype.hasOwnProperty.call(home, 'defaultDelegateId') || Object.prototype.hasOwnProperty.call(home, 'defaultDelegateIds');
       if (fromHome) delegateFromHome = { id: fromHome.id, name: fromHome.name, overlap: false, ids: fromHome.ids || [] };
+      else if (tells) {
+        delegateFromHome = null;
+        if (!delegateUserSet && !delegateDraftHeld && delegateAutoId) dropAutoDelegate_();
+      }
       return;
     }
     if (action !== 'proxyAvailability') return;
+    var key = payload && payload.leave ? delegateKeyFromLeave_(payload.leave) : delegateAvailKey_();
+    if (key !== delegateAvailKey_()) return;
+    var requested = payload && (payload.proxyEmployeeId || (payload.leave && payload.leave.proxyEmployeeId));
+    var blocked = data.available === false ? String(requested || '') : '';
     var avail = pickDelegateInfo_(data);
-    if (!avail) return;
-    delegateAvailability = avail;
+    if (avail && blocked && avail.id === blocked) avail = null;
     var sel = el_('proxyId');
     var current = sel ? String(sel.value || '') : '';
-    // An earlier ranked id overlapped, so the backend picked another. Follow it
-    // only while this field is still the one we auto-filled.
-    var autoFilled = !delegateUserSet && !delegateDraftHeld && delegateHintOn && delegateAutoId && current === delegateAutoId;
+    var autoFilled = !delegateUserSet && !delegateDraftHeld && !!delegateAutoId && current === delegateAutoId;
+    if (!avail || !avail.id) {
+      delegateAvailability = { id: '', key: key, blocked: true, overlap: false, ids: [] };
+      if (autoFilled) dropAutoDelegate_();
+      return;
+    }
+    avail.key = key;
+    avail.blocked = false;
+    delegateAvailability = avail;
     if (autoFilled && avail.id !== current && delegateInList_(avail.id) && selectDelegate_(avail.id)) {
       delegateAutoId = avail.id;
       delegateHintOn = true;
@@ -1184,6 +1269,8 @@
       };
       node.addEventListener('change', fire);
       node.addEventListener('input', fire);
+      node.addEventListener('change', onDelegateContextChange_);
+      node.addEventListener('input', onDelegateContextChange_);
     });
     bindDelegate_();
   }
@@ -1221,7 +1308,7 @@
       local.serverStatus = hit.serverStatus || local.serverStatus || '';
       writeQueue_(local);
       renderBanner_(readQueue_());
-      if (local.status === 'FAILED') noteDelegateRequired_(hit);
+      if (local.status === 'FAILED') noteDelegateRequired_(delegateStatusSource_(res, hit));
       else if (local.status === 'SUBMITTED') { delegateOffer = null; renderDelegateOffer_(); }
       onTerminal_(previous, readQueue_());
       return readQueue_();
@@ -1245,6 +1332,7 @@
     if (submitFlight) return;
     pendingFinish = pendingFinish && pendingFinish.requestId === local.requestId ? pendingFinish : null;
     if (status === 'SUBMITTED') {
+      clearDelegateForNewForm_();
       pick.source = '';
       pick.code = '';
       storageRemove_(PICK_KEY);
@@ -1490,6 +1578,7 @@
     if (submitFlight) return submitFlight;
     submitFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
       if (rec && rec.status === 'SUBMITTED' && ctx && ctx.fromUser) {
+        clearDelegateForNewForm_();
         pick.source = '';
         pick.code = '';
         storageRemove_(PICK_KEY);
@@ -1864,7 +1953,7 @@
         }
         if (!result || typeof result.then !== 'function') return result;
         return result.then(function (data) {
-          noteDelegateCall_(action, data);
+          noteDelegateCall_(action, data, payload);
           return data;
         }, function (err) {
           throw attachDelegateStash_(err);
@@ -2209,8 +2298,16 @@
         return result;
       };
     });
+    wrap('p4a142ResetSubmittedLeaveForm_', function (base) {
+      return function () {
+        clearDelegateForNewForm_();
+        return base.apply(this, arguments);
+      };
+    });
     wrap('showLeaveForm', function (base) {
       return function () {
+        clearDelegateAvailability_();
+        if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
         refillLeaveLists_('open');
         var result = base.apply(this, arguments);
         ensureInnerView_();

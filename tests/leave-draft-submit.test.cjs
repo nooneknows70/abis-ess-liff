@@ -1615,6 +1615,109 @@ test('proxyAvailability 改選下一個不重疊的預設時，只替換我們�
   assert.equal(JSON.stringify(older.context.ABIS_LEAVE_DRAFT_SUBMIT.readDefaultDelegate().ids), '[]');
 });
 
+test('非同步失敗的此假別需指定代理人從 leaveSubmitStatus 列或回應外層出現一鍵帶入', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [20];
+  useProxies(context, [{ id: 'B1', name: '甲' }]);
+  context.$('proxyId').value = '';
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  var requestId = '';
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function (payload) {
+    if (payload.requestId !== requestId) return { requests: [] };
+    return {
+      defaultDelegateId: 'B1',
+      defaultDelegateName: '甲',
+      defaultDelegateOverlap: false,
+      defaultDelegateIds: ['B1'],
+      requests: [{ requestId: requestId, status: 'FAILED', message: '此假別需指定代理人' }]
+    };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(rec.status, 'QUEUED');
+  await wait(80);
+  const btn = context.$('leaveDefaultDelegateApply');
+  assert.ok(btn && !btn.classList.contains('hide'));
+  btn.dispatchEvent({ type: 'click' });
+  assert.equal(context.currentLeaveDraft().proxyEmployeeId, 'B1');
+  const onRow = host();
+  onRow.context.ABIS_LEAVE_POLL_WAITS_MS = [20];
+  useProxies(onRow.context, [{ id: 'B2', name: '乙' }]);
+  onRow.context.$('proxyId').value = '';
+  onRow.context.$('leaveType').value = 'ANNUAL';
+  var rowId = '';
+  onRow.state.enqueue = function (payload) {
+    rowId = payload.requestId;
+    return { requestId: rowId, status: 'QUEUED' };
+  };
+  onRow.state.status = function (payload) {
+    if (payload.requestId !== rowId) return { requests: [] };
+    return { requests: [{ requestId: rowId, status: 'FAILED', message: '此假別需指定代理人', defaultDelegateId: 'B2', defaultDelegateName: '乙', defaultDelegateOverlap: true, defaultDelegateIds: ['B2'] }] };
+  };
+  await onRow.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await wait(80);
+  const rowBtn = onRow.context.$('leaveDefaultDelegateApply');
+  assert.ok(rowBtn && !rowBtn.classList.contains('hide'));
+  assert.equal(onRow.context.$('leaveDefaultDelegateWarn').classList.contains('hide'), false);
+});
+
+test('換日期、放棄草稿或送出成功後，不再沿用上一筆 proxyAvailability；沒有選中的 id 就不預選', async function () {
+  const { context, state } = host();
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], {
+    defaultDelegateIds: ['B1', 'B2'],
+    defaultDelegateId: 'B1',
+    defaultDelegateName: '甲'
+  });
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  context.$('endDate').value = '2026-12-16';
+  state.proxyAvailability = function () {
+    return { available: true, defaultDelegateIds: ['B1', 'B2'], defaultDelegateId: 'B2', defaultDelegateName: '乙', defaultDelegateOverlap: false };
+  };
+  await context.call('proxyAvailability', { proxyEmployeeId: 'B1', leave: context.currentLeaveDraft() });
+  assert.equal(context.$('proxyId').value, 'B2');
+  context.$('startDate').value = '2026-12-20';
+  context.$('startDate').dispatchEvent({ type: 'change' });
+  assert.equal(context.$('proxyId').value, 'B1');
+  assert.equal(context.$('leaveDefaultDelegateWarn').classList.contains('hide'), true);
+  state.proxyAvailability = function () {
+    return { available: true, defaultDelegateId: 'B2', defaultDelegateName: '乙', defaultDelegateOverlap: true };
+  };
+  await context.call('proxyAvailability', { proxyEmployeeId: 'B1', leave: context.currentLeaveDraft() });
+  assert.equal(context.$('proxyId').value, 'B2');
+  context.p5a108DraftId = 'LD-1';
+  await context.p5a108DiscardLeaveDraft_();
+  assert.equal(context.$('proxyId').value, 'B1');
+  state.proxyAvailability = function () {
+    return { available: false };
+  };
+  await context.call('proxyAvailability', { proxyEmployeeId: 'B1', leave: context.currentLeaveDraft() });
+  assert.equal(context.$('proxyId').value, '');
+  const hint = context.$('leaveDefaultDelegateHint');
+  assert.ok(!hint || hint.classList.contains('hide'));
+  context.fillProxyCandidates();
+  assert.equal(context.$('proxyId').value, '', '已確認重疊而不合格的 id 不會再被預選');
+  const sent = host();
+  useProxies(sent.context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  sent.context.$('leaveType').value = 'ANNUAL';
+  sent.context.$('startDate').value = '2026-12-16';
+  sent.state.proxyAvailability = function () {
+    return { available: true, defaultDelegateId: 'B2', defaultDelegateName: '乙', defaultDelegateOverlap: false };
+  };
+  await sent.context.call('proxyAvailability', { proxyEmployeeId: 'B1', leave: sent.context.currentLeaveDraft() });
+  assert.equal(sent.context.$('proxyId').value, 'B2');
+  sent.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'LV-1', hours: 8 };
+  };
+  await sent.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  sent.context.fillProxyCandidates();
+  assert.equal(sent.context.$('proxyId').value, 'B1');
+});
+
 test('homeBootstrap 的預設 overlap 視為 false；送出錯誤此假別需指定代理人可一鍵寫入 proxyEmployeeId', async function () {
   const { context, state } = host();
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
