@@ -1,3 +1,9 @@
+## 2026-12-19 台北｜EB34-LINK-CHECK-20261219-01｜同次互動雙向讀回已驗，工程仍 STOP
+
+- [獨立通訊核對及交接流程](https://drive.google.com/file/d/1qj-28zFaYR0WDD2WQhd-fHukkUkNPL2P/view?usp=drivesdk) fileId 1qj-28zFaYR0WDD2WQhd-fHukkUkNPL2P，SHA256 23f9da7f07f7145a7af13477a871edc6bd29a09812adb311325c00ffc1377a49。[幕僚長 LINK_ACK](https://drive.google.com/file/d/1jA_CEZUvU-hBaRC7AyQ4scWVcv58kKWI/view?usp=drivesdk) fileId 1jA_CEZUvU-hBaRC7AyQ4scWVcv58kKWI，SHA256 d6a7dfcbb071d6126bcc26ffb93f87f4a2eaf98845aeaa4c3cf7703f6ac5af26。[延後檔案](https://drive.google.com/file/d/1gC6Y1fW9bAGLzpbY3dETXWAywLKtWaQ1/view?usp=drivesdk) fileId 1gC6Y1fW9bAGLzpbY3dETXWAywLKtWaQ1，SHA256 e4480dbc1c617ffeb88f926408263a12275ff1115b1fc879d986797ed3aa09b2。
+- 原 ESS bot 回報 07:51 單次轉交。首次查無，Drive 07:52:39.973 新增，幕僚長回報 07:53:17 讀到新件、07:53:28 驗完，07:54:06.731 ACK 入庫。未發第二則訊息。三碼、兩文件頭與原件雜湊相符，原會話 ACK 與 Drive 下載實算一致。只驗同次互動短等，未驗長時或跨會話自動喚醒。
+- 下次須有有效授權並於計時前確認雙向可用。按工單、版本及判定 SHA 去重，原接收端在活躍互動內查 Drive 與雙 Draft，同版 ACK 才確認送達。短等無回覆或來源不符即報 BLOCKED，不重派、不延長。通訊 ACK 無工程效力。R2 05:49 到期 PRECHECK_FAIL，帳本 0/1，未凍結、可執行 0。#252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451 未改。ALL HOLD，one-shot、GAS、LINE、正式速度、UI bot、實際回退 NOT_RUN。
+
 ## 2026-12-19 台北｜EB34-LINK-CHECK-20261219-01｜雙向交接核對中，工程 STOP，ALL HOLD
 
 - [通訊核對原件](https://drive.google.com/file/d/11Hq3cH4iTZTDQ7xnwBarMiLFtQx4pQEb/view?usp=drivesdk) fileId 11Hq3cH4iTZTDQ7xnwBarMiLFtQx4pQEb，SHA256 73c4575a32e52f9a6c83cc41a45ffb95400ff05501ed5d09955b86b3d9c0bdf3，2127 B。兩 Draft 核對碼 G = 3a9b7444420903b5。只核對原 ESS 建置 bot、原幕僚長和 QA Drive 回傳，原件已下載逐位元組核對。
