@@ -1,3 +1,8 @@
+## 2026-12-18 15:43 台北｜EB34-CONVERGENCE-20261218｜A02 QA_FAIL，A03 已單次轉交，待預檢 ACK
+
+- ESS 建置 bot 已回報單次轉交原 @幕僚長，禁止重派。沿用下列 A02 固定配對 #252 254891d4／#66 8cebedd6、書審包與 MUST-01～04。已核帳本 2/3 餘1，未因交接扣輪。尚無 A03 固定版本或驗收證據。先核原時限、零成本、單 writer、STOP 及餘額，不明即停。最後候選僅一次完整雙時區 one-shot，無 A04。
+- [轉交紀錄](https://drive.google.com/file/d/19VB3qpdKOJK_kfQ9mSfFYkKxgNsLkG8Y/view) fileId 19VB3qpdKOJK_kfQ9mSfFYkKxgNsLkG8Y SHA-256 05072e615b27c01d876d868a80bd5ae159dab94a908385cfd9db56bcb1a5b86f，Drive add-only 讀回 cmp 一致。Grok 僅 PRELIM_QA，回件交 ChatGPT 獨立審查。目標與凍結規格不變，ALL HOLD，真實 GAS、LINE、速度、UI bot NOT_RUN。文件僅 Draft 待合併，main 未更新。
+
 ## 2026-12-18｜EB34-CONVERGENCE-20261218｜ChatGPT 獨立書面 QA_FAIL
 A02 初驗自評 PRELIM_QA_PASS 保留，禁止據此放行。技術退回，專屬帳本已用 2/3、餘 1，不重置。這份文件不增加額度、不替代派工或啟動確認。
 - 回件 https://drive.google.com/file/d/1tYjnDPP8qVaTpZxY4EIrxN9nkLU_g9qF/view SHA-256 3e566ecdd4cc71b4dc719e5a70e8db440ca8f845c2e2baf781ff0061df0027be，539273 bytes，CRC、32/32 OK。包外回執 https://drive.google.com/file/d/1Hy4n--DTyi4ZN0S6-FhAIT0my1LcT0bP/view SHA-256 a6aba66e86287451196f6efe7d3f2a69e75c8b08ea092546fe303a5d5b2db7ee。
