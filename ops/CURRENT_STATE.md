@@ -1,3 +1,8 @@
+## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 預檢 ACK 已收，待正式回件
+
+- ESS 建置 bot 轉述幕僚長確認單 writer、無雙派、NT$0、無 STOP、當日授權有效，已啟動 MUST-01 修復。ACK 起點核對 #252 254891d4／#66 8cebedd6。未見 A03 凍結證據，帳本 2/3 餘 1，不重派、不延長、無 A04。
+- [預檢查核紀錄](https://drive.google.com/file/d/19eHfhyxK50ZH57tF1kflvmjdiMEZBsLz/view) fileId 19eHfhyxK50ZH57tF1kflvmjdiMEZBsLz SHA-256 16dc7c087679db9bcedb4fe2caf5f5bcd8601732c30c4abc3ef1bff577d27444，Drive add-only 已讀回。A02 QA_FAIL 保留，待正式回件獨立核對 MUST-01～04、raw、固定版本、計次與回退。Grok 上限 PRELIM_QA。目標及凍結規格不變。ALL HOLD，真實 GAS、LINE、正式速度與 UI bot NOT_RUN。文件 Draft 待合併，main 未更新。
+
 ## 2026-12-18 15:43 台北｜EB34-CONVERGENCE-20261218｜A02 QA_FAIL，A03 已單次轉交，待預檢 ACK
 
 - ESS 建置 bot 已回報單次轉交原 @幕僚長，禁止重派。沿用下列 A02 固定配對 #252 254891d4／#66 8cebedd6、書審包與 MUST-01～04。已核帳本 2/3 餘1，未因交接扣輪。尚無 A03 固定版本或驗收證據。先核原時限、零成本、單 writer、STOP 及餘額，不明即停。最後候選僅一次完整雙時區 one-shot，無 A04。
