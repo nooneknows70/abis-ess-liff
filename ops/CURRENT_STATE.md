@@ -1,3 +1,12 @@
+## 2026-12-18｜EB34-CONVERGENCE-20261218｜ChatGPT 獨立書面 QA_FAIL
+A02 初驗自評 PRELIM_QA_PASS 保留，禁止據此放行。技術退回，專屬帳本已用 2/3、餘 1，不重置。這份文件不增加額度、不替代派工或啟動確認。
+- 回件 https://drive.google.com/file/d/1tYjnDPP8qVaTpZxY4EIrxN9nkLU_g9qF/view SHA-256 3e566ecdd4cc71b4dc719e5a70e8db440ca8f845c2e2baf781ff0061df0027be，539273 bytes，CRC、32/32 OK。包外回執 https://drive.google.com/file/d/1Hy4n--DTyi4ZN0S6-FhAIT0my1LcT0bP/view SHA-256 a6aba66e86287451196f6efe7d3f2a69e75c8b08ea092546fe303a5d5b2db7ee。
+- https://github.com/nooneknows70/abis-ess-backend/pull/252 cursor/ess-leave-flow-r1-02d9 254891d48f32d667df1795426832ab1882562c68，base 86da9964aaf6019599d8313e006e3fd124edf787。Main.js blob 278b9a138465c97ca1f938a92bd804085d2f4cb7。
+- https://github.com/nooneknows70/abis-ess-liff/pull/66 cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451，base a30dfd937a8a13e367428b38e7fd224549aa95f4。overlay SHA-256 fbd02daddef44ea39bb9c26f8b3f0a6d713b304946204d87d5cda6522f8ab8a0。
+- A02 獨立書審 https://drive.google.com/file/d/14y3mKuHiuvAq3ANeFajhtb_bOru6rRnR/view SHA-256 b3813edd34414b714bfb4208fd41ff4d391b41cc28ab6109b34f7d919b7eb7f3，Drive 讀回 cmp、CRC、SUMS 5/5。來源交接 https://drive.google.com/file/d/1nxkDzVQy-dr1I8_06gad4GBw8b9C0uq2/view SHA-256 125316d8a819ce27b11b4ffaf50ebd4b8d1120481b24c176b0b43fc67dccbfb3。
+- MUST-01 明傳 null/字串仍全量。MUST-02 橋接替代送出、狀態和計時，需真 UI 到候選 VM 鏈。MUST-03 同環境失敗集合與重數一致，補歷史差異及計次先後。MUST-04 保留先 LIFF 再 Backend @198、trigger 與四態對帳。正式 GAS、LINE、速度、UI bot NOT_RUN。
+- 目標仍為獨立驗收與正式發布條件。凍結簽核、順位、權限、額度、冪等、V153 不變。Grok 安全驗證未完成，本次未發 A03。須先核原時限、零成本、餘額、無 STOP、無重派及單 writer，才可原管道退回一次，無 A04。Grok 上限 PRELIM_QA。文件 Draft 待合併，main 未更新。ALL HOLD，禁合併、部署、trigger、Stage、E2、正式寫入、實機、通知、付費、新登入、擴權。
+
 ## 2026-12-18｜EB34-CONVERGENCE-20261218｜A01 QA_FAIL，A02 已交辦
 
 - 目標為完成獨立驗收並具備發布條件。Mike 授權本次文件同步，僅 docs Draft PR 待合併，main 未更新。既有簽核、順位、額度、權限、冪等、V153 與凍結規格不變。
