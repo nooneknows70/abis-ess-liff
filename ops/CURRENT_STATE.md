@@ -1,3 +1,11 @@
+## 2026-12-18｜EB34-CONVERGENCE-20261218｜A01 QA_FAIL，A02 已交辦
+
+- 目標為完成獨立驗收並具備發布條件。Mike 授權本次文件同步，僅 docs Draft PR 待合併，main 未更新。既有簽核、順位、額度、權限、冪等、V153 與凍結規格不變。
+- A01 [Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) cursor/ess-leave-flow-r1-02d9 head 5eb2d8647f74aadb934f421d24650b6fee861268，base 86da9964aaf6019599d8313e006e3fd124edf787。[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) cursor/leave-async-submit-9606 head 8cebedd6584f21bf5dce3c7e7e78a17afe003451，base a30dfd937a8a13e367428b38e7fd224549aa95f4。兩者 Draft、未合併。A01 回件記錄以上 head CI 25/25、1/1；overlay SHA-256 fbd02daddef44ea39bb9c26f8b3f0a6d713b304946204d87d5cda6522f8ab8a0。
+- [A01 初驗 1j5KA8494KhsAFITB24IGN0x1vuIFDfsp](https://drive.google.com/file/d/1j5KA8494KhsAFITB24IGN0x1vuIFDfsp/view) SHA-256 96b5901b420b38fde4cb9f771f9ee8f25abe8a7df67b589ca534c8db9065e5e6。Grok PRELIM_QA_PASS 留存，ChatGPT 書審 QA_FAIL，1 項 P1。OPEN MUST-01 空 scope 可能擴成全量；02 真 DOM、三配對及動態計時證據不足；03 有無相鄰 LIFF 的 49/43 基準未完成；04 HEAD 恢復、四態佇列對帳、SSOT 追溯待補。
+- [A02 續辦包 1nxkDzVQy-dr1I8_06gad4GBw8b9C0uq2](https://drive.google.com/file/d/1nxkDzVQy-dr1I8_06gad4GBw8b9C0uq2/view) SHA-256 125316d8a819ce27b11b4ffaf50ebd4b8d1120481b24c176b0b43fc67dccbfb3，2080366 bytes，Drive 重下載 cmp、CRC、7 成員、SUMS 6/6 通過。指令見 00_GROK_A02.md，已送 Grok ESS 建置 bot。送件時 A02 未固定、無測試結論。EB-34 起始帳本 1/3，餘 2，與排班分開，不重置。查重、單 writer、既有時限與免費上限，每固定候選一次完整 one-shot，失敗留證，餘額內續修。
+- 下一步由 Grok 彙整初驗與雙端回件，ChatGPT 獨立書審。文件分支 docs/eb34-qa-convergence-20261218，Backend #254、LIFF #67。所有 HOLD／STOP 維持。禁止合併、部署、trigger、正式寫入、外部通知、新付費或擴權。真實 @198 parity、LINE WebView、正式速度與 UI bot NOT_RUN。書面 QA_PASS 及 Mike 指定版本核准前不執行正式操作。
+
 ## 2026-12-18｜EB-34 R2 獨立 QA_FAIL，修復交接待 Grok ACK
 
 本段為 Mike 本輪授權下的進度同步提案。正式資料、Pages／Apps Script 發布、Trigger 操作與合併仍依指定版本的 Owner 核准；本文件 PR 待合併。
