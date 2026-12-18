@@ -1,3 +1,12 @@
+## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 預檢 ACK 後工程觀測，非凍結或回件
+
+https://github.com/nooneknows70/abis-ess-backend/commit/07ee3c6a7199e357a38e5f22a21368719823e48a #252 cursor/ess-leave-flow-r1-02d9 base 86da9964aaf6019599d8313e006e3fd124edf787
+https://github.com/nooneknows70/abis-ess-liff/pull/66 cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451
+讀回 Backend 該 SHA 的 GitHub Actions workflow runs 21/21 success，不等同全部 checks 或 one-shot。MUST-01 新增 p5a2ClassifyAttendanceScope_，明傳 attendanceKeys:null 或字串會拋 ATTENDANCE_SCOPE_INVALID。整個 options == null 仍判 full，須以原合法呼叫契約、實際路徑與雙時區 raw 區分。未執行工程或新測試，未據此裁定通過。
+原已核 2/3，待正式帳本。A02 QA_FAIL，無 A04，不重派，MUST-01～04 待獨立驗收。Grok 僅 PRELIM_QA。ALL HOLD，正式 GAS、LINE、速度、UI bot NOT_RUN。
+
+[工程觀測](https://drive.google.com/file/d/1WvjzJEngDqwMgbJdwt6qpY2rNyRvnKMm/view) fileId 1WvjzJEngDqwMgbJdwt6qpY2rNyRvnKMm SHA-256 dae50aad70b3569b929e5a8d7c544d89fc5b868590548fed3f10a6f1c8d2c213，Drive 讀回一致。文件 Draft 待合併，main 未更新。
+
 ## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 預檢 ACK 已收，待正式回件
 
 - ESS 建置 bot 轉述幕僚長確認單 writer、無雙派、NT$0、無 STOP、當日授權有效，已啟動 MUST-01 修復。ACK 起點核對 #252 254891d4／#66 8cebedd6。未見 A03 凍結證據，帳本 2/3 餘 1，不重派、不延長、無 A04。
