@@ -1,3 +1,19 @@
+## 2026-12-18｜EB-34 R2 獨立 QA_FAIL，修復交接待 Grok ACK
+
+本段為 Mike 本輪授權下的進度同步提案。正式資料、Pages／Apps Script 發布、Trigger 操作與合併仍依指定版本的 Owner 核准；本文件 PR 待合併。
+
+- 驗收對象 Backend PR252 head `3c12ea3b5137b983a7df85cb659ad4ae7bec5c6a`，base `86da9964aaf6019599d8313e006e3fd124edf787`；LIFF PR66 head `17e831f36df5d05ba91d9d049ec236f30dabeff6`，base `a30dfd937a8a13e367428b38e7fd224549aa95f4`。2026-12-18 讀回兩者均 open／Draft／未合併。此版本讀回未驗正式 runtime @198 parity。
+- 原 R2 包 `1p2JMFihJfbBQ-WueQY71Gr87lbU4pX93`，SHA256 `fdc468d3a986ff274a8e39c6179701c9ac5e04d3a5856026b7d0667902d7abc2`，重新下載核對 CRC／SUMS39/39。
+- ChatGPT 獨立書審為 **QA_FAIL**。報告 Drive https://drive.google.com/file/d/1nsrv2XsOsJ548fDvtFQqPwDlS53ZvDtz/view ，SHA256 `fb86f9222af127550cdf8eefabbf5ea6140a96c3169a257f65f5d63603336390`。
+- QA 證據 Drive https://drive.google.com/file/d/1NSqEl5syyDvD6K4AyM_LSp75fGvagd17/view ，SHA256 `5fc73ce5894bc9dbd430b6f8cd46466a2bcd8c341129938f11726a500dcd86e3`，重新核對 CRC／SUMS42/42。33/33 與64/64僅為相關既有離線測試，真實機驗收仍待執行。
+- 必修涵蓋合法 DOM Event、實際時段代理人重疊、連續班別半日時數、真60秒輪詢deadline、@198收據／狀態fallback、登出timer生命週期、限定scope失敗不全量、跨月關帳inference與重複GAP清除。完整條目與正負例見交接工作單。
+- 回退補齊 HEAD／versioned deployment／trigger 各自的來源讀回，保留 `leaveSubmitRetryQueued`，清楚處置未終態queue，@197備援須先有來源／相容證據。早期條目「回退可刪該trigger」僅留歷史紀錄，本次 EB-34 回退不得據此刪除。
+- 本輪交接包 https://drive.google.com/file/d/1EyXfcVsXn8hgon_pF5fnzIHi-LeHo8pE/view ，fileId `1EyXfcVsXn8hgon_pF5fnzIHi-LeHo8pE`，SHA256 `3b7e4d2631134f01dfe8f2387633e47c6979554f84fb24c1e7471684a83d20b8`，1,768,678 B，8成員／SUMS7。
+- 授權分工為 Grok 統籌、既有Codex／Cursor編碼與修復、ChatGPT獨立QA、Mike指定版本發布核准。原第1～9項、簽核制度、V153與保護條件凍結。EB-34自己的限制獨立核對，不借用排班R3的D3帳本。
+- 目前 **READY_FOR_GROK_ACK／GROK_DELIVERY_NOT_CONNECTED**，本環境尚無Grok派工入口，沒有實際Grok ACK、新修復候選或新工程驗收。下一步由Grok依工作單完成修復與固定版本one-shot，在既有餘額內返修，回ChatGPT獨立QA。
+- 使用者已選先書面QA_PASS、再核准一次上線、最後UI bot正式測試帳號實機驗證及失敗回退。依原流程準備實測，現有QA_FAIL不可作發布依據。
+- 本次僅更新此既有SSOT文件。提交訊息帶 `[skip ci]` 以控制文件同步觸發的CI消耗；此文件PR未執行工程驗收，之後功能候選須完整執行其核定CI，不能繼承本文件提交為綠燈。
+
 ## 2026-12-14｜請假草稿／送出佇列：Backend Production @195 ＋ LIFF leave-draft-submit v5；UI 驗收 bot R29 第 6、7 輪第 1～4 項 PASS（附註記）
 
 - 記錄性質：現況補登（docs-only）。本條目是狀態紀錄，不是驗收結論或上線核准；不代表 ACCEPT、FINAL_QA_PASS、RELEASE_READY 或 PRODUCTION_READY。
