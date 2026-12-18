@@ -1,3 +1,10 @@
+## 2026-12-19 05:49 台北｜EB34-SPECIAL-180-20261219-R2｜DEADLINE STOP，未凍結／未扣輪／one-shot NOT_RUN
+
+- [截止 STOP 紀錄](https://drive.google.com/file/d/1HJeQM3VPc0u0u1b8dvyeJZ2DsncP0x3G/view) fileId 1HJeQM3VPc0u0u1b8dvyeJZ2DsncP0x3G，SHA256 c3349c74349d9c25f7ff32f681ee3f50453a24b573df773d0b7053674343e4b6，3930 B；add-only 上傳後下載 SHA 逐位元組一致。固定工程時窗 2026-12-19 02:49:00–05:49:00 台北已到期，不延長、不追加、不補跑、不重派。
+- 截止時 QA Drive 最後有效新件仍為 PRECHECK v01；未見 PRECHECK_v02、正式 RETURN、新 BLOCKED 或 Grok STOP。最後獨立判定仍為 [PRECHECK_FAIL](https://drive.google.com/file/d/1NUC5tD0wFM8_SIQURMkN0tFLr0KEkH0G/view) fileId 1NUC5tD0wFM8_SIQURMkN0tFLr0KEkH0G，SHA256 b945ea7e7f06c23eaf89bc39bb2c58aca662593e51e1b7adc007fcdbbd28eb3f；讀回提示仍 BLOCKED / NOT_SENT，未假稱送達。
+- 工程固定版維持 Backend #252 `feed169d78f2878a14aca4b8a5679a7215cd083c`、LIFF #66 `8cebedd6584f21bf5dce3c7e7e78a17afe003451`，open/draft/unmerged。專項帳本截止時 used=0/1、remaining=1、frozen=false；時窗失效後可執行餘額為 0。未見凍結、扣輪、完整測試首命令或完整 one-shot 證據。
+- 工程與本專項自動追蹤停止；後到證據僅可人工觸發唯讀書審，不能復活本時窗。ALL HOLD；GAS live parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN；#244/#248/main 不動；不宣告發布或任何 ACCEPT/FINAL_QA_PASS。
+
 ## 2026-12-19 03:42 台北｜EB34-SPECIAL-180-20261219-R2｜PRECHECK_FAIL 判定提示 BLOCKED / NOT_SENT
 
 - [讀回提示阻擋紀錄](https://drive.google.com/file/d/1_moPy11piaIgMT0qXGaZFsajE4u44RRe/view) fileId 1_moPy11piaIgMT0qXGaZFsajE4u44RRe，SHA256 4db8057591571702698032b4b6987c1f9d2ecadb0227a00bf556040c7dc2337f，1375 B。原已連線 Browser 介面不可用；現有既有瀏覽器工作階段未見 grok.com 原會話。遵守禁止新登入、新會話、重派，未送新訊息，故送達/ACK 均為 BLOCKED / NOT_SENT，不得假稱幕僚長已收到。
