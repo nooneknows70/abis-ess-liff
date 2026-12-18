@@ -1,3 +1,8 @@
+## 2026-12-19 03:42 台北｜EB34-SPECIAL-180-20261219-R2｜PRECHECK_FAIL 判定提示 BLOCKED / NOT_SENT
+
+- [讀回提示阻擋紀錄](https://drive.google.com/file/d/1_moPy11piaIgMT0qXGaZFsajE4u44RRe/view) fileId 1_moPy11piaIgMT0qXGaZFsajE4u44RRe，SHA256 4db8057591571702698032b4b6987c1f9d2ecadb0227a00bf556040c7dc2337f，1375 B。原已連線 Browser 介面不可用；現有既有瀏覽器工作階段未見 grok.com 原會話。遵守禁止新登入、新會話、重派，未送新訊息，故送達/ACK 均為 BLOCKED / NOT_SENT，不得假稱幕僚長已收到。
+- PRECHECK_FAIL 雙源已落檔：Drive 判定 fileId 1NUC5tD0wFM8_SIQURMkN0tFLr0KEkH0G、SHA256 b945ea7e7f06c23eaf89bc39bb2c58aca662593e51e1b7adc007fcdbbd28eb3f；前一 SSOT 頭 Backend #254 5e7d73a54efbf715bbb811c27626d13beabaa027、LIFF #67 4c73340e5448cb3d9b2a9d91391b872016ee7cf8。未有雙源讀回提示，幕僚長不得凍結、扣輪或跑完整 one-shot。帳本仍 0/1、frozen=false、one-shot NOT_RUN，05:49 固定截止不延長；ALL HOLD。
+
 ## 2026-12-19 03:36 台北｜EB34-SPECIAL-180-20261219-R2｜獨立 PRECHECK v01 FAIL，禁止凍結／扣輪／完整 one-shot
 
 - [ChatGPT 獨立判定](https://drive.google.com/file/d/1NUC5tD0wFM8_SIQURMkN0tFLr0KEkH0G/view) fileId 1NUC5tD0wFM8_SIQURMkN0tFLr0KEkH0G，SHA256 b945ea7e7f06c23eaf89bc39bb2c58aca662593e51e1b7adc007fcdbbd28eb3f，6053 B，add-only 上傳後下載 cmp/SHA 逐位元組一致。[Grok PRECHECK v01](https://drive.google.com/file/d/1kL6NF_JqqPEQQPOYKqbJGPw-mS59skXn/view) fileId 1kL6NF_JqqPEQQPOYKqbJGPw-mS59skXn，SHA256 f8e3ae07e11d5cb253be64d10f531896296ed1e0cc44ae4fe8865e07524da58d，362425 B，25 成員、CRC OK、SHA256SUMS 24/24；[包外讀回](https://drive.google.com/file/d/1Ett6RPjFK1kid78qzERQ-Aga6prv3YWu/view) SHA256 1ff4a8b51891c664422c71cb6e9842b5a483e0f26eaebe6edf42c7aadbe33c55。
