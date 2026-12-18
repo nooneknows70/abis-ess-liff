@@ -1,3 +1,9 @@
+## 2026-12-19 00:47 台北｜EB34-SPECIAL-180-20261218｜STOP 到期，未收到正式回件
+
+- [截止紀錄與清單](https://drive.google.com/file/d/1Q4c9isI_2aGvUhxFEKZJEOabrjt2Px1i/view) fileId 1Q4c9isI_2aGvUhxFEKZJEOabrjt2Px1i，SHA256 a2820853d632398af6a5715d1b6de8ab07afbb3453f53132956ba302e798e931，下載 cmp 一致。[最後獨立判定 v01 PRECHECK_FAIL](https://drive.google.com/file/d/16GoW16hguTAiIMlRC1yaO69gMZn0h5pQ/view) SHA256 b265119be46cfa906f1cc61c3120f5332032e3a897139d4b0d860c54809612da。未見新版預檢、RETURN 或 Grok 停筆回執。未確認未回件原因及執行端實際停止時間。
+- 開發版 #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451。未放行凍結。最後可驗專項帳本 0/1 餘 1，時窗已失效，可執行輪次為零。未見扣輪或完整測試鏈，one-shot NOT_RUN。原 3/3 與 R1 1/1 QA_FAIL 及全部失敗證據永久封存。未完成獨立終驗。
+- v01 尚缺跨月次日 CLOSED 與 GAP 斷言、真 VM 故障及可見收據、來源與腳本綁定、回退逾時邊界及 worker 實證。停止工程和本專項追蹤，僅可書審時窗內已固定的證據並同步文件。禁止續派、凍結、扣輪、補跑、延長、追加及發布。Grok 上限 PRELIM_QA。ALL HOLD，GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-18 台北｜EB34-SPECIAL-180-20261218｜ChatGPT 獨立預檢 v01 PRECHECK_FAIL｜禁止凍結、扣輪、完整測試
 
 - [獨立判定與逐項補正](https://drive.google.com/file/d/16GoW16hguTAiIMlRC1yaO69gMZn0h5pQ/view) fileId 16GoW16hguTAiIMlRC1yaO69gMZn0h5pQ，SHA256 b265119be46cfa906f1cc61c3120f5332032e3a897139d4b0d860c54809612da，5306 B 已下載 cmp 一致。[PRECHECK v01](https://drive.google.com/file/d/1GymdFLy6FbeD5oZWYPxSVsX4gHiA8_CN/view) fileId 1GymdFLy6FbeD5oZWYPxSVsX4gHiA8_CN，SHA256 8fe6250650b1a683ba06cdf01408c60526789cf15b4c99fad5d223bf228b19ab，75636 B，18 成員 CRC OK，SUMS 17/17。[包外讀回](https://drive.google.com/file/d/11BeuVZXMVBBO4V3uoEWl5EC17yz15wLV/view) SHA256 a7e57561b52d85f0fdd8365d0328400315a12d523c937e757e92f10fc1b54feb。
