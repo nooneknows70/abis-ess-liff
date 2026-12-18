@@ -1,3 +1,11 @@
+## 2026-12-18 台北｜EB34-SPECIAL-180-20261218｜已單次交接，ChatGPT 預檢 PENDING，禁止凍結
+
+- Mike 明示核准專項 1 次，台北 2026-12-18 21:47:00 至 2026-12-19 00:47:00（固定共 180 分，含等待，NT$0）。原 A01/A02/A03 3/3、RECOVERY-R1 1/1 QA_FAIL 及全部證據永久封存。專項用量初始 0/1 餘 1。限開發期聚焦反例，禁止未經 ChatGPT 獨立預檢通過即凍結、扣輪或跑完整矩陣。通過仍須雙 SHA 與腳本不漂移、時限足夠，才可凍結→扣輪→唯一 one-shot，禁止重設、延時、補跑或追加。
+- 交接包 https://drive.google.com/file/d/1fMQv_DCbDQ5zoCjKhf198k2NzpO_CTYk/view fileId 1fMQv_DCbDQ5zoCjKhf198k2NzpO_CTYk SHA256 0d5e138629c9c130911642dfe33c4bd7ac46ea6179b7fc2467d40586ca61b019，3242099 bytes，add-only，下載 cmp 一致、CRC、SUMS 7/7。
+- 既有 Grok ESS 建置 bot https://grok.com/bot/63fe5cab-a9f9-4c1a-a5de-ddd596152e87 唯一送出，bot 已收，回報查重後台北 21:48 單次轉交原幕僚長，核過下游工單內容。這份紀錄僅證送達，不代表幕僚長正式 ACK 或預檢通過。 [派工紀錄](https://drive.google.com/file/d/1zR5gXNLzIcTAOnd381Gbdpb8XdC_Hobq/view) fileId 1zR5gXNLzIcTAOnd381Gbdpb8XdC_Hobq SHA256 b2aa9c4abeba91d147ac94c956f494b925bf178bc7d384e2220c08fc8c2d9b21，下載 cmp 一致。
+- 初始 [Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) cursor/ess-leave-flow-r1-02d9 ec7840c4d73dd9994fc443c65bf489bd8fa61a58 base 86da9964aaf6019599d8313e006e3fd124edf787、[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451 base a30dfd937a8a13e367428b38e7fd224549aa95f4。初始版本未通過。維持原 R2、D1–D5、MUST-01～04 與所有凍結規格。
+- 目標為獨立驗收。Grok 只到 PRELIM_QA，等待單 writer 證明與 PRECHECK 開發證據。ChatGPT 獨立查 E1 不得增清 E2 DATA_QUALITY、真送單收據與同鍵注入、完整來源版本及回退方案。判定需與 Drive、雙 Draft 一致。ALL HOLD，禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、對外通知、新登入或擴權。真實 GAS、LINE、正式速度、UI bot NOT_RUN。班表 D3 未核准，CMG G0。#244/#248/main 不動。
+
 ## 2026-12-18 台北｜EB34-CAND-RECOVERY-R1｜ChatGPT 獨立書審 QA_FAIL，工程 STOP，ALL HOLD
 
 - EB34-CONVERGENCE-20261218 目標為完成凍結規格獨立驗收，尚未達標。Grok 上限 PRELIM_QA，自評 PASS。Mike 唯一追加 17:59–19:59、NT$0、一次 one-shot。台北凍結 18:29:47.369 → 扣輪 18:29:48.817 → 首命令標記 18:30:08.962 → 結束 18:36:12.616。原 A01/A02/A03 QA_FAIL 3/3 餘0、追加 1/1 餘0，均封存。保留單 writer、簽核、額度、代理順位、V153、manifest 與原驗收規格。無補跑、重置、續派或第二追加輪。
