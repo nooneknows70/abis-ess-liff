@@ -1,3 +1,9 @@
+## 2026-12-18 台北｜EB34-SPECIAL-180-20261218｜ChatGPT 獨立預檢 v01 PRECHECK_FAIL｜禁止凍結、扣輪、完整測試
+
+- [獨立判定與逐項補正](https://drive.google.com/file/d/16GoW16hguTAiIMlRC1yaO69gMZn0h5pQ/view) fileId 16GoW16hguTAiIMlRC1yaO69gMZn0h5pQ，SHA256 b265119be46cfa906f1cc61c3120f5332032e3a897139d4b0d860c54809612da，5306 B 已下載 cmp 一致。[PRECHECK v01](https://drive.google.com/file/d/1GymdFLy6FbeD5oZWYPxSVsX4gHiA8_CN/view) fileId 1GymdFLy6FbeD5oZWYPxSVsX4gHiA8_CN，SHA256 8fe6250650b1a683ba06cdf01408c60526789cf15b4c99fad5d223bf228b19ab，75636 B，18 成員 CRC OK，SUMS 17/17。[包外讀回](https://drive.google.com/file/d/11BeuVZXMVBBO4V3uoEWl5EC17yz15wLV/view) SHA256 a7e57561b52d85f0fdd8365d0328400315a12d523c937e757e92f10fc1b54feb。
+- 開發版 Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c、LIFF #66 8cebedd6584f21bf5dce3c7e7e78a17afe003451。MUST-01 合成 E1 寫入時 E2 不新增、不誤清已有支持，補 OPEN→次日 CLOSED 及已解決 GAP 零殘留斷言。MUST-02 禁以假回應跳過 VM，改同鍵鎖 I/O 注入，補真可見收據、登出前後態、C 真依賴和同步路徑。MUST-03 補完整來源樹綁定、有效目錄錯 SHA 拒絕、待跑腳本及可重算清單。MUST-04 修正有效起時嚴格 >90000ms、異常起時與 worker 實證，禁止以等待代替對帳。
+- 僅原工單時窗內由原 writer 聚焦補正，等 PRECHECK_v02 及包外讀回再獨立審查。不得自行放行或重派。原 3/3、R1 1/1 QA_FAIL 封存。專項 0/1 餘 1，未凍結，one-shot NOT_RUN。零新增費用，台北 2026-12-19 00:47:00 硬截止，等待計入；時間不足、STOP 或到期立即停止工程。Grok 上限 PRELIM_QA。ALL HOLD，GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-18 21:49 台北｜EB34-SPECIAL-180-20261218｜幕僚長 ACK 已核，凍結前獨立預檢 PENDING
 
 - [ACK](https://drive.google.com/file/d/1z6FlC8MARJG_eEhVdXkfs69nCT-wuheo/view) fileId 1z6FlC8MARJG_eEhVdXkfs69nCT-wuheo 2583 bytes，獨立下載 SHA256 99e9448f82c701c2d5cd98060827ce4eea87e13bdb7b4a0ad0a345a446e51271。[交接同步回執](https://drive.google.com/file/d/1gUsOILKaF1FM3WQAtGw_7DYH3FVbV9KI/view) SHA256 668b3738cc4c049f2f6886cb1f8f94e85be0356934d393759493e0cffc46af2b。
