@@ -27,8 +27,9 @@
  * accepted、process:'leaveSubmitStatus'）。舊後端忽略這個旗標，
  * 仍直接回 SUBMITTED 或 FAILED，視為已結束，不再輪詢。
  * QUEUED／PROCESSING 立刻顯示「已送出，處理中」，送出鍵維持鎖定，
- * 用同一個 requestId 輪詢 leaveSubmitStatus（1.5s、2s、3s…，合計
- * 不超過 60 秒）。逾時改顯示可離開此頁、結果會出現在假單清單，並停止。
+ * 用同一個 requestId 輪詢 leaveSubmitStatus（1.5s、2s、3s…）。60 秒以
+ * 實際經過時間計算，逾時改顯示可離開此頁、結果會出現在假單清單，並停止
+ * 新的查詢；已經送出的那一筆如實標示仍在處理。
  * 輪詢到 SUBMITTED／FAILED 用既有成功／失敗文案。重新載入沿用
  * localStorage 的同一筆要求。10 分鐘的 leaveSubmitRetryQueued 仍是後端安全網。
  *
@@ -69,7 +70,8 @@
     'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed',
     'pollPaused'
   ];
-  // Backoff after a QUEUED enqueue. The sum is the cap (~60s); then polling stops.
+  // Backoff after a QUEUED enqueue. A separate timer stops new polls 60s after
+  // the poll started, measured by wall clock, even if a status call is still open.
   var POLL_WAITS_MS = [1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 10000, 10000];
   var POLL_CAP_MS = 60000;
   var ERROR_TEXT = {
@@ -91,9 +93,14 @@
   var lastMsgAt = 0;
   var lastMsgType = '';
   var lastOpSuccessAt = 0;
-  var STALE_NOTICE_MS = 2500;
-  // EB-29 v10: when the perf6 receipt (#perf6Receipt, "ถอนแล้ว" after a withdraw) was last painted
+  // EB-29 v10: when the perf6 receipt (#perf6Receipt) was last painted
   var lastReceiptAt = 0;
+  var RECEIPT_CLEAR_MS = 8000;
+  var screenGen = 0;
+  var receiptTimer = 0;
+  var receiptTimerGen = 0;
+  var pollServerPending = false;
+  var pollDeadlineTimer = 0;
   var installed = false;
   var polling = false;
   var pollGen = 0;
@@ -181,6 +188,11 @@
       ZH: '仍在處理中，可以離開此頁；結果會出現在您的假單清單。',
       VI: 'Vẫn đang xử lý. Có thể rời trang; kết quả sẽ hiện trong danh sách đơn nghỉ.',
       TH: 'ยังกำลังดำเนินการ สามารถออกจากหน้านี้ได้ ผลจะแสดงในรายการใบลา'
+    },
+    serverPending: {
+      ZH: '伺服器仍在處理這一筆，不會再送出新的查詢。',
+      VI: 'Máy chủ vẫn đang xử lý yêu cầu này và sẽ không gửi thêm lần hỏi mới.',
+      TH: 'เซิร์ฟเวอร์ยังประมวลผลรายการนี้อยู่ และจะไม่ส่งคำถามใหม่'
     },
     defaultDelegate: { ZH: '已帶入預設代理人', VI: 'Đã chọn người thay thế mặc định', TH: 'ใส่ผู้แทนเริ่มต้นแล้ว' },
     defaultDelegateOverlap: { ZH: '預設代理人此時段可能已有假單', VI: 'Người thay thế mặc định có thể trùng lịch nghỉ', TH: 'ผู้แทนเริ่มต้นอาจมีวันลาซ้อนในช่วงนี้' },
@@ -690,6 +702,7 @@
     delegateOverlapOn = false;
     delegateAutoId = '';
     delegateOffer = null;
+    delegateRequiredStash = null;
     clearDelegateAvailability_();
     syncDelegateHint_();
     renderDelegateOffer_();
@@ -711,7 +724,9 @@
     var status = String(rec && rec.status || '').toUpperCase();
     if (status === 'SUBMITTED') return uiText_('submitted') + (rec.leaveId ? (lang_() === 'ZH' ? ' ' : ' · ') + rec.leaveId : '');
     if (status === 'FAILED') return uiText_('failedPrefix') + (rec.message || uiText_('retryHint'));
-    if ((status === 'QUEUED' || status === 'PROCESSING') && rec && rec.pollPaused) return uiText_('stillProcessing');
+    if ((status === 'QUEUED' || status === 'PROCESSING') && rec && rec.pollPaused) {
+      return uiText_('stillProcessing') + (pollServerPending ? ' ' + uiText_('serverPending') : '');
+    }
     if (status === 'QUEUED' || status === 'PROCESSING') return uiText_('processing');
     return uiText_('sending');
   }
@@ -974,15 +989,53 @@
     var key = delegateAvailKey_();
     if (delegateAvailability && delegateAvailability.key === key) return;
     clearDelegateAvailability_();
+    delegateRequiredStash = null;
+    delegateOffer = null;
+    renderDelegateOffer_();
     if (delegateUserSet || delegateDraftHeld || !delegateAutoId) return;
     dropAutoDelegate_();
     maybeApplyDefaultDelegate_();
   }
   function clearDelegateForNewForm_() {
     clearDelegateAvailability_();
+    delegateRequiredStash = null;
     delegateOffer = null;
     if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
     renderDelegateOffer_();
+  }
+  function clearDelegateIdentity_() {
+    delegateRequiredStash = null;
+    delegateFromHome = null;
+    clearDelegateAvailability_();
+    delegateOffer = null;
+    delegateAutoId = '';
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    delegateUserSet = false;
+    delegateDraftHeld = false;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function rememberDelegateStash_(info) {
+    if (!info || !info.id) { delegateRequiredStash = null; return null; }
+    delegateRequiredStash = {
+      id: info.id,
+      name: info.name || '',
+      overlap: info.overlap === true,
+      ids: info.ids || [],
+      employeeId: employeeId_(),
+      session: token_()
+    };
+    return delegateRequiredStash;
+  }
+  function liveDelegateStash_() {
+    var stash = delegateRequiredStash;
+    if (!stash || !stash.id) return null;
+    if (stash.session !== token_() || (stash.employeeId && employeeId_() && stash.employeeId !== employeeId_())) {
+      delegateRequiredStash = null;
+      return null;
+    }
+    return stash;
   }
   function delegateInList_(id) {
     var code = String(id || '').trim();
@@ -1059,6 +1112,20 @@
     if (btn.classList) btn.classList.remove('hide');
     return true;
   }
+  function dispatchChange_(node) {
+    if (!node || typeof node.dispatchEvent !== 'function') return;
+    var view = null;
+    try { view = node.ownerDocument && node.ownerDocument.defaultView; } catch (ignore) {}
+    if (!view) view = global;
+    var Ctor = view && view.Event;
+    if (typeof Ctor !== 'function') return;
+    var ev = null;
+    try { ev = new Ctor('change', { bubbles: true }); } catch (ignore2) {
+      try { ev = new Ctor('change'); } catch (ignore3) { ev = null; }
+    }
+    if (!ev) return;
+    node.dispatchEvent(ev);
+  }
   function selectDelegate_(id) {
     var sel = el_('proxyId');
     if (!sel || sel.disabled) return false;
@@ -1067,7 +1134,7 @@
     delegateApplying = true;
     try {
       sel.value = chosen;
-      if (typeof sel.dispatchEvent === 'function') sel.dispatchEvent({ type: 'change' });
+      dispatchChange_(sel);
     } finally {
       delegateApplying = false;
     }
@@ -1183,8 +1250,7 @@
     var info = pickDelegateInfo_(res);
     if (!info && res.error && typeof res.error === 'object') info = pickDelegateInfo_(res.error);
     if (!info) return null;
-    delegateRequiredStash = info;
-    return info;
+    return rememberDelegateStash_(info);
   }
   function noteDelegateRequired_(source) {
     source = source || {};
@@ -1193,7 +1259,7 @@
       renderDelegateOffer_();
       return false;
     }
-    var info = pickDelegateInfo_(source) || delegateRequiredStash;
+    var info = pickDelegateInfo_(source) || liveDelegateStash_();
     if (!info || !delegateInList_(info.id)) {
       delegateOffer = null;
       renderDelegateOffer_();
@@ -1206,12 +1272,14 @@
     return true;
   }
   function attachDelegateStash_(err) {
-    if (!err || !delegateRequiredStash || err.defaultDelegateId) return err;
+    var stash = liveDelegateStash_();
+    if (!err || !stash || err.defaultDelegateId) return err;
     if (!isDelegateRequired_(err)) return err;
     try {
-      err.defaultDelegateId = delegateRequiredStash.id;
-      err.defaultDelegateName = delegateRequiredStash.name;
-      err.defaultDelegateOverlap = delegateRequiredStash.overlap;
+      err.defaultDelegateId = stash.id;
+      err.defaultDelegateName = stash.name;
+      err.defaultDelegateOverlap = stash.overlap;
+      err.defaultDelegateIds = stash.ids;
     } catch (ignore) {}
     return err;
   }
@@ -1275,12 +1343,13 @@
     bindDelegate_();
   }
 
-  async function refreshStatus_(requestId) {
+  async function refreshStatus_(requestId, guard) {
     if (typeof call !== 'function' || !token_()) return readQueue_();
     try {
       var payload = { sessionToken: token_() };
       if (requestId) payload.requestId = requestId;
       var res = await call('leaveSubmitStatus', payload);
+      if (guard && (guard.gen !== pollGen || guard.session !== token_())) return readQueue_();
       var items = normalizeStatusList_(res);
       var hit = null;
       for (var i = 0; i < items.length; i++) {
@@ -1364,15 +1433,31 @@
     for (i = 0; i < src.length; i++) {
       var n = Number(src[i]);
       if (!isFinite(n) || n < 0) continue;
-      if (sum >= POLL_CAP_MS) break;
-      if (sum + n > POLL_CAP_MS) n = POLL_CAP_MS - sum;
+      if (sum >= pollCapMs_()) break;
+      if (sum + n > pollCapMs_()) n = pollCapMs_() - sum;
       out.push(n);
       sum += n;
     }
     return out;
   }
-  function pausePoll_(requestId) {
+  function unrefTimer_(timer) {
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+  function pollCapMs_() {
+    var custom = global.ABIS_LEAVE_POLL_CAP_MS;
+    if (typeof custom === 'number' && isFinite(custom) && custom >= 0) return custom;
+    return POLL_CAP_MS;
+  }
+  function clearPollDeadline_() {
+    if (pollDeadlineTimer) {
+      clearTimeout(pollDeadlineTimer);
+      pollDeadlineTimer = 0;
+    }
+  }
+  function pausePoll_(requestId, serverPending) {
     polling = false;
+    pollServerPending = !!serverPending;
+    clearPollDeadline_();
     var row = readQueue_();
     if (!row || row.requestId !== requestId) return;
     var status = String(row.status || '').toUpperCase();
@@ -1393,24 +1478,55 @@
     }
     pollGen += 1;
     var gen = pollGen;
+    var session = token_();
+    var deadline = Date.now() + pollCapMs_();
+    var inflight = 0;
     polling = true;
+    pollServerPending = false;
+    clearPollDeadline_();
+    pollDeadlineTimer = setTimeout(function () {
+      pollDeadlineTimer = 0;
+      if (gen !== pollGen || token_() !== session) return;
+      pausePoll_(requestId, inflight > 0);
+    }, Math.max(0, deadline - Date.now()));
+    unrefTimer_(pollDeadlineTimer);
     var waits = pollWaits_();
     var index = 0;
+    var openStatus = function (next) {
+      var status = String(next && next.status || '').toUpperCase();
+      return status === 'QUEUED' || status === 'PROCESSING' || status === 'SENDING';
+    };
     var step = function () {
-      if (gen !== pollGen) return;
-      if (index >= waits.length) { pausePoll_(requestId); return; }
+      if (gen !== pollGen || token_() !== session) return;
+      if (Date.now() >= deadline || index >= waits.length) {
+        pausePoll_(requestId, inflight > 0);
+        return;
+      }
       var wait = waits[index++];
+      var remain = deadline - Date.now();
+      if (!(remain > 0)) { pausePoll_(requestId, inflight > 0); return; }
+      if (wait > remain) wait = remain;
       var timer = setTimeout(function () {
-        if (gen !== pollGen) return;
-        refreshStatus_(requestId).then(function (next) {
-          if (gen !== pollGen) return;
-          var status = String(next && next.status || '').toUpperCase();
-          if (status === 'QUEUED' || status === 'PROCESSING' || status === 'SENDING') step();
-          else polling = false;
+        if (gen !== pollGen || token_() !== session) return;
+        if (Date.now() >= deadline) { pausePoll_(requestId, true); return; }
+        inflight += 1;
+        refreshStatus_(requestId, { gen: gen, session: session }).then(function (next) {
+          inflight -= 1;
+          if (gen !== pollGen || token_() !== session) return;
+          if (Date.now() >= deadline) {
+            if (openStatus(next)) pausePoll_(requestId, false);
+            else { polling = false; pollServerPending = false; clearPollDeadline_(); }
+            return;
+          }
+          if (openStatus(next)) step();
+          else { polling = false; pollServerPending = false; clearPollDeadline_(); }
+        }, function () {
+          inflight -= 1;
+          if (gen !== pollGen || token_() !== session) return;
+          if (Date.now() >= deadline) pausePoll_(requestId, false);
         });
       }, wait);
-      // Synthetic tests must not sit for the full minute. Browsers have no unref.
-      if (timer && typeof timer.unref === 'function') timer.unref();
+      unrefTimer_(timer);
     };
     step();
   }
@@ -1764,17 +1880,19 @@
   // when the employee moves to another view, so they followed the employee to the form / home.
   // Clear finished success notices on view change, but not one that was just created by the same flow
   // (a submit success toast is written right before the bundle opens the list).
-  function clearStaleNotices_(nowMs) {
-    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+  // Navigation and logout clear every transient status, including a success
+  // notice that was just painted and a warning the employee has already left.
+  // nowMs is ignored: the 2.5s grace kept a fresh receipt on the next screen.
+  function clearStaleNotices_() {
     var cleared = 0;
     try {
       var op = el_('opStatus');
-      if (op && op.classList && !op.classList.contains('hide') && op.classList.contains('success') && now - lastOpSuccessAt > STALE_NOTICE_MS) {
+      if (op && op.classList && !op.classList.contains('hide')) {
         op.classList.add('hide');
         cleared++;
       }
       var msg = el_('msg');
-      if (msg && (msg.innerHTML || msg.textContent) && (lastMsgType === 'success' || lastMsgType === 'info') && now - lastMsgAt > STALE_NOTICE_MS) {
+      if (msg && (msg.innerHTML || msg.textContent)) {
         if (typeof clearMessage === 'function') clearMessage();
         else { msg.innerHTML = ''; msg.textContent = ''; }
         cleared++;
@@ -1785,34 +1903,51 @@
   // EB-29 v9 (item 2): after a withdraw the bundle re-renders 我的假單 from call('myLeaves'); round 10 showed
   // only "ยังไม่มีข้อมูล" although the list had rows before. If the list still says "no data" shortly after a
   // withdraw, ask the bundle for one normal (read-only) refresh of the list.
-  // EB-29 v10: the banner that survived v9 is not #opStatus or #msg. It is the perf6 receipt
-  // <div id="perf6Receipt" class="perf6-receipt"> (prod inner.html, perf6PaintReceipt_), painted after
-  // every successful write (withdraw -> tr('withdrawn') = "ถอนแล้ว"). It sits right after #opStatus inside
-  // #opStatusSlot, has no timer, and nothing removes it, so it followed the employee to home, the form and
-  // even the login page after logout. Hide it (class "hide") on view change when it is older than
-  // STALE_NOTICE_MS, and always when the login screen is shown. A receipt in state "retry" (list refresh
-  // failed, retry button shown) is kept on view change. The next receipt paint resets className, so a new
-  // receipt is visible again.
+  // EB-29 v10 / EB-34: #perf6Receipt is the success banner. On the old backend (@198)
+  // this overlay owns an 8s clear and also hides it immediately on navigation or logout.
+  // A receipt in state "retry" stays. When PERF-6 is loaded it owns both clears, so this
+  // file does not start a second timer.
   function receiptEl_() {
     var el = el_('perf6Receipt');
     return el && el.classList ? el : null;
   }
-  function hideReceipt_(force) {
+  function hideReceipt_() {
     try {
       var el = receiptEl_();
       if (!el || el.classList.contains('hide')) return false;
-      if (!force) {
-        var state = el.getAttribute ? el.getAttribute('data-perf6-state') : el['data-perf6-state'];
-        if (state === 'retry') return false;
-        if (Date.now() - lastReceiptAt <= STALE_NOTICE_MS) return false;
-      }
+      var state = el.getAttribute ? el.getAttribute('data-perf6-state') : el['data-perf6-state'];
+      if (state === 'retry') return false;
       el.classList.add('hide');
-      var retry = el_('perf6Retry');
-      if (force && retry && retry.classList) retry.classList.add('hide');
       return true;
     } catch (ignore) {
       return false;
     }
+  }
+  function cancelReceiptTimer_() {
+    if (receiptTimer) {
+      clearTimeout(receiptTimer);
+      receiptTimer = 0;
+    }
+    receiptTimerGen += 1;
+  }
+  function scheduleReceiptClear_() {
+    if (perf6OwnsClear_()) return;
+    cancelReceiptTimer_();
+    var gen = receiptTimerGen;
+    var mark = screenGen;
+    var session = token_();
+    var wait = typeof global.ABIS_RECEIPT_CLEAR_MS === 'number' ? global.ABIS_RECEIPT_CLEAR_MS : RECEIPT_CLEAR_MS;
+    receiptTimer = setTimeout(function () {
+      receiptTimer = 0;
+      if (gen !== receiptTimerGen || mark !== screenGen || token_() !== session) return;
+      hideReceipt_();
+    }, wait);
+    unrefTimer_(receiptTimer);
+  }
+  function clearScreenNow_() {
+    cancelReceiptTimer_();
+    hideReceipt_();
+    clearStaleNotices_();
   }
   // PERF-6 (backend #252) clears success receipts after 8s and on hideAppSections /
   // showLogin, and clears #opStatus / #msg on those same calls. It loads after this
@@ -1834,7 +1969,7 @@
       login.__abisReceiptWatch = true;
       new MutationObserver(function () {
         if (perf6OwnsClear_()) return;
-        if (login.classList && !login.classList.contains('hide')) hideReceipt_(true);
+        if (login.classList && !login.classList.contains('hide')) clearScreenNow_();
       }).observe(login, { attributes: true, attributeFilter: ['class'] });
     } catch (ignore) {}
   }
@@ -2307,6 +2442,9 @@
     wrap('showLeaveForm', function (base) {
       return function () {
         clearDelegateAvailability_();
+        delegateRequiredStash = null;
+        delegateOffer = null;
+        renderDelegateOffer_();
         if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
         refillLeaveLists_('open');
         var result = base.apply(this, arguments);
@@ -2372,25 +2510,29 @@
     wrap('hideAppSections', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        if (!perf6OwnsClear_()) {
-          clearStaleNotices_();
-          hideReceipt_(false);
-        }
+        if (!perf6OwnsClear_()) clearScreenNow_();
         return result;
       };
     });
     wrap('perf6PaintReceipt_', function (base) {
       return function () {
-        // Remember the paint for the fallback hider. Do not schedule a timer:
-        // PERF-6 already clears a success receipt after 8s.
         lastReceiptAt = Date.now();
-        return base.apply(this, arguments);
+        var painted = base.apply(this, arguments);
+        if (!perf6OwnsClear_()) {
+          var el = receiptEl_();
+          var state = el && el.getAttribute ? el.getAttribute('data-perf6-state') : '';
+          if (state === 'retry') cancelReceiptTimer_();
+          else scheduleReceiptClear_();
+        }
+        return painted;
       };
     });
     wrap('showLogin', function (base) {
       return function () {
+        screenGen += 1;
+        clearDelegateIdentity_();
         var result = base.apply(this, arguments);
-        if (!perf6OwnsClear_()) hideReceipt_(true);
+        if (!perf6OwnsClear_()) clearScreenNow_();
         return result;
       };
     });

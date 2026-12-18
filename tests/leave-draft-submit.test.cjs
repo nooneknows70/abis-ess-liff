@@ -78,13 +78,17 @@ function host() {
       _listeners: {},
       style: {},
       setAttribute(name, value) { this[name] = value; },
+      getAttribute(name) { return Object.prototype.hasOwnProperty.call(this, name) ? this[name] : null; },
       addEventListener(type, fn) {
         this._listeners[type] = this._listeners[type] || [];
         this._listeners[type].push(fn);
       },
       dispatchEvent(event) {
-        const type = event && event.type || event;
-        (this._listeners[type] || []).forEach(function (fn) { fn(event); });
+        if (!(event instanceof Event)) {
+          throw new TypeError('dispatchEvent requires a real Event');
+        }
+        (this._listeners[event.type] || []).forEach(function (fn) { fn(event); });
+        return true;
       },
       appendChild(child) {
         child.parentNode = this;
@@ -108,6 +112,7 @@ function host() {
       }
     };
     node.classList = classListFor(node);
+    Object.defineProperty(node, 'ownerDocument', { get: function () { return document; } });
     Object.defineProperty(node, 'id', {
       get() { return this._id; },
       set(value) {
@@ -164,6 +169,8 @@ function host() {
     Error: Error,
     Promise: Promise,
     document: document,
+    Event: Event,
+    EventTarget: EventTarget,
     localStorage: {
       getItem(key) { return storage.has(key) ? storage.get(key) : null; },
       setItem(key, value) { storage.set(key, String(value)); },
@@ -372,6 +379,7 @@ function host() {
     const login = context.$('login');
     if (login) login.classList.remove('hide');
   };
+  document.defaultView = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
   return { context: context, state: state, storage: storage, document: document };
@@ -461,10 +469,10 @@ test('員工手動改過假別後，日期改變不會覆蓋', async function ()
   await context.p5a108LoadDraft_(true);
   assert.equal(context.$('leaveType').value, 'ANNUAL');
   context.$('leaveType').value = 'SICK';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   state.available = 0;
   context.$('startDate').value = '2026-12-20';
-  context.$('startDate').dispatchEvent({ type: 'change' });
+  context.$('startDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'SICK');
   assert.equal(context.$('submitLeaveBtn').disabled, false);
@@ -711,7 +719,7 @@ test('EB-29 v4：還原的草稿已是特休、本機沒有對應的手動紀錄
   state.requestHours = 120;
   context.$('startDate').value = '2026-12-30';
   context.$('endDate').value = '2027-01-20';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'PERSONAL');
   assert.equal(state.lastDefaultPayload.endDate, '2027-01-20');
@@ -725,7 +733,7 @@ test('EB-29 v4：還原的草稿是其他假別（只可能是員工選的）維
   state.draft = { draftId: 'LD-14', version: 14, payload: { leaveTypeCode: 'SICK', applicationType: 'FULL', startDate: '2026-12-30', endDate: '2027-01-22' } };
   await context.p5a108LoadDraft_(true);
   context.$('endDate').value = '2027-01-23';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'SICK');
   assert.equal(context.$('leaveTypeRequiredHint').hidden, true);
@@ -739,7 +747,7 @@ test('EB-29 v5：員工清成空白的假別在 @195 存不進伺服器時，同
   await context.p5a108LoadDraft_(true);
   assert.equal(context.$('leaveType').value, 'SICK');
   context.$('leaveType').value = '';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   context.$('startDate').value = '2026-11-25';
   context.$('endDate').value = '2026-11-25';
   context.p5a108DraftDirty = true;
@@ -772,7 +780,7 @@ test('EB-29 v5：員工把假別清空後，只清空不改別的維持空白；
   assert.equal(context.$('leaveType').value, 'SICK', '伺服器還原的 SICK 是員工選的，維持原樣');
   assert.equal(context.$('leaveTypeRequiredHint').hidden, true);
   context.$('leaveType').value = '';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, '', '只清空：員工可能正要自己選，不自動帶入');
   assert.equal(context.$('submitLeaveBtn').disabled, true);
@@ -780,18 +788,18 @@ test('EB-29 v5：員工把假別清空後，只清空不改別的維持空白；
   state.requestHours = 128;
   context.$('startDate').value = '2026-12-30';
   context.$('endDate').value = '2027-01-20';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'PERSONAL');
   assert.match(context.$('leaveTypeRequiredHint').textContent, /已預設為事假，請確認假別/);
   assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 128 HR/);
   assert.equal(state.saves[state.saves.length - 1].leaveTypeCode, 'PERSONAL');
   context.$('leaveType').value = '';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   state.requestHours = 8;
   context.$('startDate').value = '2026-11-26';
   context.$('endDate').value = '2026-11-26';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'ANNUAL');
   assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 8 HR/);
@@ -803,22 +811,22 @@ test('EB-29 v5：清空後員工自己選了假別，仍在路上的系統預設
   state.draft = { draftId: 'LD-15', version: 15, payload: { leaveTypeCode: 'SICK', applicationType: 'FULL', startDate: '2026-11-25', endDate: '2026-11-25' } };
   await context.p5a108LoadDraft_(true);
   context.$('leaveType').value = '';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   const original = state.defaultType;
   state.defaultType = function (payload) {
     return new Promise(function (resolve) { setTimeout(function () { resolve(original(payload)); }, 60); });
   };
   context.$('startDate').value = '2026-11-27';
   context.$('endDate').value = '2026-11-27';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await new Promise(function (resolve) { setTimeout(resolve, 20); });
   context.$('leaveType').value = 'FAMILY_CARE';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   await new Promise(function (resolve) { setTimeout(resolve, 150); });
   assert.equal(context.$('leaveType').value, 'FAMILY_CARE');
   assert.equal(context.$('leaveTypeRequiredHint').hidden, true);
   context.$('endDate').value = '2026-11-30';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.equal(context.$('leaveType').value, 'FAMILY_CARE');
 });
@@ -834,10 +842,10 @@ test('EB-29 v5：清空後想自己選，在還沒選之前剛好回來的系統
     return new Promise(function (resolve) { setTimeout(function () { resolve(original(payload)); }, 60); });
   };
   context.$('endDate').value = '2026-11-26';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await new Promise(function (resolve) { setTimeout(resolve, 20); });
   context.$('leaveType').value = '';
-  context.$('leaveType').dispatchEvent({ type: 'change' });
+  context.$('leaveType').dispatchEvent(new Event('change', { bubbles: true }));
   await new Promise(function (resolve) { setTimeout(resolve, 200); });
   assert.equal(context.$('leaveType').value, '', '員工剛清空，晚到的結果作廢');
   assert.equal(context.$('submitLeaveBtn').disabled, true);
@@ -888,7 +896,7 @@ test('EB-29 v6：改日期時 X（特休可用）維持顯示，Y（本次）先
   assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 8 HR/);
   state.requestHours = 16;
   context.$('endDate').value = '2026-11-26';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   const during = context.$('leaveTypeRequiredHint').textContent;
   assert.match(during, /特休可用 40 HR／本次 計算中/, '改日期當下就標示計算中，不顯示舊的 8 HR：' + during);
   await settle();
@@ -931,14 +939,14 @@ test('EB-29 v7：改成前半班時後端算不出時數（RPC 失敗），X（�
   state.defaultError = '班別半日時數尚未設定';
   state.statuses.length = 0;
   context.$('endDate').value = '2026-11-26';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 —/, '失敗時保留 X，Y 以 — 表示：' + context.$('leaveTypeRequiredHint').textContent);
   assert.match(state.statuses[state.statuses.length - 1], /班別半日時數尚未設定/);
   state.defaultMode = 'ok';
   state.requestHours = 16;
   context.$('endDate').value = '2026-11-27';
-  context.$('endDate').dispatchEvent({ type: 'change' });
+  context.$('endDate').dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
   assert.match(context.$('leaveTypeRequiredHint').textContent, /特休可用 40 HR／本次 24 HR|特休可用 40 HR／本次 16 HR/);
 });
@@ -1171,45 +1179,37 @@ test('EB-29 v9：本機紀錄是 SENDING 但沒有請求在跑（例如重新載
   assert.equal(buttons.length, 2, 'QUEUED 不顯示按鈕');
 });
 
-test('EB-29 v9：換畫面時清掉已過時的成功提示（#opStatus 成功面板、#msg 成功／資訊 toast）；剛產生的（送出成功後立刻開清單）與警告／錯誤／進行中的不動', function () {
+test('EB-34：換畫面立即清掉成功提示、警告與錯誤，不再等 2.5 秒，也不把進行中的面板留在下一個畫面', function () {
   const { context } = host();
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
   const op = addNode(context, 'opStatus');
   const msg = addNode(context, 'msg');
   context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
   context.message('ถอนแล้ว', 'success');
-  // same flow opens the next view right away: keep
   context.hideAppSections();
-  assert.equal(op.classList.contains('hide'), false);
-  assert.match(msg.innerHTML, /ถอนแล้ว/);
-  // employee moves on several seconds later: clear both
-  assert.equal(api.clearStaleNotices(Date.now() + 5000), 2);
-  assert.equal(op.classList.contains('hide'), true);
+  assert.equal(op.classList.contains('hide'), true, '剛畫出的成功提示在換頁立即清除');
   assert.equal(msg.innerHTML, '');
-  // warnings / errors stay (they carry a reason the employee must read)
   context.message('代理人不可用', 'warning');
   context.message('失敗', 'error');
-  assert.equal(api.clearStaleNotices(Date.now() + 5000), 0);
-  assert.match(msg.innerHTML, /失敗/);
-  // a running or failed operation panel stays
+  assert.equal(api.clearStaleNotices(Date.now()), 1);
+  assert.equal(msg.innerHTML, '');
   context.finishOperationSuccess_(2, 'x');
   op.classList.remove('success');
   op.classList.add('error');
-  assert.equal(api.clearStaleNotices(Date.now() + 5000), 0);
-  assert.equal(op.classList.contains('hide'), false);
+  assert.equal(api.clearStaleNotices(Date.now()), 1);
+  assert.equal(op.classList.contains('hide'), true);
 });
 
-test('EB-29 v9：hideAppSections（任何換畫面）會呼叫清除，已過時的成功提示不會跟到下一個畫面', function () {
+test('EB-34：hideAppSections 會呼叫清除，剛畫出的成功提示與警告都不會跟到下一個畫面', function () {
   const { context, state } = host();
   const op = addNode(context, 'opStatus');
+  const msg = addNode(context, 'msg');
   context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
-  const realNow = Date.now;
-  const fake = Date.now() + 8000;
-  context.Date = { now: function () { return fake; } };
+  context.message('請稍後', 'warning');
   context.hideAppSections();
   assert.equal(state.nav, 1, '原本的 hideAppSections 仍會執行');
   assert.equal(op.classList.contains('hide'), true);
-  context.Date = { now: realNow };
+  assert.equal(msg.innerHTML, '');
 });
 
 test('EB-29 v9：撤回後 我的假單 只剩「無資料」時，會再向 bundle 要一次正常重新整理（唯讀）；有資料或不在清單頁時不動；撤回的本機橫幅仍會清掉', async function () {
@@ -1250,52 +1250,63 @@ function receiptNode(context) {
   return login;
 }
 
-test('EB-29 v10：撤回後的 perf6 收據（#perf6Receipt「ถอนแล้ว」）在換畫面時，若已超過 2.5 秒就隱藏；剛畫出的不隱藏；retry 狀態不隱藏', function () {
+test('EB-34：舊後端沒有 PERF-6 時，成功收據換頁立即隱藏、8 秒後也會自己消失；retry 保留', async function () {
   const { context } = host();
   receiptNode(context);
-  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  context.ABIS_RECEIPT_CLEAR_MS = 40;
   context.perf6PaintReceipt_('withdraw');
   const el = context.$('perf6Receipt');
   assert.equal(el.textContent, 'ถอนแล้ว');
   context.hideAppSections();
-  assert.equal(el.classList.contains('hide'), false, '剛畫出的收據不隱藏');
-  const realNow = Date.now;
-  const later = realNow() + 6000;
-  Date.now = function () { return later; };
-  try {
-    context.hideAppSections();
-    assert.equal(el.classList.contains('hide'), true, '過時的收據在換畫面時隱藏');
-    // new receipt painted later: className reset by the painter -> visible again
-    context.perf6PaintReceipt_('withdraw');
-    assert.equal(el.classList.contains('hide'), false);
-    el.setAttribute('data-perf6-state', 'retry');
-    Date.now = function () { return later + 6000; };
-    context.hideAppSections();
-    assert.equal(el.classList.contains('hide'), false, 'retry 狀態保留');
-  } finally {
-    Date.now = realNow;
-  }
+  assert.equal(el.classList.contains('hide'), true, '剛畫出的成功收據在換頁立即隱藏');
+  context.perf6PaintReceipt_('withdraw');
+  assert.equal(el.classList.contains('hide'), false);
+  el.setAttribute('data-perf6-state', 'retry');
+  context.hideAppSections();
+  assert.equal(el.classList.contains('hide'), false, 'retry 換頁保留');
+  context.perf6PaintReceipt_('withdraw');
+  await wait(70);
+  assert.equal(el.classList.contains('hide'), true, '8 秒（測試縮短）後自動隱藏成功收據');
 });
 
-test('EB-29 v10：顯示登入畫面（登出後）時，收據一律隱藏，即使剛畫出', function () {
+test('EB-34：登出立即清掉成功收據與警告，retry 保留，舊的 8 秒計時器不會清掉重新登入後的新收據', async function () {
   const { context, state } = host();
   receiptNode(context);
+  context.ABIS_RECEIPT_CLEAR_MS = 80;
+  const msg = addNode(context, 'msg');
   context.perf6PaintReceipt_('withdraw');
   const el = context.$('perf6Receipt');
+  context.message('代理人不可用', 'warning');
   context.showLogin();
   assert.equal(state.loginShown, 1, '原本的 showLogin 仍會執行');
   assert.equal(el.classList.contains('hide'), true);
+  assert.equal(msg.innerHTML, '');
+  context.perf6PaintReceipt_('withdraw');
+  el.setAttribute('data-perf6-state', 'retry');
+  context.showLogin();
+  assert.equal(el.classList.contains('hide'), false, 'retry 登出保留');
+  context.perf6PaintReceipt_('withdraw');
+  await wait(50);
+  context.showLogin();
+  await Promise.resolve();
+  context.perf6PaintReceipt_('withdraw');
+  await wait(50);
+  assert.equal(el.classList.contains('hide'), false, '上一筆登入的計時器不能清掉新收據');
+  await wait(50);
+  assert.equal(el.classList.contains('hide'), true);
 });
 
-test('EB-29 v10：換畫面時仍不清掉警告／錯誤的 #msg 與進行中的 #opStatus（v9 行為不變）', function () {
+test('EB-34：換頁會清掉警告與錯誤的 #msg，以及進行中或失敗的 #opStatus', function () {
   const { context } = host();
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
-  const msg = context.document.createElement('div');
-  msg.id = 'msg';
-  context.$('app').appendChild(msg);
+  const msg = addNode(context, 'msg');
+  const op = addNode(context, 'opStatus');
   context.message('代理人不可用', 'warning');
-  assert.equal(api.clearStaleNotices(Date.now() + 9000), 0);
-  assert.match(msg.innerHTML, /代理人不可用/);
+  op.classList.add('error');
+  op.textContent = '失敗';
+  assert.equal(api.clearStaleNotices(Date.now()), 2);
+  assert.equal(msg.innerHTML, '');
+  assert.equal(op.classList.contains('hide'), true);
 });
 
 test('EB-29 v10：仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
@@ -1430,24 +1441,21 @@ test('舊後端忽略 async 仍直接回 SUBMITTED 或 FAILED 時，視為已結
   }).length, 0);
 });
 
-test('PERF-6 已負責清收據與狀態列時，LIFF 不再加 hide、也不另排 8 秒計時器', function () {
+test('PERF-6 已負責清收據與狀態列時，LIFF 不再加 hide、也不另排 8 秒計時器', async function () {
   const { context, state } = host();
   receiptNode(context);
+  context.perf6ClearSuccessReceipt_ = function () {};
+  context.ABIS_RECEIPT_CLEAR_MS = 20;
   context.perf6PaintReceipt_('withdraw');
   const el = context.$('perf6Receipt');
-  context.perf6ClearSuccessReceipt_ = function () {};
-  const realNow = Date.now;
-  Date.now = function () { return realNow() + 9000; };
-  try {
-    context.hideAppSections();
-    assert.equal(state.nav, 1);
-    assert.equal(el.classList.contains('hide'), false, '交給 PERF-6，LIFF 不再隱藏');
-    context.showLogin();
-    assert.equal(state.loginShown, 1);
-    assert.equal(el.classList.contains('hide'), false);
-  } finally {
-    Date.now = realNow;
-  }
+  context.hideAppSections();
+  assert.equal(state.nav, 1);
+  assert.equal(el.classList.contains('hide'), false, '交給 PERF-6，LIFF 不再隱藏');
+  context.showLogin();
+  assert.equal(state.loginShown, 1);
+  assert.equal(el.classList.contains('hide'), false);
+  await wait(50);
+  assert.equal(el.classList.contains('hide'), false, 'PERF-6 在場時 LIFF 不另排計時器');
   assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), true);
   assert.doesNotMatch(source, /setTimeout\(\s*function\s*\(\)\s*\{[^}]*perf6/s);
 });
@@ -1547,7 +1555,7 @@ test('員工改過的代理人，以及草稿還原的 proxyEmployeeId（含空�
   useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
   assert.equal(context.$('proxyId').value, 'B1');
   context.$('proxyId').value = 'B2';
-  context.$('proxyId').dispatchEvent({ type: 'change' });
+  context.$('proxyId').dispatchEvent(new Event('change', { bubbles: true }));
   context.fillProxyCandidates();
   assert.equal(context.$('proxyId').value, 'B2');
   const fresh = host();
@@ -1595,7 +1603,7 @@ test('proxyAvailability 改選下一個不重疊的預設時，只替換我們�
   assert.equal(context.$('leaveDefaultDelegateHint').classList.contains('hide'), false);
   assert.equal(context.$('leaveDefaultDelegateWarn').classList.contains('hide'), true);
   context.$('proxyId').value = 'B3';
-  context.$('proxyId').dispatchEvent({ type: 'change' });
+  context.$('proxyId').dispatchEvent(new Event('change', { bubbles: true }));
   state.proxyAvailability = function () {
     return { available: true, defaultDelegateIds: ['B1', 'B2'], defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: false };
   };
@@ -1642,7 +1650,7 @@ test('非同步失敗的此假別需指定代理人從 leaveSubmitStatus 列或�
   await wait(80);
   const btn = context.$('leaveDefaultDelegateApply');
   assert.ok(btn && !btn.classList.contains('hide'));
-  btn.dispatchEvent({ type: 'click' });
+  btn.dispatchEvent(new Event('click', { bubbles: true }));
   assert.equal(context.currentLeaveDraft().proxyEmployeeId, 'B1');
   const onRow = host();
   onRow.context.ABIS_LEAVE_POLL_WAITS_MS = [20];
@@ -1681,7 +1689,7 @@ test('換日期、放棄草稿或送出成功後，不再沿用上一筆 proxyAv
   await context.call('proxyAvailability', { proxyEmployeeId: 'B1', leave: context.currentLeaveDraft() });
   assert.equal(context.$('proxyId').value, 'B2');
   context.$('startDate').value = '2026-12-20';
-  context.$('startDate').dispatchEvent({ type: 'change' });
+  context.$('startDate').dispatchEvent(new Event('change', { bubbles: true }));
   assert.equal(context.$('proxyId').value, 'B1');
   assert.equal(context.$('leaveDefaultDelegateWarn').classList.contains('hide'), true);
   state.proxyAvailability = function () {
@@ -1743,7 +1751,7 @@ test('homeBootstrap 的預設 overlap 視為 false；送出錯誤此假別需指
   assert.equal(btn.classList.contains('hide'), false);
   assert.equal(btn.textContent, '帶入預設代理人');
   assert.equal(context.$('proxyId').value, '');
-  btn.dispatchEvent({ type: 'click' });
+  btn.dispatchEvent(new Event('click', { bubbles: true }));
   assert.equal(context.$('proxyId').value, 'B1');
   assert.equal(context.currentLeaveDraft().proxyEmployeeId, 'B1');
   assert.match(context.$('leaveDefaultDelegateHint').textContent, /已帶入預設代理人/);
@@ -1765,4 +1773,182 @@ test('homeBootstrap 的預設 overlap 視為 false；送出錯誤此假別需指
   const hidden = missing.context.$('leaveDefaultDelegateApply');
   assert.ok(!hidden || hidden.classList.contains('hide'));
   assert.equal(missing.context.$('proxyId').value, '');
+});
+
+test('selectDelegate_ 送出的 change 是節點所在 realm 的 Event；普通物件會被嚴格拒絕', function () {
+  const target = new EventTarget();
+  assert.throws(function () { target.dispatchEvent({ type: 'change' }); }, TypeError);
+  const { context } = host();
+  const sel = context.$('proxyId');
+  assert.equal(sel.ownerDocument.defaultView.Event, Event);
+  assert.throws(function () { sel.dispatchEvent({ type: 'change' }); }, TypeError);
+  let seen = null;
+  sel.addEventListener('change', function (ev) { seen = ev; });
+  useProxies(context, [{ id: 'B1', name: '甲' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  assert.equal(sel.value, 'B1');
+  assert.ok(seen instanceof Event);
+  assert.equal(seen.type, 'change');
+  assert.equal(seen.constructor, sel.ownerDocument.defaultView.Event);
+});
+
+test('60 秒期限按實際經過時間計算；慢 RPC 不會把可離開提示往後拖', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_CAP_MS = 80;
+  context.ABIS_LEAVE_POLL_WAITS_MS = [10, 10, 10, 10, 10, 10, 10, 10];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  let polls = 0;
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function (payload) {
+    if (payload.requestId !== requestId) return { requests: [] };
+    polls += 1;
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        resolve({ requests: [{ requestId: payload.requestId, status: 'QUEUED' }] });
+      }, 50);
+    });
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await wait(200);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /可以離開此頁/);
+  assert.ok(polls <= 2, '實際經過 80ms 後不再發起新的查詢，polls=' + polls);
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue().requestId, rec.requestId);
+  const stopped = polls;
+  await wait(80);
+  assert.equal(polls, stopped);
+});
+
+test('狀態查詢永不回覆時，60 秒仍顯示可離開，並標示伺服器那一筆還在飛', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_CAP_MS = 40;
+  context.ABIS_LEAVE_POLL_WAITS_MS = [5, 5, 5, 5];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  let polls = 0;
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function (payload) {
+    if (payload.requestId !== requestId) return { requests: [] };
+    polls += 1;
+    return new Promise(function () {});
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await wait(80);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /可以離開此頁/);
+  assert.match(context.$('leaveSubmitQueueText').textContent, /不會再送出新的查詢/);
+  assert.equal(polls, 1);
+  await wait(40);
+  assert.equal(polls, 1);
+  state.status = function (payload) {
+    assert.equal(payload.requestId, rec.requestId);
+    return { requests: [{ requestId: rec.requestId, status: 'SUBMITTED', leaveId: 'LV-R', hours: 8 }] };
+  };
+  context.ABIS_LEAVE_POLL_CAP_MS = 200;
+  context.ABIS_LEAVE_POLL_WAITS_MS = [10];
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  await wait(40);
+  const done = context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(done.requestId, rec.requestId);
+  assert.equal(done.status, 'SUBMITTED');
+});
+
+test('遲到的狀態回應在換工作階段後不會寫進新的清單；恢復仍用原來的 requestId', async function () {
+  const { context, state } = host();
+  context.ABIS_LEAVE_POLL_CAP_MS = 400;
+  context.ABIS_LEAVE_POLL_WAITS_MS = [10];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  let release = null;
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function (payload) {
+    if (payload.requestId !== requestId) return { requests: [] };
+    return new Promise(function (resolve) {
+      release = function () {
+        resolve({ requests: [{ requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'LATE', hours: 8 }] });
+      };
+    });
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await wait(40);
+  assert.equal(typeof release, 'function');
+  context.sessionToken = 'other-session';
+  release();
+  await wait(30);
+  const queued = context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(queued.requestId, rec.requestId);
+  assert.equal(queued.status, 'QUEUED');
+  assert.notEqual(queued.leaveId, 'LATE');
+  state.status = function (payload) {
+    assert.equal(payload.requestId, rec.requestId);
+    return { requests: [{ requestId: rec.requestId, status: 'SUBMITTED', leaveId: 'LV-KEEP', hours: 8 }] };
+  };
+  context.sessionToken = 'synthetic-session';
+  context.ABIS_LEAVE_POLL_WAITS_MS = [10];
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+  await wait(40);
+  const done = context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(done.requestId, rec.requestId);
+  assert.equal(done.leaveId, 'LV-KEEP');
+});
+
+test('登出、換人或重設表單後，舊的代理人暫存不會再被一鍵帶入', async function () {
+  const { context, state } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  useProxies(context, [{ id: 'B1', name: '甲' }, { id: 'B2', name: '乙' }], { defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  context.$('endDate').value = '2026-12-16';
+  api.noteDelegateResponse({ ok: false, error: '此假別需指定代理人', defaultDelegateId: 'B1', defaultDelegateName: '甲', defaultDelegateOverlap: false });
+  context.$('startDate').value = '2026-12-20';
+  context.$('startDate').dispatchEvent(new Event('change', { bubbles: true }));
+  state.enqueue = function () { throw new Error('此假別需指定代理人'); };
+  await api.commit();
+  let btn = context.$('leaveDefaultDelegateApply');
+  assert.ok(!btn || btn.classList.contains('hide'), '換日期後舊的失敗回應不再提供一鍵帶入');
+
+  const loggedOut = host();
+  useProxies(loggedOut.context, [{ id: 'B1', name: '甲' }]);
+  loggedOut.context.$('leaveType').value = 'ANNUAL';
+  loggedOut.context.$('startDate').value = '2026-12-16';
+  loggedOut.context.ABIS_LEAVE_DRAFT_SUBMIT.noteDelegateResponse({ ok: false, error: '此假別需指定代理人', defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  loggedOut.context.showLogin();
+  loggedOut.state.enqueue = function () { throw new Error('此假別需指定代理人'); };
+  await loggedOut.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  btn = loggedOut.context.$('leaveDefaultDelegateApply');
+  assert.ok(!btn || btn.classList.contains('hide'));
+
+  const other = host();
+  useProxies(other.context, [{ id: 'B1', name: '甲' }]);
+  other.context.$('leaveType').value = 'ANNUAL';
+  other.context.$('startDate').value = '2026-12-16';
+  other.context.ABIS_LEAVE_DRAFT_SUBMIT.noteDelegateResponse({ ok: false, error: '此假別需指定代理人', defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  other.context.homeData.employee = { id: 'B00001', name: '另一人' };
+  other.context.rememberedEmployeeId = 'B00001';
+  other.state.enqueue = function () { throw new Error('此假別需指定代理人'); };
+  await other.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  btn = other.context.$('leaveDefaultDelegateApply');
+  assert.ok(!btn || btn.classList.contains('hide'));
+
+  const reset = host();
+  useProxies(reset.context, [{ id: 'B1', name: '甲' }]);
+  reset.context.$('leaveType').value = 'ANNUAL';
+  reset.context.$('startDate').value = '2026-12-16';
+  reset.context.ABIS_LEAVE_DRAFT_SUBMIT.noteDelegateResponse({ ok: false, error: '此假別需指定代理人', defaultDelegateId: 'B1', defaultDelegateName: '甲' });
+  reset.context.p5a108DraftId = 'LD-OLD';
+  await reset.context.p5a108DiscardLeaveDraft_();
+  reset.state.enqueue = function () { throw new Error('此假別需指定代理人'); };
+  await reset.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  btn = reset.context.$('leaveDefaultDelegateApply');
+  assert.ok(!btn || btn.classList.contains('hide'));
 });
