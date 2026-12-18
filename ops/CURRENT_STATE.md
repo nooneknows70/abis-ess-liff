@@ -1,3 +1,8 @@
+## 2026-12-18 21:49 台北｜EB34-SPECIAL-180-20261218｜幕僚長 ACK 已核，凍結前獨立預檢 PENDING
+
+- [ACK](https://drive.google.com/file/d/1z6FlC8MARJG_eEhVdXkfs69nCT-wuheo/view) fileId 1z6FlC8MARJG_eEhVdXkfs69nCT-wuheo 2583 bytes，獨立下載 SHA256 99e9448f82c701c2d5cd98060827ce4eea87e13bdb7b4a0ad0a345a446e51271。[交接同步回執](https://drive.google.com/file/d/1gUsOILKaF1FM3WQAtGw_7DYH3FVbV9KI/view) SHA256 668b3738cc4c049f2f6886cb1f8f94e85be0356934d393759493e0cffc46af2b。
+- 交接包雜湊、初始 #252 ec7840c4d73dd9994fc443c65bf489bd8fa61a58、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451 及 base 均與讀回相符。Grok 回報前任 finished、單 writer、NT$0、無 STOP，未另取得代理後台或帳單獨立證明。原 3/3 與 R1 1/1 保留。專項 ACK 記錄 0/1、未凍結、one-shot NOT_RUN。僅開發期聚焦驗證，等待 PRECHECK ZIP，禁自行放行、重派、延長。2026-12-19 00:47 台北硬截止。ALL HOLD 如前。
+
 ## 2026-12-18 台北｜EB34-SPECIAL-180-20261218｜已單次交接，ChatGPT 預檢 PENDING，禁止凍結
 
 - Mike 明示核准專項 1 次，台北 2026-12-18 21:47:00 至 2026-12-19 00:47:00（固定共 180 分，含等待，NT$0）。原 A01/A02/A03 3/3、RECOVERY-R1 1/1 QA_FAIL 及全部證據永久封存。專項用量初始 0/1 餘 1。限開發期聚焦反例，禁止未經 ChatGPT 獨立預檢通過即凍結、扣輪或跑完整矩陣。通過仍須雙 SHA 與腳本不漂移、時限足夠，才可凍結→扣輪→唯一 one-shot，禁止重設、延時、補跑或追加。
