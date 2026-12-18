@@ -1,3 +1,9 @@
+## 2026-12-19 02:49 台北｜EB34-SPECIAL-180-20261219-R2｜START ACK 已核，開發聚焦補正中，PRECHECK PENDING
+
+- [ChatGPT 查核原對話之 ACK 紀錄](https://drive.google.com/file/d/18UFjvCzRxK6GYJ7F_NWmHF9_rgHHULSg/view) fileId 18UFjvCzRxK6GYJ7F_NWmHF9_rgHHULSg，SHA256 7f045ece10b32b7a3443f2ce247c087aa0a53ecd1d176016e674b773ec03c28f。02:48 ESS bot 唯一轉交，02:49 幕僚長核對 START、工單及兩份文件版本後受理。[START 讀回回執](https://drive.google.com/file/d/19Hv3bIw8oZAOhe-o0H7724QyDy8aEFuF/view) fileId 19Hv3bIw8oZAOhe-o0H7724QyDy8aEFuF，SHA256 d58bf8f3fa78f01593130b43ea176172a6da206ea082fa726175e9b71be8b8d9。2026-12-19 台北 02:49:00–05:49:00（UTC 2026-12-18 18:49:00–21:49:00），等待計入，NT$0、單一 writer 依回報。
+- 開發 #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451。等待本輪 PRECHECK_v01 及包外讀回。新帳本 0/1，frozen=false，one-shot NOT_RUN。未允許凍結、扣輪或完整測試。原帳本、失敗與到期紀錄封存，時限或 STOP 先到即停。
+- ChatGPT 主導設計與獨立預檢。須補跨月次日 CLOSED 與 GAP 零殘留、鎖 I/O 真故障與同鍵可見收據、完整來源樹及腳本指紋、回退逾時邊界與 worker 對帳。僅新 ID 的 Drive 及雙份 SSOT 明確一致通過、版本與腳本無漂移、時間充足且無 STOP 才能凍結→原子扣 1/1→唯一完整 one-shot。禁補跑或追加。Grok 上限 PRELIM_QA。ALL HOLD，GAS/LINE/正式速度/UI bot/實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## EB34-SPECIAL-180-20261219-R2 ｜ READY 已核，START 指定時窗，尚未通過預檢
 
 - [START](https://drive.google.com/file/d/11n37HlOKDyERhYiga9CSa-uktbPVZVsk/view) fileId 11n37HlOKDyERhYiga9CSa-uktbPVZVsk，SHA256 83448a32814a4aaa101de484022543d0f765315c7a7fccb7424e522ec784c799。2026-12-19 台北 02:49:00–05:49:00（UTC 2026-12-18 18:49:00–21:49:00），等待計入，NT$0。原 ESS bot 唯一啟動提示及雙源核對後，限時窗內聚焦補正。嚴禁自行凍結、扣輪、跑矩陣。新帳本 0/1、未凍結、完整測試 NOT_RUN。到期或 STOP 停筆留證，禁延長。
