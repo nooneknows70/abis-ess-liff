@@ -1,3 +1,10 @@
+## EB34-SPECIAL-180-20261219-R2 ｜ READY 已核，START 指定時窗，尚未通過預檢
+
+- [START](https://drive.google.com/file/d/11n37HlOKDyERhYiga9CSa-uktbPVZVsk/view) fileId 11n37HlOKDyERhYiga9CSa-uktbPVZVsk，SHA256 83448a32814a4aaa101de484022543d0f765315c7a7fccb7424e522ec784c799。2026-12-19 台北 02:49:00–05:49:00（UTC 2026-12-18 18:49:00–21:49:00），等待計入，NT$0。原 ESS bot 唯一啟動提示及雙源核對後，限時窗內聚焦補正。嚴禁自行凍結、扣輪、跑矩陣。新帳本 0/1、未凍結、完整測試 NOT_RUN。到期或 STOP 停筆留證，禁延長。
+- [幕僚長 READY](https://drive.google.com/file/d/1-QLL4zbcIv012S3UV12v2XGTMd7fd3zg/view) fileId 1-QLL4zbcIv012S3UV12v2XGTMd7fd3zg，SHA256 864f3baf095c4ccbcb570c6b14e76ff0574cce7c0623f850ff54f3ea41668b78。已核對上輪退件、STOP、歷史文件與開發基線。據回報上輪未收到提示、02:42 初次讀到退件，兩位舊 writer finished、無在寫，零新增費用依回報。此次判定同步後由 ChatGPT 提示原 ESS bot 讀回，不另派。
+- [本次工單](https://drive.google.com/file/d/1oO6_QI0mGOy4bxzYIsPyJbeMN4pyg9vC/view) fileId 1oO6_QI0mGOy4bxzYIsPyJbeMN4pyg9vC，SHA256 157445faba0072ae5a2651d9fa530c33c896c38b37a0af1822188f60e4c42529，3344502 B，12 成員 CRC、SUMS 11/11、下載 cmp 相同。開發基線 #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451。原 3/3、R1 1/1 QA_FAIL 與 20261218 專項 0/1 到期 STOP 永久封存。舊判定不能放行本次。
+- ChatGPT 主導設計與獨立預檢。須補跨月次日 CLOSED 與 GAP 零殘留、鎖 I/O 真故障與同鍵可見收據、完整來源樹及腳本指紋、回退逾時邊界與 worker 對帳。僅新 ID 的 Drive 及雙份 SSOT 明確一致通過、版本與腳本無漂移、時間充足且無 STOP 才能凍結→原子扣 1/1→唯一完整 one-shot。禁補跑或追加。Grok 上限 PRELIM_QA。ALL HOLD，GAS/LINE/正式速度/UI bot/實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 台北｜EB34-SPECIAL-180-20261219-R2｜就緒查核已送達，尚未 START
 
 - Mike 新核准限一次、180 分鐘、NT$0。02:39 僅送就緒查核至 [原 ESS bot](https://grok.com/bot/63fe5cab-a9f9-4c1a-a5de-ddd596152e87)，bot 回報 02:40 已去重並唯一轉交原幕僚長。先核前任停筆、工具、單 writer、版本與判定讀回。未下達工程 START，未計時，新帳本 0/1 未凍結，one-shot NOT_RUN。此工單待就緒後才生效，時窗另依同 ID START。
