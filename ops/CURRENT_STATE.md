@@ -1,3 +1,12 @@
+## 2026-12-18 17:59 台北｜EB34-CONVERGENCE-20261218｜唯一追加授權 RECOVERY-R1，已送 ESS 建置 bot，幕僚長 ACK 待核
+
+- Mike 明示：「核准 EB-34 一次限定追加修復輪次，120 分鐘、零新增費用、一次完整 one-shot，原帳本與失敗證據保留，ALL HOLD 維持。」唯一候選 EB34-CAND-RECOVERY-R1；原 A01/A02/A03 QA_FAIL 及原帳本 used 3/3 remaining 0 不變。本次獨立例外 ledger used 0/1 remaining 1（未見凍結／扣輪證據），固定工程窗口 2026-12-18 17:59:00–19:59:00 Asia/Taipei，ACK 不延遲截止，STOP／成本／時限先到即停，僅一次完整 one-shot；無第二追加輪。
+- [追加交接包](https://drive.google.com/file/d/1fKnXRsvbUe7wXo9K5jq0X0bYx-8Ol8dj/view) fileId 1fKnXRsvbUe7wXo9K5jq0X0bYx-8Ol8dj SHA-256 78a7061a89914cda99942bac6fa7d1bb1121bc6fdfc380514d27579245ab7954，2,648,857 bytes；add-only，獨立下載 cmp、CRC OK、9 成員 SUMS 8/8。完整 A03 書審及原工單原封保留，[A03 QA_FAIL](https://drive.google.com/file/d/1wPnQSewKDn5PDunSCix5n4KhmutdcDLp/view) SHA-256 afc8d20fecc345f4a147291cc885e494380a94f475cd96b7864728d86de36e01。
+- [唯一派工紀錄](https://drive.google.com/file/d/1qN_dx4yA60a6zf4g6E_eXgI3vMGfbgOu/view) fileId 1qN_dx4yA60a6zf4g6E_eXgI3vMGfbgOu SHA-256 620d4d0247bcce14bd34359de1d8477bf5487ee51a15af8d9ecbd357c44e34ac（Drive 獨立下載 cmp 一致）。17:59 已實際送至既有 ESS 建置 bot，畫面可見訊息及 bot 回覆先查重；幕僚長送達及預檢 ACK 尚待新證據，不重派。核單 writer、前 writer 停止、免費資源、無 STOP 後才可工程修復。
+- 派工前觀測 [Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) cursor/ess-leave-flow-r1-02d9 07ee3c6a7199e357a38e5f22a21368719823e48a base 86da9964aaf6019599d8313e006e3fd124edf787；[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451 base a30dfd937a8a13e367428b38e7fd224549aa95f4 overlay SHA256 fbd02daddef44ea39bb9c26f8b3f0a6d713b304946204d87d5cda6522f8ab8a0，均 Draft/open/unmerged；不以觀測或 CI 假定新候選凍結。
+- MUST-01 scope 下游真實寫入隔離；MUST-02 真 DOM 經 VM 故障實際命中與可見收據；MUST-03 12 格完整原始矩陣、逐命令紀錄；MUST-04 回退來源綁定、Network、trigger 來源及四態對帳。完整原凍結規格不變。先聚焦反例，雙 SHA 固定後原始計次 1/1 再首條完整測試；保存所有原件，不補跑。Grok 上限 PRELIM_QA，待 ChatGPT 獨立書面 QA。
+- ALL HOLD，零新增付費；無合併、部署、trigger、Stage/E2、正式資料、實機、對外通知、新登入/擴權。真實 GAS parity、LINE WebView、正式速度、UI bot NOT_RUN。班表 D3 未核准、先 C 後 A；CMG G0，前置取證及 G1 未授權。不動 #244/#248/main。僅 ChatGPT 同步 #254/#67 的既有 ops/CURRENT_STATE.md（Draft 待合併），Grok 不並寫。目標仍為獨立驗收並具正式發布條件，本階段尚未通過。
+
 ## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 獨立書審 QA_FAIL，3/3 餘 0，停止續派
 
 - Grok PRELIM_QA_PASS 留存。依 EB34_LEDGER.json，16:01:02.055 凍結、16:01:15.976 計次、16:01:48.960 矩陣啟動，最早可核測試紀錄 16:01:49.001。單一 Backend writer，回報零費用。不重跑、不重置、不延長、無 A04。
