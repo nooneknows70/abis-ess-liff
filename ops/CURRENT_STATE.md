@@ -1,3 +1,8 @@
+## 2026-12-18 台北｜EB34-CAND-RECOVERY-R1｜幕僚長正式預檢 ACK 已觀測，待凍結/計次/回件
+
+- 17:59 唯一送 ESS bot，該 bot 回報 18:00 對原幕僚長單次轉交；已見幕僚長 ACK，依回報原帳本 3/3 餘0、追加獨立 0/1 餘1，未凍結計次，固定 17:59–19:59，前 writer 已停、單 writer、免費代理、無 STOP、NT$0、Node 24.22.3／Chrome 157.0.8103.78／Git 2.47.3 可用。ACK 之工程 #252 07ee3c6a／#66 8cebedd6 起點與前觀測相同；已接手 MUST-01；此為 bot 回報而非獨立執行驗證，不重派。
+- [預檢 ACK 觀測紀錄](https://drive.google.com/file/d/105CKMz0o88TKp2Jp26IyEOz4NG0tKx9P/view) fileId 105CKMz0o88TKp2Jp26IyEOz4NG0tKx9P SHA-256 212d956f1630f6b7ca510cf1caf39c3110c5d1e6a6b483a3110d5692aa9c0ce4，Drive add-only 獨立下載 cmp 一致。待獨立核凍結雙 SHA→追加計次 1/1→完整 one-shot 首命令、四項必修 raw 及正式回件。無第二輪，ALL HOLD、Grok PRELIM_QA 上限、真實 GAS／LINE／速度／UI bot NOT_RUN；文件 Draft 待合併，main 未動。
+
 ## 2026-12-18 17:59 台北｜EB34-CONVERGENCE-20261218｜唯一追加授權 RECOVERY-R1，已送 ESS 建置 bot，幕僚長 ACK 待核
 
 - Mike 明示：「核准 EB-34 一次限定追加修復輪次，120 分鐘、零新增費用、一次完整 one-shot，原帳本與失敗證據保留，ALL HOLD 維持。」唯一候選 EB34-CAND-RECOVERY-R1；原 A01/A02/A03 QA_FAIL 及原帳本 used 3/3 remaining 0 不變。本次獨立例外 ledger used 0/1 remaining 1（未見凍結／扣輪證據），固定工程窗口 2026-12-18 17:59:00–19:59:00 Asia/Taipei，ACK 不延遲截止，STOP／成本／時限先到即停，僅一次完整 one-shot；無第二追加輪。
