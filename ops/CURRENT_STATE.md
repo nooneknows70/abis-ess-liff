@@ -1,3 +1,9 @@
+## 2026-12-18 18:09 台北｜EB34-CAND-RECOVERY-R1｜開發觀測，等待 Grok 凍結、計次與正式回件
+
+- [Backend #252 新提交](https://github.com/nooneknows70/abis-ess-backend/commit/ec7840c4d73dd9994fc443c65bf489bd8fa61a58) cursor/ess-leave-flow-r1-02d9 head ec7840c4d73dd9994fc443c65bf489bd8fa61a58，base 86da9964aaf6019599d8313e006e3fd124edf787，較 A03 只改 Main.js 和測試，兩檔 blob 已核。[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) cursor/leave-async-submit-9606 head 8cebedd6584f21bf5dce3c7e7e78a17afe003451，base a30dfd937a8a13e367428b38e7fd224549aa95f4。工程兩 PR 都是 Draft/open/unmerged。以各 head 查 GitHub Actions，Backend 21 workflows / 23 jobs、LIFF 1 / 1 均成功。
+- MUST-01 別名已統一。新增測試替換真正寫入函式。另查到非 dryRun 在 Main.js:13417 仍設定 persistDataQuality，經 13278、12759–12806 及 14764–14806 可跨員工新增或清除 DATA_QUALITY 異常。要核對 E1 補正時 E2 的缺工作地點與既有 ACTIVE 異常不被改寫。這是靜態風險，尚無正式誤寫證據。
+- [開發核對與反例](https://drive.google.com/file/d/1HbFSVkQzXdqtFgxkXm9pcbAcaTKwNTJD/view) fileId 1HbFSVkQzXdqtFgxkXm9pcbAcaTKwNTJD SHA-256 da67752def7c7faee0e3728755c584c42e69a2d03dd2ebbdb58b9b07e2dcba12，Drive add-only 獨立下載 cmp 一致。原帳本 3/3 保留，追加最後 ACK 0/1，等待 Grok 回傳，未據 CI 或提交扣輪。MUST-01～04 未結，17:59–19:59、NT$0、one-shot 一次，禁止重派或延長。Grok 上限 PRELIM_QA，ALL HOLD，GAS 實際 parity／LINE／正式速度／UI bot NOT_RUN。文件 Draft 待合併，main 未動。
+
 ## 2026-12-18 台北｜EB34-CAND-RECOVERY-R1｜幕僚長正式預檢 ACK 已觀測，待凍結/計次/回件
 
 - 17:59 唯一送 ESS bot，該 bot 回報 18:00 對原幕僚長單次轉交；已見幕僚長 ACK，依回報原帳本 3/3 餘0、追加獨立 0/1 餘1，未凍結計次，固定 17:59–19:59，前 writer 已停、單 writer、免費代理、無 STOP、NT$0、Node 24.22.3／Chrome 157.0.8103.78／Git 2.47.3 可用。ACK 之工程 #252 07ee3c6a／#66 8cebedd6 起點與前觀測相同；已接手 MUST-01；此為 bot 回報而非獨立執行驗證，不重派。
