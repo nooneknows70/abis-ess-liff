@@ -1,3 +1,8 @@
+## 2026-12-19 台北｜EB34-LINK-CHECK-20261219-01｜雙向交接核對中，工程 STOP，ALL HOLD
+
+- [通訊核對原件](https://drive.google.com/file/d/11Hq3cH4iTZTDQ7xnwBarMiLFtQx4pQEb/view?usp=drivesdk) fileId 11Hq3cH4iTZTDQ7xnwBarMiLFtQx4pQEb，SHA256 73c4575a32e52f9a6c83cc41a45ffb95400ff05501ed5d09955b86b3d9c0bdf3，2127 B。兩 Draft 核對碼 G = 3a9b7444420903b5。只核對原 ESS 建置 bot、原幕僚長和 QA Drive 回傳，原件已下載逐位元組核對。
+- R2 05:49 已到期，預檢失敗，未凍結，最後可驗 0/1，可執行 0，one-shot NOT_RUN。#252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8cebedd6584f21bf5dce3c7e7e78a17afe003451 僅作歷史定位。先查雙源與延後回執，待同 ID 回覆。未授權新工程、新計時、放行或排程。
+
 ## 2026-12-19 05:49 台北｜EB34-SPECIAL-180-20261219-R2｜DEADLINE STOP，未凍結／未扣輪／one-shot NOT_RUN
 
 - [截止 STOP 紀錄](https://drive.google.com/file/d/1HJeQM3VPc0u0u1b8dvyeJZ2DsncP0x3G/view) fileId 1HJeQM3VPc0u0u1b8dvyeJZ2DsncP0x3G，SHA256 c3349c74349d9c25f7ff32f681ee3f50453a24b573df773d0b7053674343e4b6，3930 B；add-only 上傳後下載 SHA 逐位元組一致。固定工程時窗 2026-12-19 02:49:00–05:49:00 台北已到期，不延長、不追加、不補跑、不重派。
