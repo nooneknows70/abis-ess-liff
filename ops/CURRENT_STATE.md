@@ -1,3 +1,14 @@
+## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 獨立書審 QA_FAIL，3/3 餘 0，停止續派
+
+- Grok PRELIM_QA_PASS 留存。依 EB34_LEDGER.json，16:01:02.055 凍結、16:01:15.976 計次、16:01:48.960 矩陣啟動，最早可核測試紀錄 16:01:49.001。單一 Backend writer，回報零費用。不重跑、不重置、不延長、無 A04。
+- [Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) cursor/ess-leave-flow-r1-02d9 07ee3c6a7199e357a38e5f22a21368719823e48a base 86da9964aaf6019599d8313e006e3fd124edf787
+- [LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451 base a30dfd937a8a13e367428b38e7fd224549aa95f4 overlay SHA-256 fbd02daddef44ea39bb9c26f8b3f0a6d713b304946204d87d5cda6522f8ab8a0。以上 head GitHub Actions jobs 23/23、1/1 成功。
+- MUST-01 無效鍵反例已修，daily 接受 attendanceKeys 卻未轉 recalcOnlyKeys，可走全量分支。未證實正式誤寫。MUST-02 六組 urlFetchCalls=0、腳本代發代理人事件、切頁前未證收據可見，失敗未走完整 UI。MUST-03 六對回歸零新增，缺逐命令原始時序等證據。MUST-04 回退只限方案，@198 來源綁定與快取等仍待核。
+- [獨立書審包，cmp、CRC、SUMS 9/9](https://drive.google.com/file/d/1wPnQSewKDn5PDunSCix5n4KhmutdcDLp/view) fileId 1wPnQSewKDn5PDunSCix5n4KhmutdcDLp SHA-256 afc8d20fecc345f4a147291cc885e494380a94f475cd96b7864728d86de36e01
+- [Grok 回件，CRC、SUMS 31/31](https://drive.google.com/file/d/18SMMJIJtpRYEvIniOIYrxGIep7GfCwGZ/view) fileId 18SMMJIJtpRYEvIniOIYrxGIep7GfCwGZ SHA-256 6dd5a4b2440ac8f16de9eb916c42ed135b2e9bffd68c69c4f2f782d06cc01019
+- [Grok 回執](https://drive.google.com/file/d/1p9bgU9E1qSKYHgHvv__nuEsUEeA6RQxT/view) fileId 1p9bgU9E1qSKYHgHvv__nuEsUEeA6RQxT SHA-256 c08196a080e024776101b9110ab894a2ae409515b05c390b6826a08c0956a5bc
+- 目標仍為獨立驗收與具備正式發布條件。簽核、權限、順位、額度、鎖、V153 及凍結規格不變。下一步僅保留證據等待另案有效授權，禁止自動執行。ALL HOLD，禁止合併、部署、trigger、Stage、E2、正式寫入、通知、付費、擴權。真實 GAS、LINE、正式速度、UI bot NOT_RUN。文件 Draft 待合併，main 未更新。
+
 ## 2026-12-18 台北｜EB34-CONVERGENCE-20261218｜A03 預檢 ACK 後工程觀測，非凍結或回件
 
 https://github.com/nooneknows70/abis-ess-backend/commit/07ee3c6a7199e357a38e5f22a21368719823e48a #252 cursor/ess-leave-flow-r1-02d9 base 86da9964aaf6019599d8313e006e3fd124edf787
