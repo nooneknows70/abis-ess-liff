@@ -1,3 +1,13 @@
+## 2026-12-19 17:35 台北｜EB34-R4-READINESS-20261219-01｜READINESS_ONLY｜文件交接，待原幕僚長核對｜工程 STOP
+             
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_HANDOFF.zip](https://drive.google.com/file/d/1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI/view?usp=drivesdk) fileId 1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI SHA256 bc5b5326bd072d1fd2609abb3ef7034b129c24ec37a12e69915b756b529fcc1b 4140441 B，CRC 15、SUMS 14/14。QA Drive 下載與原件逐位元組相符，清單完整。
+- 目標為完成獨立驗收並具備正式發布條件。現僅授權按原管道交接、核對通訊和執行端，回報 READY 或 BLOCKED。G = 320b68af18e7d4fdfdf3eba6。原 ESS 建置 bot 查重後僅轉原幕僚長一次。此條目不授權工程、測試、開帳、計時或派工，尚無本次 READY。R4 只作下一專項提案，無有效 START。
+- R3 於台北 2026-12-19 11:13 到期 STOP，0/1 已失效，可執行 0。A01–03 3/3、RECOVERY-R1 1/1 及前兩專項各 0/1 的歷史、失敗永久封存。v05 獨立書審 PRECHECK_FAIL，MUST-02 聚焦 36/41、exit 1，未凍結，完整 one-shot NOT_RUN。A 單人、換人及 C 成功提示逾 8 秒，C 切頁缺成功前提，A 遲回有儲存殘留但未證實跨人採用。預檢及正式重放判斷仍有差異。保留 D1–5、MUST-01～04、六格及十二格、回退對帳與所有凍結規格。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v05.zip](https://drive.google.com/file/d/1H2Lz_ODyFNUMHBw14E5rNHR4x5VQ6cEi/view?usp=drivesdk) fileId 1H2Lz_ODyFNUMHBw14E5rNHR4x5VQ6cEi SHA256 e98935727652b2dd70969d08c9a47edcef340390ce8ace55c363f628f0f566b4 400348 B，CRC 50、SUMS 49/49
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v05_20261219.txt](https://drive.google.com/file/d/1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE/view?usp=drivesdk) fileId 1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE SHA256 410724a8d466bb7592ab8150844eba291320baa37a3c1ef79788007a5937d736 4968 B
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DEADLINE_STOP_20261219.txt](https://drive.google.com/file/d/1XTVlu41xZmwAD7q8mcMb_8XJk6Qww5HZ/view?usp=drivesdk) fileId 1XTVlu41xZmwAD7q8mcMb_8XJk6Qww5HZ SHA256 2b30dbeb483fd2575d8859e3e81fbf51843f41169751da969baede8c1daa1c1f 12593 B
+- 原工程 Draft 基線為 #252 feed169d78f2878a14aca4b8a5679a7215cd083c 和 #66 8f2c74a10418e39fd5c34b8826a2b66090010568。先以本包回件、Drive、兩 Draft 與原會話交叉核對。只有獨立新授權及有效就緒後才能另行指定唯一 START。ALL HOLD，NT$0。禁止合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、付費、安裝、新登入、擴權、外部通知與新排程。#244、#248、main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退均 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布由業主另行核准。
+
 ## 2026-12-19 14:47 台北｜EB34-LINK-CHECK-20261219-02｜COMM_ONLY｜原會話雙向通訊及歷史漏件辨識已核｜R3 仍 STOP
 
 - [ABIS_ESS_EB34_LINK_CHECK_20261219_02_RESULT.txt](https://drive.google.com/file/d/1knNoV_akbOGCtSY0uaBqroIpi1wnY6hO/view?usp=drivesdk) fileId 1knNoV_akbOGCtSY0uaBqroIpi1wnY6hO SHA256 3f8339e602e1fd94a19524f193a72d3e488a53cf4a37f663072143c681b29487 4122 B 已下載 cmp、SHA256 一致。
