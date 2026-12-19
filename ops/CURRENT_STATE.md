@@ -1,3 +1,9 @@
+## 2026-12-19 08:32 台北｜EB34-SPECIAL-180-20261219-R3｜LIFF 開發版本及測試範圍待核
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DEV_OBSERVATION_20261219.txt](https://drive.google.com/file/d/1wzv6XWc2wAd5ByhpqwcbHUb6WB2MaY6V/view?usp=drivesdk) fileId 1wzv6XWc2wAd5ByhpqwcbHUb6WB2MaY6V SHA256 462e5bbf74356ef75262f38bbd8a7075aaa42722ea8a1688451e3a84aaf78c6f 2605 B  已下載 cmp 一致。
+- 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。開發觀察，非預檢判定。Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c、LIFF #66 a665885524b546ad13b93339f898f5052f269eb3。登出已清橫幅，遲到回應跨帳號風險待以原始反例核實。LIFF writer 自報單端 node --test 超出聚焦範圍，需保留原始命令及時序釐清。無凍結或扣輪證據，最後已核 0/1，未授權完整 one-shot。未收到判定前不得凍結、扣輪或完整測試。等候 PRECHECK_v01。
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 08:15 台北｜EB34-SPECIAL-180-20261219-R3｜START ACK 已核，開發聚焦補正中
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_START_ACK_20261219.txt](https://drive.google.com/file/d/1dno9jW7SaadMIVS32nPeNaMRMH5Hc5ly/view?usp=drivesdk) fileId 1dno9jW7SaadMIVS32nPeNaMRMH5Hc5ly SHA256 45a622e21c8fbcd1fea91a036ab4e69af741cb5ce8c38d87ddb188191b6f9130 3773 B  已下載 cmp 一致。
