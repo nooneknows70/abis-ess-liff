@@ -1,3 +1,19 @@
+## 2026-12-19 23:16 台北｜EB34-SPECIAL-120-20261219-R5｜業主核准 R5 專項，限 READY，未計時
+
+- G = becf044ae063cf5ad4871a19。原 ESS 建置 bot 查重後單次轉原幕僚長，只准核對通訊、執行端、原件、四個 Draft 與單 writer，交 READY 或 BLOCKED。未送 START，不得執行工程或測試。R5 起訖 null、0/1 餘1、未凍結、NOT_RUN。
+- 目標為完成獨立驗收並具備正式發布條件。限 R4 MUST-03 雙區 LIFF 同五案測試延續性修復與必要驗證，維持原 1–10、D1–5、MUST-01～04、簽核、順位、額度、鎖內冪等、V153 與 manifest。禁止用改名、刪測、降低門檻取代驗證。
+- 授權為獨立 120 分鐘，計入等待與書審，僅在重新 READY 後另交唯一 START。新增一次完整 one-shot。跨午夜不重算。四處核對同版獨立預檢通過，餘時足夠才准凍結、原子扣輪及首命令。失敗仍交、禁重跑。
+- R4 QA_FAIL 1/1 STOP。保留 A01–03 3/3、RECOVERY-R1 1/1、12/18 與 R2、R3 STOP 0/1、v05、R4 全部帳本及失敗。工程尚未啟動。兩份文件 Draft 待合併。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head a32cba20f13695f07b9b4300411a1f180c1c5b1a base a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66
+
+- [ABIS_ESS_EB34_SPECIAL_120_R5_HANDOFF_20261219.zip](https://drive.google.com/file/d/1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP/view?usp=drivesdk) fileId 1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP SHA256 023dbd2c019ec431118f767faf16007ce8d23d57cf2f21ba8d4958346a588890 9784274 B CRC 11，SUMS 10/10
+- [ABIS_ESS_EB34_SPECIAL_180_R4_INDEPENDENT_QA_20261219.txt](https://drive.google.com/file/d/1LDX5aCHL9Y1E92L-YvAejI4qiLIOlB1e/view?usp=drivesdk) fileId 1LDX5aCHL9Y1E92L-YvAejI4qiLIOlB1e SHA256 d1e6d8d9ef340f776d488d93a8a74fcd2e04b75cfbee9d068c70030f9bf9e267 21879 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_INDEPENDENT_QA_SYNC_20261219.txt](https://drive.google.com/file/d/1tFusHx0c0gwr7oNuCDmyjtGI4ciNQGzz/view?usp=drivesdk) fileId 1tFusHx0c0gwr7oNuCDmyjtGI4ciNQGzz SHA256 3e5f1745ea3e95a29bee32f83455633c655e7fa3b52607c4c3a93120210d25c0 7037 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_RETURN_20261219.zip](https://drive.google.com/file/d/1oETFE8arFGaVaJAROLCa5e_oTHZdOgHb/view?usp=drivesdk) fileId 1oETFE8arFGaVaJAROLCa5e_oTHZdOgHb SHA256 0d03ae42ec32b70e6cfb8ed74b2d1bc65747840f5ccf4daf60a8a98e0acf5044 3366227 B CRC 237，SUMS 236/236
+- [ABIS_ESS_EB34_SPECIAL_180_R4_RETURN_20261219_READBACK.txt](https://drive.google.com/file/d/1pyp4Feqm4YAnd2uybkQ2-OrBppgPjUg8/view?usp=drivesdk) fileId 1pyp4Feqm4YAnd2uybkQ2-OrBppgPjUg8 SHA256 6a94260706789d96425f90030e2b770eaedeca2c02ad814f451fffb91e51a57d 3508 B
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-19 21:12 台北｜EB34-SPECIAL-180-20261219-R4｜QA_FAIL｜R4 STOP｜1/1 餘零｜不可發布
 
 ChatGPT 獨立書審退回。原 v05 五項在 UTC 與台北均修復，但 MUST-03 比對出 LIFF 同五個既有測試在兩時區均缺原識別與部分原斷言。R4 已完成唯一 32 步 one-shot，Grok 初驗 FAIL，原始 exit 1 保留。未驗收通過。
