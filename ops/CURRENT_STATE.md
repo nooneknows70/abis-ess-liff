@@ -1,3 +1,13 @@
+## 2026-12-19 14:47 台北｜EB34-LINK-CHECK-20261219-02｜COMM_ONLY｜原會話雙向通訊及歷史漏件辨識已核｜R3 仍 STOP
+
+- [ABIS_ESS_EB34_LINK_CHECK_20261219_02_RESULT.txt](https://drive.google.com/file/d/1knNoV_akbOGCtSY0uaBqroIpi1wnY6hO/view?usp=drivesdk) fileId 1knNoV_akbOGCtSY0uaBqroIpi1wnY6hO SHA256 3f8339e602e1fd94a19524f193a72d3e488a53cf4a37f663072143c681b29487 4122 B 已下載 cmp、SHA256 一致。
+- 台北 14:34 原 ESS 建置 bot 回報查重後單次轉交原幕僚長。14:44:35.988 台北 Drive 建立唯一通訊 ACK。原幕僚長直接訊息、原 ESS 轉報、Drive JSON 與 ChatGPT 獨立核對的 12 欄全部相同，檔號與實算 SHA256 相符。只驗證本次恢復連線後的往返，未驗證斷線自動喚醒、持續值守或自動重連。歷史 v05 未簽收，無補送、無放行。
+- [ABIS_ESS_EB34_LINK_CHECK_20261219_02_ACK.json](https://drive.google.com/file/d/12GiLu56TA_gIzGPfcSueccCEvet7uFF1/view?usp=drivesdk) fileId 12GiLu56TA_gIzGPfcSueccCEvet7uFF1 SHA256 41e73a7238ab9867490ceb5d0ad49e52c14f7e5c14b6ed6ff82f1ab919b233a6 601 B
+- 下一次先核原會話可達與雙方簽收能力。中斷時保留工單、版本與雜湊，恢復後比對最新 Drive 回執、兩 Draft 及原會話，缺件、漂移或送達不明即停。未有獨立新授權不啟動工程。
+- [ABIS_ESS_EB34_LINK_CHECK_20261219_02.zip](https://drive.google.com/file/d/13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL/view?usp=drivesdk) fileId 13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL SHA256 1940d8daec8d9735f2119b258de80f4dbd5b671d902f635cd5f70cde567ce317 10035 B
+- [ABIS_ESS_EB34_LINK_CHECK_20261219_02_SYNC.txt](https://drive.google.com/file/d/11sBIp2U8B5jHSsrrBJYu6s53S-4I86we/view?usp=drivesdk) fileId 11sBIp2U8B5jHSsrrBJYu6s53S-4I86we SHA256 f1134b1c8d5fb85cdd426b74115c391f6bbb111f06caf63deef1370a57aac949 2170 B
+- EB34-SPECIAL-180-20261219-R3 11:13 到期 STOP，v05 PRECHECK_FAIL，0/1，無可用輪次，未凍結，正式 one-shot NOT_RUN。原帳本與失敗證據封存。Grok 上限 PRELIM_QA。ALL HOLD，零新增費用限制。禁合併、部署、trigger、Stage/E2、正式寫入、實機、新登入、擴權、安裝、付費、新排程與外部通知。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 11:26 台北｜EB34-LINK-CHECK-20261219-02｜COMM_ONLY｜斷線續接查核包 7 件，CRC、SUMS 6/6 一致｜原會話 BLOCKED，未送出，端到端未驗
 
 - [ABIS_ESS_EB34_LINK_CHECK_20261219_02.zip](https://drive.google.com/file/d/13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL/view?usp=drivesdk) fileId 13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL SHA256 1940d8daec8d9735f2119b258de80f4dbd5b671d902f635cd5f70cde567ce317 10035 B。QA Drive add-only，已下載 cmp、SHA256 一致。
