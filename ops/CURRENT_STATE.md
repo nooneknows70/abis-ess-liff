@@ -1,3 +1,34 @@
+## 2026-12-20 00:41 台北｜EB34-SPECIAL-120-20261219-R5｜EB-34 請假流程｜ChatGPT 獨立書面 QA_PASS｜具備正式發布條件，待業主核准｜尚未發布
+
+- 最終目標為完成請假流程獨立驗收並備妥正式發布及回退。Grok 原通道已回 PRELIM_QA，ChatGPT 獨立書審完成。原第 1–10、D1–5、MUST-01～04 的書面範圍通過。只適用以下兩個原 Draft 的目前版本。尚未發布，未驗收真實環境。
+- 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
+- R5 以原業主核准新增一次完整驗證。凍結 00:06:33.830，扣次 .847，首命令 .848，00:23:31.929 完成。帳本 1/1，餘 0，COMPLETED_PASS，工程 STOP。既有帳與失敗永久保留。沒有補跑或重設。
+- 16 項目標通過，兩區單檔各 86/86。原 v05 五項均關閉，C 4 / 5 ms 清除。A/B/C × UTC、Asia/Taipei 皆一張單一預占。補正 12/12、介面 54/54 各兩區。#66 保留 R4 全案並補回五舊案，正式腳本與八份雜湊及 12 份來源和副本一致。
+- 12 格 5618 筆，六對同環境失敗及跳過逐項相同，無新增失敗、移除或轉跳過。12 格原始 exit 1 全保留。後端無相鄰目錄 UTC/TPE 49/47、有相鄰 55/53 個既有失敗，LIFF 兩區均各 1 失敗、1 跳過。歷史 43/49 差異、已知依賴缺口、逐名清單及對照見 QA 附件。
+- RETURN 237/237 CRC、236/236 SHA256，包含 v02 原件與全部腳本。附帶小型自檢原檔未附內層清單，另存原 15 項名稱與位元組不變的校驗版，新清單重讀 15/15。
+- 固定簽核、預設代理順位、SUPERVISOR_ASSIGN、額度、鎖內冪等、V153 及 manifest。新 overlay e58efa1d404e52ff3ccfa148cc78b4295940d9305c531b5cca42d6db64a35b81。先 LIFF 再 @198 的回退文件、四態逐筆對帳、雙 trigger 與 HEAD 分查已備。
+- 下一步僅請廖總審查指定兩版的一次正式發布、既有測試帳號 UI bot 驗證及失敗回退。核准後先查真 GAS @198 與 HEAD、既有 trigger、隔離、資產與回退能力，任何不符於變更前停止。正式速度與實機結論待實測。文件 docs/eb34-qa-convergence-20261218 的 ops/CURRENT_STATE.md 僅 Draft #254 / #67 待合併。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66
+- [nooneknows70/abis-ess-backend #252 CI 21/21](https://github.com/nooneknows70/abis-ess-backend/actions/runs/50486561729/job/155779784489) GitHub 測試用合成版本 4e9840d18c164312e4d74b3cbcd2282014f2607f，來源 f254e8eeacfa993abcf68c65762d83a0b3edfce3，base 86da9964aaf6019599d8313e006e3fd124edf787。
+- [nooneknows70/abis-ess-liff #66 CI 1/1](https://github.com/nooneknows70/abis-ess-liff/actions/runs/50506896323/job/155842355832) GitHub 測試用合成版本 d36a2ad8eb6099df1bbfe37159f6641ce7bc99e7，來源 7a29f64870cefb8ca6fc7a752bbca71725dadd88，base a30dfd937a8a13e367428b38e7fd224549aa95f4。tests=86 pass=86 fail=0 cancelled=0 skipped=0 todo=0
+
+- [ABIS_ESS_EB34_SPECIAL_120_R5_INDEPENDENT_QA_20261219.txt](https://drive.google.com/file/d/13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68/view?usp=drivesdk) fileId 13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68 SHA256 17d6aca9933dc4f08a974a0a8a00783c667514a62fdc4e15b23e5975f4773b36 18556 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_QA_EVIDENCE_20261219.zip](https://drive.google.com/file/d/1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx/view?usp=drivesdk) fileId 1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx SHA256 3570c4515ee59e0413fd1736af51c86ae00ef9504bf7dcda02d58250bf389896 38993 B CRC 14，SUMS 13/13
+- [ABIS_ESS_EB34_SPECIAL_120_R5_V02_SELFCHECK_INDEXED_20261219.zip](https://drive.google.com/file/d/1c8W5gvTUqmGf3ohArpI-OcOeka_yVlwn/view?usp=drivesdk) fileId 1c8W5gvTUqmGf3ohArpI-OcOeka_yVlwn SHA256 e88f19344287b201afdb966908edb1b0ad2531e5e9ee012f4627b0d0f7a76bff 113038 B CRC 16，SUMS 15/15
+- [ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_20261219.zip](https://drive.google.com/file/d/1IyZfUYsBXoObctwboLkiovbGzSG1vgiJ/view?usp=drivesdk) fileId 1IyZfUYsBXoObctwboLkiovbGzSG1vgiJ SHA256 cc3f4983a6c18b8896930a80b6e7ab8ab5f7e5babe867f67b06389104e63554b 5572749 B CRC 237，SUMS 236/236
+- [ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_20261219_READBACK.txt](https://drive.google.com/file/d/1caFu3UtgVCoj3Jom7d23H2DQXqmvPLn7/view?usp=drivesdk) fileId 1caFu3UtgVCoj3Jom7d23H2DQXqmvPLn7 SHA256 3199fc0a4de294f90d847400ec623e40e961da8fe42705ae992405433989b987 27348 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_RECEIVED_20261219.txt](https://drive.google.com/file/d/1WYdakOzkUkm8lKSNswZuGKxSj9sO9NYs/view?usp=drivesdk) fileId 1WYdakOzkUkm8lKSNswZuGKxSj9sO9NYs SHA256 66a431cfeb55535991db2bb6e845da2e0109d46eb0309c12e3b19aaf2ed38ea8 6335 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_RECEIVED_SYNC_20261219.txt](https://drive.google.com/file/d/1Cw7jh5wglgfAszdZ8s8_AllVJ0wNdoHA/view?usp=drivesdk) fileId 1Cw7jh5wglgfAszdZ8s8_AllVJ0wNdoHA SHA256 133e3404badcf9791f979d2b3f8a612a1a89fe93be0b1a444ef8d50adeb77c98 5594 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_EXECUTION_TRACE_20261219.txt](https://drive.google.com/file/d/1nvslO-6t0iSdSpPkqzJyqliJLu7mNCxi/view?usp=drivesdk) fileId 1nvslO-6t0iSdSpPkqzJyqliJLu7mNCxi SHA256 92d0f3475ab41e476e98bf3f97335b001ab9c1c461e16be057c6dedcad56465b 9759 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_EXECUTION_TRACE_SYNC_20261219.txt](https://drive.google.com/file/d/1y5QaXHbaYPDiARfaU5jqpsfpyAkUKp0g/view?usp=drivesdk) fileId 1y5QaXHbaYPDiARfaU5jqpsfpyAkUKp0g SHA256 e2fb3aa5f31e162c6e8e81f8ee29201dd0df396efbbb60faf7c6537b30880023 4897 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02.zip](https://drive.google.com/file/d/1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX/view?usp=drivesdk) fileId 1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX SHA256 d3cdb6bb846a43381569bab143cdf359a93c6a805043bc4d61616b94d3f5481a 821672 B CRC 92，SUMS 91/91
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02_READBACK.txt](https://drive.google.com/file/d/1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9/view?usp=drivesdk) fileId 1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9 SHA256 9004c0630f2799126be48a69ab86655846ba19d47862567439ae6a46766f2dfe 10289 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v02_20261219.txt](https://drive.google.com/file/d/1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM/view?usp=drivesdk) fileId 1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM SHA256 c9e33d895ec3929436881c013509a65a6af1e46946f6f7fc06cc19eadd3eaf8b 4843 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v02_SYNC_20261219.txt](https://drive.google.com/file/d/1HxIBsiSXisWbMdUOki5iwdGVQjm3hjdj/view?usp=drivesdk) fileId 1HxIBsiSXisWbMdUOki5iwdGVQjm3hjdj SHA256 87f099cf2db04eb126351639fbc3d14a5265fba2e28db600bc1c4a8c873683cb 6547 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_HANDOFF_20261219.zip](https://drive.google.com/file/d/1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP/view?usp=drivesdk) fileId 1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP SHA256 023dbd2c019ec431118f767faf16007ce8d23d57cf2f21ba8d4958346a588890 9784274 B CRC 11，SUMS 10/10
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-20 00:28 台北｜EB34-SPECIAL-120-20261219-R5｜Grok PRELIM_QA 已回件，32 步完成，ChatGPT 獨立書審中
 
 - 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
