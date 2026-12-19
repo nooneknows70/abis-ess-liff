@@ -1,3 +1,18 @@
+## 2026-12-19 23:26 台北｜EB34-SPECIAL-120-20261219-R5｜唯一 START，僅於指定時窗生效
+
+台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
+
+原 ESS 會話 23:17 首次查重轉交。原幕僚長 READY 檢查台北 23:20:52，23:20:59 上傳。原會話正式回覆 READY 檔號、8,520 B、完整 SHA256、重下載 cmp -s EXIT=0 一致，待同 ID START。ChatGPT 已核 D/G、兩原件、R4 六檔、四個 Draft 及帳本 40 項相符。READY 內 box 只推知雲端靜止，原 ESS bot 另以 QW5 唯讀查 #66 原 writer finished，沿用原分支可續寫，所查最近 30 筆含 #252 均 finished。無並行、既有免費資源與工具可用依執行端回報，無新登入或擴權。
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_20261219.txt](https://drive.google.com/file/d/14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9/view?usp=drivesdk) fileId 14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9 SHA256 5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658 5104 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_HANDOFF_20261219.zip](https://drive.google.com/file/d/1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP/view?usp=drivesdk) fileId 1-Ypaay6EuW5gEcfz863cCpZzbg78e5nP SHA256 023dbd2c019ec431118f767faf16007ce8d23d57cf2f21ba8d4958346a588890 9784274 B CRC 11，SUMS 10/10
+- [ABIS_ESS_EB34_SPECIAL_120_R5_HANDOFF_SYNC_20261219.txt](https://drive.google.com/file/d/1ZvnjDIKFHmIRHBTNqExqJV7hhTX6M3HX/view?usp=drivesdk) fileId 1ZvnjDIKFHmIRHBTNqExqJV7hhTX6M3HX SHA256 52e3cd3f6d427112bc4b4d54f46a4fe79137c655e486a78021e32e0f5751be11 4794 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_READY.json](https://drive.google.com/file/d/1Roy39iSnuaBtP6wtqtMDxmp_ChoO7D8Q/view?usp=drivesdk) fileId 1Roy39iSnuaBtP6wtqtMDxmp_ChoO7D8Q SHA256 7044a8b33dc96fc3795b84077679207908d0fe5ee197331abb41e58aae0965d5 8520 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_INDEPENDENT_QA_20261219.txt](https://drive.google.com/file/d/1LDX5aCHL9Y1E92L-YvAejI4qiLIOlB1e/view?usp=drivesdk) fileId 1LDX5aCHL9Y1E92L-YvAejI4qiLIOlB1e SHA256 d1e6d8d9ef340f776d488d93a8a74fcd2e04b75cfbee9d068c70030f9bf9e267 21879 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_INDEPENDENT_QA_SYNC_20261219.txt](https://drive.google.com/file/d/1tFusHx0c0gwr7oNuCDmyjtGI4ciNQGzz/view?usp=drivesdk) fileId 1tFusHx0c0gwr7oNuCDmyjtGI4ciNQGzz SHA256 3e5f1745ea3e95a29bee32f83455633c655e7fa3b52607c4c3a93120210d25c0 7037 B
+- 工程基準 #252 f254e8eeacfa993abcf68c65762d83a0b3edfce3、#66 a32cba20f13695f07b9b4300411a1f180c1c5b1a。僅限同五案測試延續性、完整回歸及獨立書審。凍結制度、產品程式、驗收門檻及前版所有失敗保留。R4 STOP 餘0。
+- 目標為獨立驗收及具備正式發布條件。R5 0/1 未凍結。原通道查重並核對四處後按 START 辦理，待簽收。先聚焦補正與預檢。禁止預跑全量。只有精確版本獨立預檢通過、核對四處與剩餘時間足夠才能凍結扣次。禁重跑。
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-19 23:16 台北｜EB34-SPECIAL-120-20261219-R5｜業主核准 R5 專項，限 READY，未計時
 
 - G = becf044ae063cf5ad4871a19。原 ESS 建置 bot 查重後單次轉原幕僚長，只准核對通訊、執行端、原件、四個 Draft 與單 writer，交 READY 或 BLOCKED。未送 START，不得執行工程或測試。R5 起訖 null、0/1 餘1、未凍結、NOT_RUN。
