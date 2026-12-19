@@ -254,7 +254,7 @@
     try { return localStorage.getItem(key); } catch (ignore) { return null; }
   }
   function storageSet_(key, value) {
-    try { localStorage.setItem(key, value); } catch (ignore) {}
+    try { localStorage.setItem(key, value); return true; } catch (ignore) { return false; }
   }
   function storageRemove_(key) {
     try { localStorage.removeItem(key); } catch (ignore) {}
@@ -482,21 +482,36 @@
       return parsed && parsed.requestId ? parsed : null;
     } catch (ignore) { return null; }
   }
-  function migrateLegacyQueue_() {
-    var emp = employeeId_();
-    if (!emp || storageGet_(queueKeyFor_(emp))) return;
-    var legacy = parseQueue_(storageGet_(QUEUE_KEY));
-    if (!legacy) return;
-    if (legacy.employeeId && String(legacy.employeeId) !== emp) return;
-    storageSet_(queueKeyFor_(emp), JSON.stringify(sanitizeQueue_(legacy)));
+  function migrateLegacyQueue_(empId) {
+    var emp = String(empId || '');
+    if (!emp) return;
+    var raw = storageGet_(QUEUE_KEY);
+    if (!raw) return;
+    var legacy = parseQueue_(raw);
+    if (!legacy || !legacy.employeeId || String(legacy.employeeId) !== emp) return;
+    var perKey = queueKeyFor_(emp);
+    var existingRaw = storageGet_(perKey);
+    if (existingRaw) {
+      var existing = parseQueue_(existingRaw);
+      if (existing && String(existing.employeeId || '') === emp && String(existing.requestId) === String(legacy.requestId) && storageGet_(QUEUE_KEY) === raw) {
+        storageRemove_(QUEUE_KEY);
+      }
+      return;
+    }
+    var serialized = JSON.stringify(sanitizeQueue_(legacy));
+    if (!storageSet_(perKey, serialized)) return;
+    var readBack = parseQueue_(storageGet_(perKey));
+    if (!readBack || String(readBack.employeeId || '') !== emp || String(readBack.requestId) !== String(legacy.requestId)) return;
+    if (storageGet_(QUEUE_KEY) !== raw) return;
     storageRemove_(QUEUE_KEY);
   }
   function readQueue_() {
     try {
       var emp = employeeId_();
-      var parsed = emp ? parseQueue_(storageGet_(queueKeyFor_(emp))) : parseQueue_(storageGet_(QUEUE_KEY));
+      if (!emp) return null;
+      var parsed = parseQueue_(storageGet_(queueKeyFor_(emp)));
       if (!parsed || !parsed.requestId) return null;
-      if (parsed.employeeId && emp && String(parsed.employeeId) !== emp) return null;
+      if (!parsed.employeeId || String(parsed.employeeId) !== emp) return null;
       if (Date.now() - Number(parsed.createdAt || 0) > QUEUE_TTL_MS) {
         clearQueue_();
         return null;
@@ -513,7 +528,7 @@
     var emp = employeeId_();
     if (emp) storageRemove_(queueKeyFor_(emp));
     var legacy = parseQueue_(storageGet_(QUEUE_KEY));
-    if (!legacy || !legacy.employeeId || !emp || String(legacy.employeeId) === emp) storageRemove_(QUEUE_KEY);
+    if (legacy && emp && legacy.employeeId && String(legacy.employeeId) === emp) storageRemove_(QUEUE_KEY);
     if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
   }
   function writeQueue_(row) {
@@ -2683,6 +2698,7 @@
       return function () {
         bumpSession_();
         var result = base.apply(this, arguments);
+        migrateLegacyQueue_(employeeId_());
         clearTerminalBanner_({ reason: 'nav_or_logout' });
         if (el_('leaveSubmitQueueBanner')) renderBanner_(readQueue_());
         bindFields_();
@@ -2842,7 +2858,7 @@
     } else {
       syncGate_();
     }
-    migrateLegacyQueue_();
+    migrateLegacyQueue_(employeeId_());
     resumeQueue_();
     return api;
   }

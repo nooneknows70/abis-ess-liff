@@ -1006,7 +1006,7 @@ test('EB-29 v7：已送出超過 10 分鐘的本機紀錄不再顯示成橫幅�
   const { context, storage } = host();
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
   const row = function (status, ageMs) {
-    return JSON.stringify({ requestId: 'R-' + status, status: status, leaveId: 'F4DD', employeeId: '', createdAt: Date.now() - ageMs, updatedAt: Date.now() - ageMs, leave: {} });
+    return JSON.stringify({ requestId: 'R-' + status, status: status, leaveId: 'F4DD', employeeId: 'B09706', createdAt: Date.now() - ageMs, updatedAt: Date.now() - ageMs, leave: {} });
   };
   storage.set('abis_leave_submit_queue_v1:B09706', row('SUBMITTED', 60 * 60 * 1000));
   assert.equal(api.readQueue(), null);
@@ -2572,4 +2572,80 @@ test('E002 讀佇列時不會 getItem 到 E001 留在共用舊鍵上的未完成
   const kept = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
   assert.equal(kept.requestId, requestId);
   assert.equal(kept.status, 'QUEUED');
+});
+
+test('舊鍵遷移在寫入失敗、身分不明或別人先登入時都不會弄丟原本的未完成請求', async function () {
+  const quota = host();
+  const legacy = {
+    requestId: 'WEB-SUBMIT-legacy-1',
+    status: 'SENDING',
+    employeeId: 'B09706',
+    leave: {},
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  quota.storage.set('abis_leave_submit_queue_v1', JSON.stringify(legacy));
+  const realSet = quota.context.localStorage.setItem;
+  quota.context.localStorage.setItem = function (key, value) {
+    if (key === 'abis_leave_submit_queue_v1:B09706') {
+      const err = new Error('quota');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }
+    return realSet(key, value);
+  };
+  quota.context.enterApp();
+  assert.equal(quota.storage.has('abis_leave_submit_queue_v1'), true);
+  assert.equal(JSON.parse(quota.storage.get('abis_leave_submit_queue_v1')).requestId, 'WEB-SUBMIT-legacy-1');
+  assert.equal(quota.storage.has('abis_leave_submit_queue_v1:B09706'), false);
+
+  const unknown = host();
+  unknown.storage.set('abis_leave_submit_queue_v1', JSON.stringify({
+    requestId: 'WEB-SUBMIT-unknown',
+    status: 'QUEUED',
+    leave: {},
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  }));
+  unknown.context.enterApp();
+  assert.equal(unknown.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  assert.equal(unknown.storage.has('abis_leave_submit_queue_v1'), true);
+  assert.equal(unknown.storage.has('abis_leave_submit_queue_v1:B09706'), false);
+  unknown.context.homeData.employee = { id: '', name: '' };
+  unknown.context.rememberedEmployeeId = '';
+  unknown.context.enterApp();
+  assert.equal(unknown.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  assert.equal(JSON.parse(unknown.storage.get('abis_leave_submit_queue_v1')).requestId, 'WEB-SUBMIT-unknown');
+
+  const order = host();
+  order.context.ABIS_LEAVE_POLL_WAITS_MS = [5000];
+  const e001 = {
+    requestId: 'WEB-SUBMIT-e001',
+    status: 'QUEUED',
+    employeeId: 'B09706',
+    leave: { leaveTypeCode: 'ANNUAL', startDate: '2026-12-16' },
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  order.storage.set('abis_leave_submit_queue_v1', JSON.stringify(e001));
+  order.context.showLogin();
+  order.context.homeData.employee = { id: 'E002', name: '乙' };
+  order.context.rememberedEmployeeId = 'E002';
+  order.context.sessionToken = 'session-e002';
+  order.state.status = function () { return { requests: [] }; };
+  order.state.enqueue = function () { throw new Error('E002 must not send E001 request'); };
+  order.context.enterApp();
+  assert.equal(order.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  assert.equal(order.context.$('leaveSubmitQueueBanner') == null || order.context.$('leaveSubmitQueueBanner').classList.contains('hide'), true);
+  assert.equal(JSON.parse(order.storage.get('abis_leave_submit_queue_v1')).requestId, 'WEB-SUBMIT-e001');
+  assert.equal(order.storage.has('abis_leave_submit_queue_v1:E002'), false);
+  order.context.homeData.employee = { id: 'B09706', name: '測試' };
+  order.context.rememberedEmployeeId = 'B09706';
+  order.context.sessionToken = 'synthetic-session';
+  order.context.enterApp();
+  const recovered = order.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(recovered.requestId, 'WEB-SUBMIT-e001');
+  assert.equal(recovered.status, 'QUEUED');
+  assert.equal(order.storage.has('abis_leave_submit_queue_v1'), false);
+  assert.equal(JSON.parse(order.storage.get('abis_leave_submit_queue_v1:B09706')).requestId, 'WEB-SUBMIT-e001');
 });
