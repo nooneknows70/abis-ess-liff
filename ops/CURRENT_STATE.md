@@ -1,3 +1,19 @@
+## 2026-12-20 00:08 台北｜EB34-SPECIAL-120-20261219-R5｜ONE_SHOT_IN_PROGRESS，已凍結 1/1，餘 0，禁止重跑
+
+- 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
+- 00:02:56 四處判定獨立讀回一致，00:03 原通道查重後轉交一次，00:05 原幕僚長 ACK。文件固定依據 #254 225e169f505dcd61443cbc5d57e986b025fd557f、#67 435e530306785b106ab03302b42bd2d003fa2176。實際執行由 Grok 負責。
+- 依執行端 00:06:55 唯讀回報，12 份來源及副本已驗。台北 00:06:33.830 凍結 → .847 原子扣次 → .848 首命令。ChatGPT 已核三組 UTC、台北與 epoch 毫秒一致。扣次後 ledger SHA256 46e6727a3a73d8299345ac9b19d19db8378b3882841f8bf6f1345d8ba011eb79。該快照 7/32 步已寫出紀錄，正式結論待回件核對，不授權再跑。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66
+
+- [ABIS_ESS_EB34_SPECIAL_120_R5_EXECUTION_TRACE_20261219.txt](https://drive.google.com/file/d/1nvslO-6t0iSdSpPkqzJyqliJLu7mNCxi/view?usp=drivesdk) fileId 1nvslO-6t0iSdSpPkqzJyqliJLu7mNCxi SHA256 92d0f3475ab41e476e98bf3f97335b001ab9c1c461e16be057c6dedcad56465b 9759 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02.zip](https://drive.google.com/file/d/1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX/view?usp=drivesdk) fileId 1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX SHA256 d3cdb6bb846a43381569bab143cdf359a93c6a805043bc4d61616b94d3f5481a 821672 B CRC 92，SUMS 91/91
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02_READBACK.txt](https://drive.google.com/file/d/1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9/view?usp=drivesdk) fileId 1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9 SHA256 9004c0630f2799126be48a69ab86655846ba19d47862567439ae6a46766f2dfe 10289 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v02_20261219.txt](https://drive.google.com/file/d/1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM/view?usp=drivesdk) fileId 1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM SHA256 c9e33d895ec3929436881c013509a65a6af1e46946f6f7fc06cc19eadd3eaf8b 4843 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v02_SYNC_20261219.txt](https://drive.google.com/file/d/1HxIBsiSXisWbMdUOki5iwdGVQjm3hjdj/view?usp=drivesdk) fileId 1HxIBsiSXisWbMdUOki5iwdGVQjm3hjdj SHA256 87f099cf2db04eb126351639fbc3d14a5265fba2e28db600bc1c4a8c873683cb 6547 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_20261219.txt](https://drive.google.com/file/d/14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9/view?usp=drivesdk) fileId 14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9 SHA256 5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658 5104 B
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-20 00:02 台北｜EB34-SPECIAL-120-20261219-R5｜v02 SPECIAL120_PRECHECK_PASS，限一次完整離線驗證
 
 R5_GATE {"id":"EB34-SPECIAL-120-20261219-R5","status":"SPECIAL120_PRECHECK_PASS","startFileId":"14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9","startSha256":"5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658","precheckFileId":"1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX","precheckSha256":"d3cdb6bb846a43381569bab143cdf359a93c6a805043bc4d61616b94d3f5481a","backendSha":"f254e8eeacfa993abcf68c65762d83a0b3edfce3","liffSha":"7a29f64870cefb8ca6fc7a752bbca71725dadd88","scriptsSha256":"5e94822ac19ca2d8f3f33a3258c9e9186015f70ae1c4b06d96bcebeb3fbdd14d","windowStart":"2026-12-19T23:30:00+08:00","deadline":"2026-12-20T01:30:00+08:00"}
