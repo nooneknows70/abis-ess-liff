@@ -22,6 +22,29 @@
  * 該員工最近 20 筆；指定且仍在佇列超過 90 秒時，後端會先跑完再回。
  * 佇列紀錄不存 session、PIN、token。
  *
+ * 對齊後端 Draft PR #252（尚未部署；正式後端仍是 @198）：
+ * 送出帶 async:true。新後端先寫耐久列，回 status QUEUED（另有
+ * accepted、process:'leaveSubmitStatus'）。舊後端忽略這個旗標，
+ * 仍直接回 SUBMITTED 或 FAILED，視為已結束，不再輪詢。
+ * QUEUED／PROCESSING 立刻顯示「已送出，處理中」，送出鍵維持鎖定，
+ * 用同一個 requestId 輪詢 leaveSubmitStatus（1.5s、2s、3s…）。60 秒以
+ * 實際經過時間計算，逾時改顯示可離開此頁、結果會出現在假單清單，並停止
+ * 新的查詢；已經送出的那一筆如實標示仍在處理。
+ * 輪詢到 SUBMITTED／FAILED 用既有成功／失敗文案。重新載入沿用
+ * localStorage 的同一筆要求。10 分鐘的 leaveSubmitRetryQueued 仍是後端安全網。
+ *
+ * 預設代理人（後端 #252）：defaultDelegateIds 最多 3 個、已驗證、有順序。
+ * defaultDelegateId／defaultDelegateName 是後端選中的那一個（home 取第一個
+ * 有效；proxyAvailability 有日期時取第一個不重疊的，否則第一個且
+ * defaultDelegateOverlap 為真）。送出錯誤「此假別需指定代理人」同樣帶這組。
+ * 沒有 defaultDelegateIds 的舊後端仍只看 defaultDelegateId。只預選
+ * defaultDelegateId，且該 id 必須在候選清單裡。員工改過，或草稿還原了
+ * proxyEmployeeId（含空白），都不覆蓋。若目前選的是我們自動帶入的，而
+ * proxyAvailability 改選了另一個 id（前面的重疊），就改選新的並顯示提示。
+ * 「此假別需指定代理人」在非同步送出時來自 leaveSubmitStatus 的 FAILED 列
+ * （或包在該回應外層），不是 ok:false 的 enqueue。沒有選中的 id 就不預選、
+ * 不顯示提示。proxyAvailability 的結果只對當時的日期與假別有效。
+ *
  * EB-29 v4：還原草稿時，特休／事假若沒有本機手動紀錄就視為系統預設
  * （顯示提示、日期改變會重判）；使用者清成空白的假別在 @195 存不進
  * 伺服器（saveLeaveDraft 會擋 LEAVE_TYPE_REQUIRED），改存本機快照
@@ -44,8 +67,13 @@
   ];
   var QUEUE_FIELDS = [
     'requestId', 'draftId', 'draftVersion', 'leave', 'status', 'leaveId', 'errorCode',
-    'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed'
+    'message', 'createdAt', 'updatedAt', 'employeeId', 'hours', 'serverStatus', 'requestClosed',
+    'pollPaused'
   ];
+  // Backoff after a QUEUED enqueue. A separate timer stops new polls 60s after
+  // the poll started, measured by wall clock, even if a status call is still open.
+  var POLL_WAITS_MS = [1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 10000, 10000];
+  var POLL_CAP_MS = 60000;
   var ERROR_TEXT = {
     LEAVE_TYPE_REQUIRED: '請選擇假別',
     LEAVE_TYPE_INVALID: '假別不存在或未啟用',
@@ -65,11 +93,34 @@
   var lastMsgAt = 0;
   var lastMsgType = '';
   var lastOpSuccessAt = 0;
-  var STALE_NOTICE_MS = 2500;
-  // EB-29 v10: when the perf6 receipt (#perf6Receipt, "ถอนแล้ว" after a withdraw) was last painted
+  // EB-29 v10: when the perf6 receipt (#perf6Receipt) was last painted
   var lastReceiptAt = 0;
+  var RECEIPT_CLEAR_MS = 8000;
+  var screenGen = 0;
+  var sessionGen = 0;
+  var receiptTimer = 0;
+  var receiptTimerGen = 0;
+  var pollServerPending = false;
+  var pollDeadlineTimer = 0;
+  var resumeTimerIds = [];
+  var dismissedTerminalRequests_ = {};
+  var submitFinishNav_ = false;
   var installed = false;
   var polling = false;
+  var pollGen = 0;
+  // op from the click that enqueued; used when a later poll reaches SUBMITTED. Not stored.
+  var pendingFinish = null;
+  // Default delegate: explicit choice and a restored draft both block preselect.
+  var delegateUserSet = false;
+  var delegateDraftHeld = false;
+  var delegateHintOn = false;
+  var delegateOverlapOn = false;
+  var delegateApplying = false;
+  var delegateOffer = null;
+  var delegateAutoId = '';
+  var delegateFromHome = null;
+  var delegateAvailability = null;
+  var delegateRequiredStash = null;
   // EB-29 v3 state
   var lastDecision = null;       // {code, available, requested} from the last leaveDefaultType reply
   var draftLoadsPending = 0;     // p5a108LoadDraft_ calls in flight
@@ -134,7 +185,22 @@
     confirmCancel: { ZH: '取消', VI: 'Hủy', TH: 'ยกเลิก' },
     confirmWithdraw: { ZH: '確定撤回', VI: 'Xác nhận rút', TH: 'ยืนยันถอน' },
     closeViewer: { ZH: '關閉', VI: 'Đóng', TH: 'ปิด' },
-    queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' }
+    queued: { ZH: '已排入送出。關閉或離開這個畫面後，下次打開仍看得到狀態。', VI: 'Đã đưa vào hàng đợi gửi. Có thể đóng hoặc rời trang, lần sau mở lại vẫn thấy trạng thái.', TH: 'จัดคิวส่งแล้ว ปิดหรือออกจากหน้านี้ได้ ครั้งถัดไปจะยังเห็นสถานะ' },
+    // async enqueue: durable "submitted, processing" while leaveSubmitStatus is still open
+    processing: { ZH: '已送出，處理中', VI: 'Đã gửi, đang xử lý', TH: 'ส่งแล้ว กำลังดำเนินการ' },
+    stillProcessing: {
+      ZH: '仍在處理中，可以離開此頁；結果會出現在您的假單清單。',
+      VI: 'Vẫn đang xử lý. Có thể rời trang; kết quả sẽ hiện trong danh sách đơn nghỉ.',
+      TH: 'ยังกำลังดำเนินการ สามารถออกจากหน้านี้ได้ ผลจะแสดงในรายการใบลา'
+    },
+    serverPending: {
+      ZH: '伺服器仍在處理這一筆，不會再送出新的查詢。',
+      VI: 'Máy chủ vẫn đang xử lý yêu cầu này và sẽ không gửi thêm lần hỏi mới.',
+      TH: 'เซิร์ฟเวอร์ยังประมวลผลรายการนี้อยู่ และจะไม่ส่งคำถามใหม่'
+    },
+    defaultDelegate: { ZH: '已帶入預設代理人', VI: 'Đã chọn người thay thế mặc định', TH: 'ใส่ผู้แทนเริ่มต้นแล้ว' },
+    defaultDelegateOverlap: { ZH: '預設代理人此時段可能已有假單', VI: 'Người thay thế mặc định có thể trùng lịch nghỉ', TH: 'ผู้แทนเริ่มต้นอาจมีวันลาซ้อนในช่วงนี้' },
+    useDefaultDelegate: { ZH: '帶入預設代理人', VI: 'Chọn người thay thế mặc định', TH: 'ใช้ผู้แทนเริ่มต้น' }
   };
   function uiText_(key) {
     var row = UI_TEXT[key] || {};
@@ -188,7 +254,7 @@
     try { return localStorage.getItem(key); } catch (ignore) { return null; }
   }
   function storageSet_(key, value) {
-    try { localStorage.setItem(key, value); } catch (ignore) {}
+    try { localStorage.setItem(key, value); return true; } catch (ignore) { return false; }
   }
   function storageRemove_(key) {
     try { localStorage.removeItem(key); } catch (ignore) {}
@@ -398,6 +464,7 @@
     out.message = String(out.message || '');
     out.employeeId = String(out.employeeId || '');
     out.requestClosed = src.requestClosed === true;
+    out.pollPaused = src.pollPaused === true;
     out.createdAt = Number(out.createdAt || Date.now());
     out.updatedAt = Number(out.updatedAt || Date.now());
     delete out.sessionToken;
@@ -406,15 +473,49 @@
     delete out.idToken;
     return out;
   }
+  function queueKeyFor_(emp) {
+    return QUEUE_KEY + ':' + String(emp || '');
+  }
+  function parseQueue_(raw) {
+    try {
+      var parsed = JSON.parse(raw || 'null');
+      return parsed && parsed.requestId ? parsed : null;
+    } catch (ignore) { return null; }
+  }
+  function migrateLegacyQueue_(empId) {
+    var emp = String(empId || '');
+    if (!emp) return;
+    var raw = storageGet_(QUEUE_KEY);
+    if (!raw) return;
+    var legacy = parseQueue_(raw);
+    if (!legacy || !legacy.employeeId || String(legacy.employeeId) !== emp) return;
+    var perKey = queueKeyFor_(emp);
+    var existingRaw = storageGet_(perKey);
+    if (existingRaw) {
+      var existing = parseQueue_(existingRaw);
+      if (existing && String(existing.employeeId || '') === emp && String(existing.requestId) === String(legacy.requestId) && storageGet_(QUEUE_KEY) === raw) {
+        storageRemove_(QUEUE_KEY);
+      }
+      return;
+    }
+    var serialized = JSON.stringify(sanitizeQueue_(legacy));
+    if (!storageSet_(perKey, serialized)) return;
+    var readBack = parseQueue_(storageGet_(perKey));
+    if (!readBack || String(readBack.employeeId || '') !== emp || String(readBack.requestId) !== String(legacy.requestId)) return;
+    if (storageGet_(QUEUE_KEY) !== raw) return;
+    storageRemove_(QUEUE_KEY);
+  }
   function readQueue_() {
     try {
-      var parsed = JSON.parse(storageGet_(QUEUE_KEY) || 'null');
+      var emp = employeeId_();
+      if (!emp) return null;
+      var parsed = parseQueue_(storageGet_(queueKeyFor_(emp)));
       if (!parsed || !parsed.requestId) return null;
+      if (!parsed.employeeId || String(parsed.employeeId) !== emp) return null;
       if (Date.now() - Number(parsed.createdAt || 0) > QUEUE_TTL_MS) {
-        storageRemove_(QUEUE_KEY);
+        clearQueue_();
         return null;
       }
-      if (parsed.employeeId && employeeId_() && String(parsed.employeeId) !== employeeId_()) return null;
       if (String(parsed.status || '').toUpperCase() === 'SUBMITTED'
           && Date.now() - Number(parsed.updatedAt || parsed.createdAt || 0) > SUBMITTED_SHOW_MS) {
         clearQueue_();
@@ -424,18 +525,24 @@
     } catch (ignore) { return null; }
   }
   function clearQueue_() {
-    storageRemove_(QUEUE_KEY);
+    var emp = employeeId_();
+    if (emp) storageRemove_(queueKeyFor_(emp));
+    var legacy = parseQueue_(storageGet_(QUEUE_KEY));
+    if (legacy && emp && legacy.employeeId && String(legacy.employeeId) === emp) storageRemove_(QUEUE_KEY);
     if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
   }
   function writeQueue_(row) {
-    storageSet_(QUEUE_KEY, JSON.stringify(sanitizeQueue_(row)));
+    var clean = sanitizeQueue_(row);
+    var emp = String(clean.employeeId || employeeId_() || '');
+    if (emp) storageSet_(queueKeyFor_(emp), JSON.stringify(clean));
+    else storageSet_(QUEUE_KEY, JSON.stringify(clean));
   }
 
   function ensureStyle_() {
     if (!document.head || document.getElementById('abisLeaveDraftSubmitStyle')) return;
     var style = document.createElement('style');
     style.id = 'abisLeaveDraftSubmitStyle';
-    style.textContent = '.leave-type-required-hint{display:inline-block;margin:4px 0 4px 8px;color:#b91c1c;font-weight:700;line-height:1.4}.leave-type-required-hint.hide{display:none!important}#leaveSubmitQueueBanner{margin:8px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.5}#leaveSubmitQueueBanner.failed{background:#fef2f2;color:#991b1b}#leaveSubmitQueueBanner.submitted{background:#ecfdf5;color:#166534}#leaveSubmitQueueBanner.hide{display:none!important}#leaveSubmitQueueRetry{margin-left:8px}';
+    style.textContent = '.leave-type-required-hint{display:inline-block;margin:4px 0 4px 8px;color:#b91c1c;font-weight:700;line-height:1.4}.leave-type-required-hint.hide{display:none!important}#leaveSubmitQueueBanner{margin:8px 0;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;line-height:1.5}#leaveSubmitQueueBanner.failed{background:#fef2f2;color:#991b1b}#leaveSubmitQueueBanner.submitted{background:#ecfdf5;color:#166534}#leaveSubmitQueueBanner.hide{display:none!important}#leaveSubmitQueueRetry{margin-left:8px}.leave-default-delegate-hint{display:inline-block;margin:4px 0 4px 8px;color:#1e3a8a;font-weight:700}.leave-default-delegate-warn{display:block;margin:4px 0;color:#92400e;font-weight:700}.leave-default-delegate-hint.hide,.leave-default-delegate-warn.hide,#leaveDefaultDelegateApply.hide{display:none!important}#leaveDefaultDelegateApply{margin-left:8px}';
     document.head.appendChild(style);
   }
   function ensurePlaceholder_(sel) {
@@ -488,7 +595,16 @@
         hint.hidden = true;
       }
     }
-    if (btn) btn.disabled = !!locked;
+    if (btn) btn.disabled = !!locked || queueLocksButton_();
+  }
+  // QUEUED / PROCESSING (and a send still in flight) keep the submit button locked
+  // until SUBMITTED or FAILED. Navigation is still allowed.
+  function queueLocksButton_() {
+    if (sendingNow > 0) return true;
+    var q = readQueue_();
+    if (!q) return false;
+    var st = String(q.status || '').toUpperCase();
+    return st === 'QUEUED' || st === 'PROCESSING' || st === 'SENDING';
   }
   function setLeaveType_(code) {
     var sel = el_('leaveType');
@@ -622,6 +738,19 @@
     defaultSeq += 1;
     var type = el_('leaveType');
     if (type) type.value = '';
+    var proxy = el_('proxyId');
+    if (proxy && delegateAutoId && !delegateUserSet && String(proxy.value || '') === delegateAutoId) proxy.value = '';
+    delegateUserSet = false;
+    delegateDraftHeld = false;
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    delegateAutoId = '';
+    delegateOffer = null;
+    delegateRequiredStash = null;
+    clearDelegateAvailability_();
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    maybeApplyDefaultDelegate_();
     syncGate_();
   }
   function restoreAfterFailedDiscard_(snap) {
@@ -639,6 +768,10 @@
     var status = String(rec && rec.status || '').toUpperCase();
     if (status === 'SUBMITTED') return uiText_('submitted') + (rec.leaveId ? (lang_() === 'ZH' ? ' ' : ' · ') + rec.leaveId : '');
     if (status === 'FAILED') return uiText_('failedPrefix') + (rec.message || uiText_('retryHint'));
+    if ((status === 'QUEUED' || status === 'PROCESSING') && rec && rec.pollPaused) {
+      return uiText_('stillProcessing') + (pollServerPending ? ' ' + uiText_('serverPending') : '');
+    }
+    if (status === 'QUEUED' || status === 'PROCESSING') return uiText_('processing');
     return uiText_('sending');
   }
   function renderBanner_(rec) {
@@ -653,12 +786,28 @@
       if (host && typeof host.insertBefore === 'function') host.insertBefore(banner, topbar && topbar.parentNode === host ? topbar.nextSibling : (host.firstChild || null));
       else if (document.body) document.body.appendChild(banner);
     }
+    if (rec && String(rec.status || '').toUpperCase() === 'SUBMITTED') {
+      var dismissEmp = String(rec.employeeId || employeeId_() || '');
+      if (dismissedTerminalRequests_[dismissEmp + '|' + String(rec.requestId || '')]) rec = null;
+    }
     if (!rec || !rec.status) {
       if (banner.classList) banner.classList.add('hide');
       banner.textContent = '';
+      if (banner.setAttribute) {
+        banner.setAttribute('data-queue-state', '');
+        banner.setAttribute('data-emp-id', '');
+        banner.setAttribute('data-request-id', '');
+        banner.setAttribute('data-leave-id', '');
+      }
       return;
     }
     if (banner.classList) banner.classList.remove('hide');
+    if (banner.setAttribute) {
+      banner.setAttribute('data-queue-state', String(rec.status).toUpperCase());
+      banner.setAttribute('data-emp-id', String(rec.employeeId || employeeId_() || ''));
+      banner.setAttribute('data-request-id', String(rec.requestId || ''));
+      banner.setAttribute('data-leave-id', String(rec.leaveId || ''));
+    }
     banner.className = String(rec.status).toUpperCase() === 'FAILED' ? 'failed' : (String(rec.status).toUpperCase() === 'SUBMITTED' ? 'submitted' : '');
     banner.id = 'leaveSubmitQueueBanner';
     banner.textContent = '';
@@ -679,6 +828,7 @@
       button.addEventListener('click', function () { api.retry(); });
       banner.appendChild(button);
     }
+    syncGate_();
   }
 
   function normalizeStatusList_(res) {
@@ -815,6 +965,7 @@
     pick.draftId = draftId_();
     pick.employeeId = employeeId_();
     writePick_();
+    onDelegateContextChange_();
     syncGate_();
   }
   function bindEditCounter_() {
@@ -825,6 +976,410 @@
     form.addEventListener('input', bump, true);
     form.addEventListener('change', bump, true);
   }
+  // Exact fields from backend #252. Absent id => nothing to do.
+  // home overlap is ignored (the server always sends false). A true overlap
+  // comes from proxyAvailability or the submit error and only adds a warning.
+  function pickDelegateInfo_(node) {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return null;
+    var id = node.defaultDelegateId != null ? String(node.defaultDelegateId).trim() : '';
+    if (!id) return null;
+    var ids = [];
+    if (Array.isArray(node.defaultDelegateIds)) {
+      var i;
+      for (i = 0; i < node.defaultDelegateIds.length && ids.length < 3; i++) {
+        var one = node.defaultDelegateIds[i] != null ? String(node.defaultDelegateIds[i]).trim() : '';
+        if (one) ids.push(one);
+      }
+    }
+    return {
+      id: id,
+      name: node.defaultDelegateName != null ? String(node.defaultDelegateName).trim() : '',
+      overlap: node.defaultDelegateOverlap === true,
+      ids: ids
+    };
+  }
+  function readDefaultDelegate_() {
+    var info = null;
+    try {
+      info = pickDelegateInfo_(homeData);
+      if (!info && homeData && homeData.home && typeof homeData.home === 'object') info = pickDelegateInfo_(homeData.home);
+    } catch (ignore) {}
+    if (!info) info = delegateFromHome;
+    var avail = freshAvailability_();
+    if (avail && avail.blocked) return null;
+    if (avail && avail.id) {
+      return {
+        id: avail.id,
+        name: avail.name || (info && info.id === avail.id ? info.name : '') || '',
+        overlap: avail.overlap === true,
+        ids: avail.ids && avail.ids.length ? avail.ids : (info && info.ids) || []
+      };
+    }
+    if (!info) return null;
+    return { id: info.id, name: info.name, overlap: false, ids: info.ids || [] };
+  }
+  function delegateKeyFromLeave_(leave) {
+    leave = leave || {};
+    return [leave.leaveTypeCode || '', leave.startDate || '', leave.endDate || '', leave.applicationType || '', leave.startTime || '', leave.endTime || ''].join('|');
+  }
+  function delegateAvailKey_() {
+    return delegateKeyFromLeave_(currentLeave_());
+  }
+  function freshAvailability_() {
+    if (!delegateAvailability || delegateAvailability.key !== delegateAvailKey_()) return null;
+    return delegateAvailability;
+  }
+  function clearDelegateAvailability_() {
+    delegateAvailability = null;
+  }
+  function dropAutoDelegate_() {
+    if (delegateUserSet || delegateDraftHeld) return;
+    var sel = el_('proxyId');
+    if (delegateAutoId && sel && String(sel.value || '') === delegateAutoId) {
+      delegateApplying = true;
+      try { sel.value = ''; } finally { delegateApplying = false; }
+    }
+    delegateAutoId = '';
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function onDelegateContextChange_() {
+    var key = delegateAvailKey_();
+    if (delegateAvailability && delegateAvailability.key === key) return;
+    clearDelegateAvailability_();
+    delegateRequiredStash = null;
+    delegateOffer = null;
+    renderDelegateOffer_();
+    if (delegateUserSet || delegateDraftHeld || !delegateAutoId) return;
+    dropAutoDelegate_();
+    maybeApplyDefaultDelegate_();
+  }
+  function clearDelegateForNewForm_() {
+    clearDelegateAvailability_();
+    delegateRequiredStash = null;
+    delegateOffer = null;
+    if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
+    renderDelegateOffer_();
+  }
+  function clearDelegateIdentity_() {
+    delegateRequiredStash = null;
+    delegateFromHome = null;
+    clearDelegateAvailability_();
+    delegateOffer = null;
+    delegateAutoId = '';
+    delegateHintOn = false;
+    delegateOverlapOn = false;
+    delegateUserSet = false;
+    delegateDraftHeld = false;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function rememberDelegateStash_(info) {
+    if (!info || !info.id) { delegateRequiredStash = null; return null; }
+    delegateRequiredStash = {
+      id: info.id,
+      name: info.name || '',
+      overlap: info.overlap === true,
+      ids: info.ids || [],
+      employeeId: employeeId_(),
+      session: token_()
+    };
+    return delegateRequiredStash;
+  }
+  function liveDelegateStash_() {
+    var stash = delegateRequiredStash;
+    if (!stash || !stash.id) return null;
+    if (stash.session !== token_() || (stash.employeeId && employeeId_() && stash.employeeId !== employeeId_())) {
+      delegateRequiredStash = null;
+      return null;
+    }
+    return stash;
+  }
+  function delegateInList_(id) {
+    var code = String(id || '').trim();
+    if (!code) return false;
+    var list = null;
+    try { list = homeData && homeData.proxyCandidates; } catch (ignore) {}
+    if (Array.isArray(list)) {
+      var found = false;
+      var i;
+      for (i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].id || '') === code) { found = true; break; }
+      }
+      if (!found) return false;
+    }
+    var sel = el_('proxyId');
+    if (!sel || !sel.options || !sel.options.length) return false;
+    for (var n = 0; n < sel.options.length; n++) {
+      if (String(sel.options[n].value || '') === code) return true;
+    }
+    return false;
+  }
+  function ensureDelegateNode_(id, tag) {
+    var node = el_(id);
+    if (node) return node;
+    node = document.createElement(tag || 'span');
+    node.id = id;
+    var sel = el_('proxyId');
+    if (sel && sel.parentNode && typeof sel.parentNode.insertBefore === 'function') sel.parentNode.insertBefore(node, sel.nextSibling || null);
+    else if (document.body) document.body.appendChild(node);
+    return node;
+  }
+  function showNode_(node, on) {
+    if (!node || !node.classList) return;
+    if (on) node.classList.remove('hide');
+    else node.classList.add('hide');
+  }
+  function syncDelegateHint_() {
+    var hint = ensureDelegateNode_('leaveDefaultDelegateHint', 'span');
+    var warn = ensureDelegateNode_('leaveDefaultDelegateWarn', 'span');
+    if (hint && hint.classList) hint.classList.add('leave-default-delegate-hint');
+    if (warn && warn.classList) warn.classList.add('leave-default-delegate-warn');
+    if (hint) hint.textContent = delegateHintOn ? uiText_('defaultDelegate') : '';
+    var warnOn = !!(delegateOverlapOn && (delegateHintOn || (delegateOffer && delegateOffer.overlap)));
+    if (warn) warn.textContent = warnOn ? uiText_('defaultDelegateOverlap') : '';
+    showNode_(hint, delegateHintOn);
+    showNode_(warn, warnOn);
+  }
+  function renderDelegateOffer_() {
+    var sel = el_('proxyId');
+    var id = delegateOffer && delegateOffer.id;
+    var show = !!(id && sel && !sel.disabled && delegateInList_(id) && String(sel.value || '') !== id);
+    var btn = el_('leaveDefaultDelegateApply');
+    if (!show) {
+      if (btn && btn.classList) btn.classList.add('hide');
+      return false;
+    }
+    if (!btn) {
+      btn = ensureDelegateNode_('leaveDefaultDelegateApply', 'button');
+      btn.type = 'button';
+      if (btn.addEventListener && !btn.__abisDelegateOffer) {
+        btn.__abisDelegateOffer = true;
+        btn.addEventListener('click', function () {
+          if (!delegateOffer || !selectDelegate_(delegateOffer.id)) return;
+          delegateUserSet = true;
+          delegateHintOn = true;
+          delegateOverlapOn = !!delegateOffer.overlap;
+          delegateOffer = null;
+          syncDelegateHint_();
+          renderDelegateOffer_();
+        });
+      }
+    }
+    btn.textContent = uiText_('useDefaultDelegate');
+    if (btn.classList) btn.classList.remove('hide');
+    return true;
+  }
+  function dispatchChange_(node) {
+    if (!node || typeof node.dispatchEvent !== 'function') return;
+    var view = null;
+    try { view = node.ownerDocument && node.ownerDocument.defaultView; } catch (ignore) {}
+    if (!view) view = global;
+    var Ctor = view && view.Event;
+    if (typeof Ctor !== 'function') return;
+    var ev = null;
+    try { ev = new Ctor('change', { bubbles: true }); } catch (ignore2) {
+      try { ev = new Ctor('change'); } catch (ignore3) { ev = null; }
+    }
+    if (!ev) return;
+    node.dispatchEvent(ev);
+  }
+  function selectDelegate_(id) {
+    var sel = el_('proxyId');
+    if (!sel || sel.disabled) return false;
+    var chosen = String(id || '').trim();
+    if (!chosen || !delegateInList_(chosen)) return false;
+    delegateApplying = true;
+    try {
+      sel.value = chosen;
+      dispatchChange_(sel);
+    } finally {
+      delegateApplying = false;
+    }
+    return true;
+  }
+  function maybeApplyDefaultDelegate_() {
+    if (delegateUserSet || delegateDraftHeld) return false;
+    if (typeof returnedEditLeaveId !== 'undefined' && returnedEditLeaveId) return false;
+    var sel = el_('proxyId');
+    if (!sel || sel.disabled) return false;
+    if (String(sel.value || '').trim()) return false;
+    var info = readDefaultDelegate_();
+    if (!info || !delegateInList_(info.id)) return false;
+    if (!selectDelegate_(info.id)) return false;
+    delegateAutoId = info.id;
+    delegateHintOn = true;
+    delegateOverlapOn = !!info.overlap;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    try { if (typeof scheduleProxyAvailabilityCheck === 'function') scheduleProxyAvailabilityCheck(); } catch (ignore) {}
+    return true;
+  }
+  function onProxyChange_() {
+    if (delegateApplying) return;
+    delegateUserSet = true;
+    var info = readDefaultDelegate_();
+    var sel = el_('proxyId');
+    if (!info || !sel || String(sel.value || '') !== info.id) {
+      delegateHintOn = false;
+      delegateOverlapOn = false;
+    }
+    syncDelegateHint_();
+    renderDelegateOffer_();
+  }
+  function delegateRequiredText_(source) {
+    source = source || {};
+    var parts = [source.message, source.error];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var message = parts[i];
+      if (message && typeof message === 'object') message = message.message || message.error || '';
+      if (String(message || '').indexOf('此假別需指定代理人') >= 0) return String(message);
+    }
+    return '';
+  }
+  function delegateFieldsFrom_(row, res) {
+    return pickDelegateInfo_(row) || pickDelegateInfo_(res);
+  }
+  function delegateStatusSource_(res, hit) {
+    var info = delegateFieldsFrom_(hit, res);
+    var text = delegateRequiredText_(hit) || delegateRequiredText_(res);
+    var source = { message: text, error: text };
+    if (info) {
+      source.defaultDelegateId = info.id;
+      source.defaultDelegateName = info.name;
+      source.defaultDelegateOverlap = info.overlap === true;
+      source.defaultDelegateIds = info.ids || [];
+    }
+    return source;
+  }
+  function isDelegateRequired_(source) {
+    return delegateRequiredText_(source).indexOf('此假別需指定代理人') >= 0;
+  }
+  function noteDelegateCall_(action, data, payload) {
+    if (!data || typeof data !== 'object') return;
+    if (action === 'home' || action === 'homeBootstrap') {
+      var home = data.home && typeof data.home === 'object' ? data.home : data;
+      if (!home || typeof home !== 'object' || Array.isArray(home)) return;
+      var fromHome = pickDelegateInfo_(home);
+      var tells = Object.prototype.hasOwnProperty.call(home, 'defaultDelegateId') || Object.prototype.hasOwnProperty.call(home, 'defaultDelegateIds');
+      if (fromHome) delegateFromHome = { id: fromHome.id, name: fromHome.name, overlap: false, ids: fromHome.ids || [] };
+      else if (tells) {
+        delegateFromHome = null;
+        if (!delegateUserSet && !delegateDraftHeld && delegateAutoId) dropAutoDelegate_();
+      }
+      return;
+    }
+    if (action !== 'proxyAvailability') return;
+    var key = payload && payload.leave ? delegateKeyFromLeave_(payload.leave) : delegateAvailKey_();
+    if (key !== delegateAvailKey_()) return;
+    var requested = payload && (payload.proxyEmployeeId || (payload.leave && payload.leave.proxyEmployeeId));
+    var blocked = data.available === false ? String(requested || '') : '';
+    var avail = pickDelegateInfo_(data);
+    if (avail && blocked && avail.id === blocked) avail = null;
+    var sel = el_('proxyId');
+    var current = sel ? String(sel.value || '') : '';
+    var autoFilled = !delegateUserSet && !delegateDraftHeld && !!delegateAutoId && current === delegateAutoId;
+    if (!avail || !avail.id) {
+      delegateAvailability = { id: '', key: key, blocked: true, overlap: false, ids: [] };
+      if (autoFilled) dropAutoDelegate_();
+      return;
+    }
+    avail.key = key;
+    avail.blocked = false;
+    delegateAvailability = avail;
+    if (autoFilled && avail.id !== current && delegateInList_(avail.id) && selectDelegate_(avail.id)) {
+      delegateAutoId = avail.id;
+      delegateHintOn = true;
+      delegateOverlapOn = avail.overlap === true;
+      syncDelegateHint_();
+      renderDelegateOffer_();
+      return;
+    }
+    if (delegateHintOn && current === avail.id) {
+      delegateOverlapOn = avail.overlap === true;
+      syncDelegateHint_();
+    }
+  }
+  function noteDelegateResponse_(res) {
+    if (!res || typeof res !== 'object' || res.ok !== false) return null;
+    var text = typeof res.error === 'string' ? res.error : delegateRequiredText_(res.error || res);
+    if (text.indexOf('此假別需指定代理人') < 0) return null;
+    var info = pickDelegateInfo_(res);
+    if (!info && res.error && typeof res.error === 'object') info = pickDelegateInfo_(res.error);
+    if (!info) return null;
+    return rememberDelegateStash_(info);
+  }
+  function noteDelegateRequired_(source) {
+    source = source || {};
+    if (!isDelegateRequired_(source)) {
+      delegateOffer = null;
+      renderDelegateOffer_();
+      return false;
+    }
+    var info = pickDelegateInfo_(source) || liveDelegateStash_();
+    if (!info || !delegateInList_(info.id)) {
+      delegateOffer = null;
+      renderDelegateOffer_();
+      return false;
+    }
+    delegateOffer = info;
+    if (info.overlap) delegateOverlapOn = true;
+    syncDelegateHint_();
+    renderDelegateOffer_();
+    return true;
+  }
+  function attachDelegateStash_(err) {
+    var stash = liveDelegateStash_();
+    if (!err || !stash || err.defaultDelegateId) return err;
+    if (!isDelegateRequired_(err)) return err;
+    try {
+      err.defaultDelegateId = stash.id;
+      err.defaultDelegateName = stash.name;
+      err.defaultDelegateOverlap = stash.overlap;
+      err.defaultDelegateIds = stash.ids;
+    } catch (ignore) {}
+    return err;
+  }
+  function installDelegateResponseHook_() {
+    var g = null;
+    try { g = global.google; } catch (ignore) { g = null; }
+    if (!g || !g.script || !g.script.run || g.script.run.__abisDelegateHook || typeof Proxy !== 'function') return;
+    var root = g.script.run;
+    function wrapRun(target) {
+      return new Proxy(target, {
+        get: function (obj, prop) {
+          var value = obj[prop];
+          if (prop === 'withSuccessHandler' && typeof value === 'function') {
+            return function (fn) {
+              return wrapRun(value.call(obj, function (res) {
+                try { noteDelegateResponse_(res); } catch (ignore) {}
+                return fn(res);
+              }));
+            };
+          }
+          return typeof value === 'function' ? value.bind(obj) : value;
+        }
+      });
+    }
+    try {
+      var wrapped = wrapRun(root);
+      wrapped.__abisDelegateHook = true;
+      g.script.run = wrapped;
+    } catch (ignore) {}
+  }
+  function noteDraftProxy_(data) {
+    if (data && Object.prototype.hasOwnProperty.call(data, 'proxyEmployeeId')) delegateDraftHeld = true;
+  }
+  function bindDelegate_() {
+    var sel = el_('proxyId');
+    if (!sel || sel.__abisDelegateBound || !sel.addEventListener) return;
+    sel.__abisDelegateBound = true;
+    sel.addEventListener('change', onProxyChange_);
+  }
+
   function bindFields_() {
     bindEditCounter_();
     var type = el_('leaveType');
@@ -842,15 +1397,88 @@
       };
       node.addEventListener('change', fire);
       node.addEventListener('input', fire);
+      node.addEventListener('change', onDelegateContextChange_);
+      node.addEventListener('input', onDelegateContextChange_);
     });
+    bindDelegate_();
   }
 
-  async function refreshStatus_(requestId) {
+  function captureFlight_() {
+    return {
+      employeeId: employeeId_(),
+      screenGen: screenGen,
+      pollGen: pollGen,
+      session: token_(),
+      sessionGen: sessionGen
+    };
+  }
+  function flightAlive_(mark, guard) {
+    if (!mark) return false;
+    if (mark.employeeId !== employeeId_()) return false;
+    if (mark.screenGen !== screenGen || mark.pollGen !== pollGen) return false;
+    if (mark.session !== token_() || mark.sessionGen !== sessionGen) return false;
+    if (!guard) return true;
+    if (guard.gen != null && guard.gen !== pollGen) return false;
+    if (guard.pollGen != null && guard.pollGen !== pollGen) return false;
+    if (guard.screenGen != null && guard.screenGen !== screenGen) return false;
+    if (guard.session != null && guard.session !== token_()) return false;
+    if (guard.sessionGen != null && guard.sessionGen !== sessionGen) return false;
+    if (guard.employeeId != null && guard.employeeId !== employeeId_()) return false;
+    return true;
+  }
+  // A finished enqueue bumps pollGen on purpose. Logout and enterApp also bump
+  // sessionGen, so the submit completion path keys off that, not pollGen.
+  function sessionAlive_(mark) {
+    if (!mark) return false;
+    if (mark.employeeId !== employeeId_()) return false;
+    if (mark.screenGen !== screenGen) return false;
+    if (mark.session !== token_() || mark.sessionGen !== sessionGen) return false;
+    return true;
+  }
+  function cancelResumeTimers_() {
+    var i;
+    for (i = 0; i < resumeTimerIds.length; i++) clearTimeout(resumeTimerIds[i]);
+    resumeTimerIds = [];
+  }
+  function scheduleResume_(delay) {
+    var mark = captureFlight_();
+    var timer = setTimeout(function () {
+      if (!flightAlive_(mark)) return;
+      resumeQueue_();
+    }, delay);
+    resumeTimerIds.push(timer);
+    unrefTimer_(timer);
+  }
+  function bumpSession_() {
+    sessionGen += 1;
+    screenGen += 1;
+    pollGen += 1;
+    polling = false;
+    pollServerPending = false;
+    pendingFinish = null;
+    clearPollDeadline_();
+    cancelReceiptTimer_();
+    cancelResumeTimers_();
+    if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+    if (typeof p5a1LeaveSubmitHf3Close_ === 'function') p5a1LeaveSubmitHf3Close_({ skipHistory: true, restoreFocus: false });
+    if (typeof setAreaBusy_ === 'function') setAreaBusy_('leaveForm', false);
+    if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+    if (typeof perf6ReleaseGate_ === 'function') perf6ReleaseGate_();
+    else if (typeof PERF6_RELEASE_GATE_ === 'function') PERF6_RELEASE_GATE_();
+    if (typeof ABIS_ASYNC_BUSY_TICKETS_ === 'object' && ABIS_ASYNC_BUSY_TICKETS_ && typeof abisAsyncReleaseBusy_ === 'function') {
+      Object.keys(ABIS_ASYNC_BUSY_TICKETS_).forEach(function (ticket) { abisAsyncReleaseBusy_(ticket); });
+    }
+    submitFlight = null;
+    sendingNow = 0;
+  }
+  async function refreshStatus_(requestId, guard) {
+    var flight = captureFlight_();
     if (typeof call !== 'function' || !token_()) return readQueue_();
     try {
       var payload = { sessionToken: token_() };
       if (requestId) payload.requestId = requestId;
       var res = await call('leaveSubmitStatus', payload);
+      if (!flightAlive_(flight, guard)) return readQueue_();
       var items = normalizeStatusList_(res);
       var hit = null;
       for (var i = 0; i < items.length; i++) {
@@ -878,26 +1506,166 @@
       local.serverStatus = hit.serverStatus || local.serverStatus || '';
       writeQueue_(local);
       renderBanner_(readQueue_());
-      if (previous !== 'SUBMITTED' && local.status === 'SUBMITTED' && typeof message === 'function') message(uiText_('submitted'), 'success');
+      if (local.status === 'FAILED') noteDelegateRequired_(delegateStatusSource_(res, hit));
+      else if (local.status === 'SUBMITTED') {
+        delegateOffer = null;
+        renderDelegateOffer_();
+        scheduleReceiptClear_({ empId: local.employeeId || employeeId_(), requestId: local.requestId, leaveId: local.leaveId });
+      }
+      onTerminal_(previous, readQueue_());
       return readQueue_();
     } catch (err) {
+      if (!flightAlive_(flight, guard)) return readQueue_();
       return readQueue_();
     }
   }
+  // A poll (or a reload) learned the final row. startDurable_ still owns the
+  // click that is in flight, so this stays quiet until that promise settles.
+  function onTerminal_(previous, local) {
+    if (!local) return;
+    var status = String(local.status || '').toUpperCase();
+    var prev = String(previous || '').toUpperCase();
+    if (!status || status === prev) return;
+    if (status !== 'SUBMITTED' && status !== 'FAILED') return;
+    if (local.pollPaused) {
+      local.pollPaused = false;
+      writeQueue_(local);
+      renderBanner_(local);
+    }
+    if (submitFlight) return;
+    pendingFinish = pendingFinish && pendingFinish.requestId === local.requestId ? pendingFinish : null;
+    if (status === 'SUBMITTED') {
+      clearDelegateForNewForm_();
+      pick.source = '';
+      pick.code = '';
+      storageRemove_(PICK_KEY);
+      clearBlank_();
+      var finish = pendingFinish;
+      pendingFinish = null;
+        if (finish && finish.op && typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function') {
+        submitFinishNav_ = true;
+        Promise.resolve(p5a1LeaveSubmitHf3FinishSuccess_(submittedFake_(local), finish.op, local.requestId, false)).catch(function () {
+          if (typeof message === 'function') message(uiText_('submitted'), 'success');
+        }).then(function () {
+          submitFinishNav_ = false;
+          if (!perf6OwnsClear_()) scheduleReceiptClear_({ empId: local.employeeId || employeeId_(), requestId: local.requestId, leaveId: local.leaveId });
+        });
+      } else if (typeof message === 'function') {
+        message(uiText_('submitted'), 'success');
+      }
+    } else {
+      pendingFinish = null;
+      if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+      if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+      if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('failedTitle'), local.message || uiText_('retryHint'), '');
+      if (typeof message === 'function') message(uiText_('failedPrefix') + (local.message || uiText_('retryHint')), 'warning');
+    }
+    syncGate_();
+  }
+  function pollWaits_() {
+    var custom = global.ABIS_LEAVE_POLL_WAITS_MS;
+    var src = Array.isArray(custom) ? custom : POLL_WAITS_MS;
+    var out = [];
+    var sum = 0;
+    var i;
+    for (i = 0; i < src.length; i++) {
+      var n = Number(src[i]);
+      if (!isFinite(n) || n < 0) continue;
+      if (sum >= pollCapMs_()) break;
+      if (sum + n > pollCapMs_()) n = pollCapMs_() - sum;
+      out.push(n);
+      sum += n;
+    }
+    return out;
+  }
+  function unrefTimer_(timer) {
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  }
+  function pollCapMs_() {
+    var custom = global.ABIS_LEAVE_POLL_CAP_MS;
+    if (typeof custom === 'number' && isFinite(custom) && custom >= 0) return custom;
+    return POLL_CAP_MS;
+  }
+  function clearPollDeadline_() {
+    if (pollDeadlineTimer) {
+      clearTimeout(pollDeadlineTimer);
+      pollDeadlineTimer = 0;
+    }
+  }
+  function pausePoll_(requestId, serverPending) {
+    polling = false;
+    pollServerPending = !!serverPending;
+    clearPollDeadline_();
+    var row = readQueue_();
+    if (!row || row.requestId !== requestId) return;
+    var status = String(row.status || '').toUpperCase();
+    if (status !== 'QUEUED' && status !== 'PROCESSING' && status !== 'SENDING') return;
+    row.pollPaused = true;
+    row.updatedAt = Date.now();
+    writeQueue_(row);
+    renderBanner_(row);
+    syncGate_();
+  }
   function pollSoon_(requestId) {
-    if (polling) return;
+    if (!requestId) return;
+    var row = readQueue_();
+    if (row && row.requestId === requestId && row.pollPaused) {
+      row.pollPaused = false;
+      writeQueue_(row);
+      renderBanner_(row);
+    }
+    pollGen += 1;
+    var gen = pollGen;
+    var session = token_();
+    var deadline = Date.now() + pollCapMs_();
+    var inflight = 0;
     polling = true;
-    var waits = [800, 2000];
+    pollServerPending = false;
+    clearPollDeadline_();
+    var pollFlight = captureFlight_();
+    pollDeadlineTimer = setTimeout(function () {
+      pollDeadlineTimer = 0;
+      if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
+      pausePoll_(requestId, inflight > 0);
+    }, Math.max(0, deadline - Date.now()));
+    unrefTimer_(pollDeadlineTimer);
+    var waits = pollWaits_();
     var index = 0;
+    var openStatus = function (next) {
+      var status = String(next && next.status || '').toUpperCase();
+      return status === 'QUEUED' || status === 'PROCESSING' || status === 'SENDING';
+    };
     var step = function () {
-      if (index >= waits.length) { polling = false; return; }
+      if (gen !== pollGen || token_() !== session) return;
+      if (Date.now() >= deadline || index >= waits.length) {
+        pausePoll_(requestId, inflight > 0);
+        return;
+      }
       var wait = waits[index++];
-      setTimeout(function () {
-        refreshStatus_(requestId).then(function (row) {
-          if (row && (row.status === 'QUEUED' || row.status === 'PROCESSING' || row.status === 'SENDING')) step();
-          else polling = false;
+      var remain = deadline - Date.now();
+      if (!(remain > 0)) { pausePoll_(requestId, inflight > 0); return; }
+      if (wait > remain) wait = remain;
+      var timer = setTimeout(function () {
+        if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
+        if (Date.now() >= deadline) { pausePoll_(requestId, true); return; }
+        inflight += 1;
+        refreshStatus_(requestId, pollFlight).then(function (next) {
+          inflight -= 1;
+          if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
+          if (Date.now() >= deadline) {
+            if (openStatus(next)) pausePoll_(requestId, false);
+            else { polling = false; pollServerPending = false; clearPollDeadline_(); }
+            return;
+          }
+          if (openStatus(next)) step();
+          else { polling = false; pollServerPending = false; clearPollDeadline_(); }
+        }, function () {
+          inflight -= 1;
+          if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
+          if (Date.now() >= deadline) pausePoll_(requestId, false);
         });
       }, wait);
+      unrefTimer_(timer);
     };
     step();
   }
@@ -909,6 +1677,7 @@
     record.updatedAt = Date.now();
     writeQueue_(record);
     renderBanner_(record);
+    noteDelegateRequired_(err);
     if (record.message === '請選擇假別') syncGate_();
     return record;
   }
@@ -925,10 +1694,18 @@
     record.updatedAt = Date.now();
     writeQueue_(record);
     renderBanner_(record);
+    if (status === 'FAILED') noteDelegateRequired_(res);
+    else { delegateOffer = null; renderDelegateOffer_(); }
     if (status === 'QUEUED' || status === 'PROCESSING') pollSoon_(record.requestId);
+    else {
+      pollGen += 1;
+      polling = false;
+    }
+    if (status === 'SUBMITTED') scheduleReceiptClear_({ empId: record.employeeId || employeeId_(), requestId: record.requestId, leaveId: record.leaveId });
     return record;
   }
   async function fallbackSubmit_(record) {
+    var flight = captureFlight_();
     try {
       var result = await call('submitLeave', {
         sessionToken: token_(),
@@ -937,6 +1714,7 @@
         draftId: record.draftId,
         draftVersion: record.draftVersion
       });
+      if (!flightAlive_(flight)) return record;
       record.status = 'SUBMITTED';
       record.leaveId = result && result.leaveId || '';
       record.hours = result && result.hours;
@@ -946,8 +1724,10 @@
       record.updatedAt = Date.now();
       writeQueue_(record);
       renderBanner_(record);
+      scheduleReceiptClear_({ empId: record.employeeId || employeeId_(), requestId: record.requestId, leaveId: record.leaveId });
       return record;
     } catch (err) {
+      if (!flightAlive_(flight)) return record;
       if (err && err.kind === 'TRANSPORT') {
         record.status = 'SENDING';
         record.message = '送出中';
@@ -956,6 +1736,7 @@
         renderBanner_(record);
         if (typeof p4a13ConfirmSubmitResult_ === 'function') {
           var recovered = await p4a13ConfirmSubmitResult_(record.requestId, null);
+          if (!flightAlive_(flight)) return record;
           if (recovered && recovered.leaveId) {
             record.status = 'SUBMITTED';
             record.leaveId = recovered.leaveId;
@@ -972,19 +1753,22 @@
     }
   }
   async function sendRecord_(record) {
-    sendingNow++;
+    var flight = captureFlight_();
+    var counted = sessionAlive_(flight);
+    if (counted) sendingNow++;
     try {
       return await sendRecordOnce_(record);
     } finally {
-      sendingNow--;
+      if (counted && sessionAlive_(flight) && sendingNow > 0) sendingNow--;
       try {
         var cur = readQueue_();
         // attempt finished but still unknown (TRANSPORT): now the manual retry button is appropriate
-        if (!sendingNow && cur && String(cur.status).toUpperCase() === 'SENDING') renderBanner_(cur);
+        if (sessionAlive_(flight) && !sendingNow && cur && String(cur.status).toUpperCase() === 'SENDING') renderBanner_(cur);
       } catch (ignore) {}
     }
   }
   async function sendRecordOnce_(record) {
+    var flight = captureFlight_();
     writeQueue_(record);
     renderBanner_(record);
     try {
@@ -993,10 +1777,13 @@
         requestId: record.requestId,
         draftId: record.draftId,
         draftVersion: record.draftVersion,
-        leave: record.leave
+        leave: record.leave,
+        async: true
       });
+      if (!flightAlive_(flight)) return record;
       return applyEnqueueResult_(record, result);
     } catch (err) {
+      if (!flightAlive_(flight)) return record;
       if (isUnknownAction_(err)) return fallbackSubmit_(record);
       if (err && err.kind === 'TRANSPORT') {
         record.status = 'SENDING';
@@ -1004,18 +1791,24 @@
         record.updatedAt = Date.now();
         writeQueue_(record);
         renderBanner_(record);
-        await refreshStatus_(record.requestId);
-        return readQueue_() || record;
+        await refreshStatus_(record.requestId, flight);
+        if (!flightAlive_(flight)) return record;
+        var cur = readQueue_() || record;
+        var st = String(cur.status || '').toUpperCase();
+        if (st === 'QUEUED' || st === 'PROCESSING') pollSoon_(cur.requestId);
+        return cur;
       }
       return failRecord_(record, err);
     }
   }
   async function durableCommit_(ctx) {
+    var flight = captureFlight_();
     var existing = readQueue_();
     if (existing && (existing.status === 'QUEUED' || existing.status === 'PROCESSING' || existing.status === 'SENDING')) {
       renderBanner_(existing);
       if (existing.status === 'SENDING') return sendRecord_(existing);
-      await refreshStatus_(existing.requestId);
+      await refreshStatus_(existing.requestId, flight);
+      if (!flightAlive_(flight)) return existing;
       return readQueue_() || existing;
     }
     var leave = cloneLeave_(ctx && ctx.leave || currentLeave_());
@@ -1027,6 +1820,7 @@
     }
     if (typeof p5a108FlushDraft_ === 'function') {
       var ready = await p5a108FlushDraft_();
+      if (!flightAlive_(flight)) return readQueue_();
       if (!ready) {
         var syncErr = new Error(typeof p5a108DraftText_ === 'function' ? p5a108DraftText_('saveFail') : '草稿尚未同步');
         throw syncErr;
@@ -1052,40 +1846,56 @@
   }
   function startDurable_(ctx) {
     if (submitFlight) return submitFlight;
-    submitFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
+    var flight = captureFlight_();
+    var currentFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
+      if (!sessionAlive_(flight)) return rec;
       if (rec && rec.status === 'SUBMITTED' && ctx && ctx.fromUser) {
+        clearDelegateForNewForm_();
         pick.source = '';
         pick.code = '';
         storageRemove_(PICK_KEY);
         clearBlank_();
         var fake = submittedFake_(rec);
-        if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
-          await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
-        } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
-          await p4a13FinishSubmitSuccess_(fake, ctx.op, rec.requestId, false);
+        submitFinishNav_ = true;
+        try {
+          if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
+            await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
+          } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
+            await p4a13FinishSubmitSuccess_(fake, ctx.op, rec.requestId, false);
+          }
+        } finally {
+          submitFinishNav_ = false;
         }
+        if (!perf6OwnsClear_()) scheduleReceiptClear_({ empId: rec.employeeId || employeeId_(), requestId: rec.requestId, leaveId: rec.leaveId });
       } else if (rec && rec.status === 'FAILED') {
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
         if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('failedTitle'), rec.message || uiText_('retryHint'), '');
         if (typeof message === 'function') message(uiText_('failedPrefix') + (rec.message || uiText_('retryHint')), 'warning');
       } else if (rec && ctx && ctx.fromUser) {
+        var openStatus = String(rec.status || '').toUpperCase();
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
-        if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('sending'), uiText_('queued'), '');
-        if (typeof message === 'function') message(uiText_('sending'), 'warning');
+        if (openStatus === 'QUEUED' || openStatus === 'PROCESSING') {
+          pendingFinish = { requestId: rec.requestId, op: ctx.op || null };
+        } else {
+          if (typeof p5a1LeaveSubmitHf3ShowError_ === 'function') p5a1LeaveSubmitHf3ShowError_(uiText_('sending'), uiText_('queued'), '');
+          if (typeof message === 'function') message(uiText_('sending'), 'warning');
+        }
       }
         return rec;
       }).catch(function (err) {
+        if (!sessionAlive_(flight)) return null;
         var mapped = mapLeaveTypeError_(err) || (err && err.message) || requiredText_();
         if (typeof message === 'function') message(mapped, 'warning');
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         return null;
       }).finally(function () {
-      submitFlight = null;
-      syncGate_();
+      if (submitFlight === currentFlight) submitFlight = null;
+      if (sessionAlive_(flight) || submitFlight === null) syncGate_();
     });
+    submitFlight = currentFlight;
     syncGate_();
     return submitFlight;
   }
@@ -1093,25 +1903,37 @@
     var existing = readQueue_();
     if (!existing || existing.status === 'SUBMITTED') return Promise.resolve(existing);
     if (submitFlight) return submitFlight;
-    submitFlight = sendRecord_(existing).finally(function () {
-      submitFlight = null;
-      syncGate_();
+    var flight = captureFlight_();
+    var currentFlight = sendRecord_(existing).finally(function () {
+      if (submitFlight === currentFlight) submitFlight = null;
+      if (sessionAlive_(flight) || submitFlight === null) syncGate_();
     });
+    submitFlight = currentFlight;
     return submitFlight;
   }
   async function resumeQueue_() {
     var local = readQueue_();
+    var flight = captureFlight_();
     if (!local) {
       var nowMs = Date.now();
-      if (nowMs - lastStatusRefreshAt < 30000) return null;
+      if (nowMs - lastStatusRefreshAt < 30000) {
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
+        return null;
+      }
       lastStatusRefreshAt = nowMs;
-      if (token_() && typeof call === 'function') await refreshStatus_('');
-      return readQueue_();
+      if (token_() && typeof call === 'function') await refreshStatus_('', flight);
+      if (!flightAlive_(flight)) return readQueue_();
+      local = readQueue_();
+      if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
+      if (!local && el_('leaveSubmitQueueBanner')) renderBanner_(null);
+      return local;
     }
     renderBanner_(local);
-    await refreshStatus_(local.requestId);
+    await refreshStatus_(local.requestId, flight);
+    if (!flightAlive_(flight)) return readQueue_();
     local = readQueue_();
     if (local && local.status === 'SENDING') return retry();
+    if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
     return local;
   }
 
@@ -1231,17 +2053,19 @@
   // when the employee moves to another view, so they followed the employee to the form / home.
   // Clear finished success notices on view change, but not one that was just created by the same flow
   // (a submit success toast is written right before the bundle opens the list).
-  function clearStaleNotices_(nowMs) {
-    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+  // Navigation and logout clear every transient status, including a success
+  // notice that was just painted and a warning the employee has already left.
+  // nowMs is ignored: the 2.5s grace kept a fresh receipt on the next screen.
+  function clearStaleNotices_() {
     var cleared = 0;
     try {
       var op = el_('opStatus');
-      if (op && op.classList && !op.classList.contains('hide') && op.classList.contains('success') && now - lastOpSuccessAt > STALE_NOTICE_MS) {
+      if (op && op.classList && !op.classList.contains('hide')) {
         op.classList.add('hide');
         cleared++;
       }
       var msg = el_('msg');
-      if (msg && (msg.innerHTML || msg.textContent) && (lastMsgType === 'success' || lastMsgType === 'info') && now - lastMsgAt > STALE_NOTICE_MS) {
+      if (msg && (msg.innerHTML || msg.textContent)) {
         if (typeof clearMessage === 'function') clearMessage();
         else { msg.innerHTML = ''; msg.textContent = ''; }
         cleared++;
@@ -1252,43 +2076,137 @@
   // EB-29 v9 (item 2): after a withdraw the bundle re-renders 我的假單 from call('myLeaves'); round 10 showed
   // only "ยังไม่มีข้อมูล" although the list had rows before. If the list still says "no data" shortly after a
   // withdraw, ask the bundle for one normal (read-only) refresh of the list.
-  // EB-29 v10: the banner that survived v9 is not #opStatus or #msg. It is the perf6 receipt
-  // <div id="perf6Receipt" class="perf6-receipt"> (prod inner.html, perf6PaintReceipt_), painted after
-  // every successful write (withdraw -> tr('withdrawn') = "ถอนแล้ว"). It sits right after #opStatus inside
-  // #opStatusSlot, has no timer, and nothing removes it, so it followed the employee to home, the form and
-  // even the login page after logout. Hide it (class "hide") on view change when it is older than
-  // STALE_NOTICE_MS, and always when the login screen is shown. A receipt in state "retry" (list refresh
-  // failed, retry button shown) is kept on view change. The next receipt paint resets className, so a new
-  // receipt is visible again.
+  // EB-29 v10 / EB-34: #perf6Receipt is the success banner. On the old backend (@198)
+  // this overlay owns an 8s clear and also hides it immediately on navigation or logout.
+  // A receipt in state "retry" stays. When PERF-6 is loaded it owns both clears, so this
+  // file does not start a second timer.
   function receiptEl_() {
     var el = el_('perf6Receipt');
     return el && el.classList ? el : null;
   }
-  function hideReceipt_(force) {
+  function hideReceipt_() {
     try {
       var el = receiptEl_();
       if (!el || el.classList.contains('hide')) return false;
-      if (!force) {
-        var state = el.getAttribute ? el.getAttribute('data-perf6-state') : el['data-perf6-state'];
-        if (state === 'retry') return false;
-        if (Date.now() - lastReceiptAt <= STALE_NOTICE_MS) return false;
-      }
+      var state = el.getAttribute ? el.getAttribute('data-perf6-state') : el['data-perf6-state'];
+      if (state === 'retry') return false;
       el.classList.add('hide');
-      var retry = el_('perf6Retry');
-      if (force && retry && retry.classList) retry.classList.add('hide');
       return true;
     } catch (ignore) {
       return false;
     }
   }
+  function cancelReceiptTimer_() {
+    if (receiptTimer) {
+      clearTimeout(receiptTimer);
+      receiptTimer = 0;
+    }
+    receiptTimerGen += 1;
+  }
+  function hideListReceipts_() {
+    try {
+      var root = el_('leaveList') || document;
+      if (!root) return;
+      var nodes = [];
+      var i;
+      if (typeof root.querySelectorAll === 'function') nodes = root.querySelectorAll('.perf6-receipt');
+      else if (root.children) {
+        for (i = 0; i < root.children.length; i++) {
+          if (String(root.children[i].className || '').indexOf('perf6-receipt') >= 0) nodes.push(root.children[i]);
+        }
+      }
+      for (i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var state = node.getAttribute ? node.getAttribute('data-perf6-state') : '';
+        if (state === 'retry') continue;
+        if (node.classList) node.classList.add('hide');
+      }
+    } catch (ignore) {}
+  }
+  function clearTerminalBanner_(meta) {
+    meta = meta || {};
+    try {
+      var banner = el_('leaveSubmitQueueBanner');
+      if (!banner) return false;
+      var state = banner.getAttribute ? banner.getAttribute('data-queue-state') : banner['data-queue-state'];
+      if (state !== 'SUBMITTED') return false;
+      var emp = banner.getAttribute ? banner.getAttribute('data-emp-id') : banner['data-emp-id'];
+      var requestId = banner.getAttribute ? banner.getAttribute('data-request-id') : banner['data-request-id'];
+      if (meta.empId && String(emp || '') !== String(meta.empId)) return false;
+      if (meta.requestId && String(requestId || '') !== String(meta.requestId)) return false;
+      if (requestId) dismissedTerminalRequests_[String(emp || '') + '|' + String(requestId)] = true;
+      renderBanner_(null);
+      return true;
+    } catch (ignore) {
+      return false;
+    }
+  }
+  function clearTransientSuccess_(reason) {
+    cancelReceiptTimer_();
+    if (!perf6OwnsClear_()) {
+      hideReceipt_();
+      hideListReceipts_();
+    }
+    clearTerminalBanner_({ reason: reason || 'nav_or_logout' });
+  }
+  function scheduleReceiptClear_(meta) {
+    meta = meta || {};
+    // Drop any overlay timer first. Pair A then hands the single 8s clear to
+    // PERF-6. Pair C, or Pair A without a working scheduler, uses one overlay timer.
+    cancelReceiptTimer_();
+    if (perf6OwnsClear_() && typeof perf6ScheduleReceiptClear_ === 'function') {
+      try {
+        perf6ScheduleReceiptClear_({
+          flow: 'leaveSubmit',
+          empId: meta.empId || employeeId_(),
+          requestId: meta.requestId || '',
+          leaveId: meta.leaveId || ''
+        });
+        return;
+      } catch (ignore) {}
+    }
+    var gen = receiptTimerGen;
+    var mark = screenGen;
+    var session = token_();
+    var emp = String(meta.empId || employeeId_() || '');
+    var requestId = String(meta.requestId || '');
+    var wait = typeof global.ABIS_RECEIPT_CLEAR_MS === 'number' ? global.ABIS_RECEIPT_CLEAR_MS : RECEIPT_CLEAR_MS;
+    receiptTimer = setTimeout(function () {
+      receiptTimer = 0;
+      if (gen !== receiptTimerGen || mark !== screenGen || token_() !== session) return;
+      if (emp && employeeId_() && emp !== employeeId_()) return;
+      hideReceipt_();
+      hideListReceipts_();
+      clearTerminalBanner_({ empId: emp, requestId: requestId });
+    }, wait);
+    unrefTimer_(receiptTimer);
+  }
+  function clearScreenNow_() {
+    cancelReceiptTimer_();
+    hideReceipt_();
+    hideListReceipts_();
+    clearStaleNotices_();
+  }
+  // Pair A: PERF-6 owns the single 8s timer for the receipt and the terminal
+  // SUBMITTED banner. Pair C (backend @198): this overlay owns that single 8s
+  // fallback timer. PERF-6 loads after this file, so the check is at call time.
+  function perf6OwnsClear_() {
+    try {
+      if (typeof perf6ClearSuccessReceipt_ === 'function') return true;
+      if (typeof PERF6_RECEIPT_MS_ === 'number' && PERF6_RECEIPT_MS_ > 0) return true;
+    } catch (ignore) {}
+    return false;
+  }
   function installReceiptWatch_() {
-    // fallback for login screens shown without going through showLogin: watch the login section's class
+    // fallback for login screens shown without going through showLogin, and only
+    // when PERF-6 is not the owner of the clear.
     try {
       var login = el_('login');
       if (!login || login.__abisReceiptWatch || typeof MutationObserver !== 'function') return;
       login.__abisReceiptWatch = true;
       new MutationObserver(function () {
-        if (login.classList && !login.classList.contains('hide')) hideReceipt_(true);
+        if (perf6OwnsClear_()) return;
+        if (login.classList && !login.classList.contains('hide')) clearScreenNow_();
       }).observe(login, { attributes: true, attributeFilter: ['class'] });
     } catch (ignore) {}
   }
@@ -1316,6 +2234,69 @@
     setTimeout(function () { healEmptyLeaves_(); }, delay);
   }
 
+  // HF9 attempt() builds new Error(friendlyBoot()) before the outer client sees
+  // the server code. Index.html stores that code on __hf9BootDiag ('CODE:ms').
+  // Append it to a boot-fail string. Reject anything that is not a short code.
+  function bootDiagCode_() {
+    var raw = '';
+    try { raw = global.__hf9BootDiag; } catch (ignore) {}
+    raw = String(raw == null ? '' : raw).trim();
+    if (!/^[A-Za-z0-9_:]{1,48}$/.test(raw)) return '';
+    return raw;
+  }
+  function withBootDiag_(text) {
+    var body = String(text == null ? '' : text);
+    if (body.indexOf('HF9_LOGIN_BOOT') < 0) return body;
+    var code = bootDiagCode_();
+    if (!code || body.indexOf(code) >= 0) return body;
+    return body.replace(/\s+$/, '') + ' ' + code;
+  }
+  function stampBootDiag_() {
+    var changed = 0;
+    ['hf9BootRetryNote', 'msg', 'opStatus'].forEach(function (id) {
+      var node = el_(id);
+      if (!node) return;
+      var before = String(node.textContent || '');
+      var after = withBootDiag_(before);
+      if (after !== before) {
+        node.textContent = after;
+        changed += 1;
+      }
+    });
+    return changed;
+  }
+  function installBootDiag_() {
+    try {
+      var round = global.HF9_UI_ROUND;
+      if (round && typeof round.friendlyBoot === 'function' && !round.friendlyBoot.__abisBootDiag) {
+        var baseBoot = round.friendlyBoot;
+        var wrappedBoot = function () { return withBootDiag_(baseBoot.apply(this, arguments)); };
+        wrappedBoot.__abisBootDiag = true;
+        round.friendlyBoot = wrappedBoot;
+      }
+    } catch (ignore) {}
+    // The bundle writes #hf9BootRetryNote from a closure, not the exported friendlyBoot.
+    try {
+      var home = el_('home');
+      if (home && !home.__abisBootDiag && typeof MutationObserver === 'function') {
+        home.__abisBootDiag = true;
+        new MutationObserver(function () { stampBootDiag_(); }).observe(home, { childList: true, subtree: true, characterData: true });
+      }
+    } catch (ignore) {}
+  }
+  // Item 8: the frozen bundle prints tr('proxyLabel') plus a full-width colon.
+  // PERF-6 does the same replacement after this file. Doing it here covers
+  // backend @198, and repeating it is a no-op.
+  function fixThaiProxyColon_() {
+    if (lang_() !== 'TH') return false;
+    var host = el_('leaveList');
+    if (!host || host.innerHTML == null) return false;
+    var html = String(host.innerHTML);
+    if (html.indexOf('ผู้แทน：') < 0) return false;
+    host.innerHTML = html.split('ผู้แทน：').join('ผู้แทน: ');
+    return true;
+  }
+
   function wrap(name, next) {
     var base = global[name];
     if (typeof base !== 'function') return;
@@ -1328,10 +2309,29 @@
     ensureStyle_();
     installInnerViewGuard_();
     installReceiptWatch_();
+    installBootDiag_();
+    installDelegateResponseHook_();
     translateStaticText_();
     var saved = readPick_();
     if (saved) pick = { source: saved.source || '', code: saved.code || '', draftId: saved.draftId || '', employeeId: saved.employeeId || '' };
 
+    wrap('call', function (base) {
+      return function (action, payload) {
+        var result;
+        try {
+          result = base.apply(this, arguments);
+        } catch (err) {
+          throw attachDelegateStash_(err);
+        }
+        if (!result || typeof result.then !== 'function') return result;
+        return result.then(function (data) {
+          noteDelegateCall_(action, data, payload);
+          return data;
+        }, function (err) {
+          throw attachDelegateStash_(err);
+        });
+      };
+    });
     wrap('apiError_', function (base) {
       return function (value, kind) {
         var err = base.apply(this, arguments);
@@ -1350,13 +2350,32 @@
           syncGate_();
           return mapped;
         }
-        return base.apply(this, arguments);
+        return withBootDiag_(base.apply(this, arguments));
       };
     });
     wrap('currentLeaveRule', function (base) {
       return function () {
         if (!selectedCode_()) return null;
         return base.apply(this, arguments);
+      };
+    });
+    wrap('renderLeaves', function (base) {
+      return function () {
+        var out = base.apply(this, arguments);
+        try { fixThaiProxyColon_(); } catch (ignore) {}
+        return out;
+      };
+    });
+    wrap('fillProxyCandidates', function (base) {
+      return function () {
+        var sel = el_('proxyId');
+        var keep = sel ? String(sel.value || '') : '';
+        var result = base.apply(this, arguments);
+        sel = el_('proxyId');
+        if (sel && keep && !sel.disabled && optionExists_(sel, keep)) sel.value = keep;
+        bindDelegate_();
+        if (!keep) maybeApplyDefaultDelegate_();
+        return result;
       };
     });
     wrap('fillLeaveTypes', function (base) {
@@ -1413,6 +2432,7 @@
         var code = String(data.leaveTypeCode || '').trim();
         var sel = el_('leaveType');
         if (sel && !code) sel.value = '';
+        noteDraftProxy_(data);
         base.call(this, data);
         sel = el_('leaveType');
         if (sel) {
@@ -1622,6 +2642,7 @@
       return function (row) {
         var data = row && row.leave || {};
         var code = String(data.leaveTypeCode || '').trim();
+        noteDraftProxy_(data);
         base.apply(this, arguments);
         if (el_('leaveType')) el_('leaveType').value = code;
         if (!code) {
@@ -1644,24 +2665,42 @@
         var result = base.apply(this, arguments);
         translateStaticText_();
         localizeRuleHint_();
+        syncDelegateHint_();
+        renderDelegateOffer_();
         return result;
+      };
+    });
+    wrap('p4a142ResetSubmittedLeaveForm_', function (base) {
+      return function () {
+        clearDelegateForNewForm_();
+        return base.apply(this, arguments);
       };
     });
     wrap('showLeaveForm', function (base) {
       return function () {
+        clearDelegateAvailability_();
+        delegateRequiredStash = null;
+        delegateOffer = null;
+        renderDelegateOffer_();
+        if (!delegateUserSet && !delegateDraftHeld) dropAutoDelegate_();
         refillLeaveLists_('open');
         var result = base.apply(this, arguments);
         ensureInnerView_();
         ensureFullHome_();
         bindFields_();
+        maybeApplyDefaultDelegate_();
         syncGate_();
-        setTimeout(function () { resumeQueue_(); }, 5000);
+        scheduleResume_(5000);
         return result;
       };
     });
     wrap('enterApp', function (base) {
       return function () {
+        bumpSession_();
         var result = base.apply(this, arguments);
+        migrateLegacyQueue_(employeeId_());
+        clearTerminalBanner_({ reason: 'nav_or_logout' });
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(readQueue_());
         bindFields_();
         syncGate_();
         installInnerViewGuard_();
@@ -1670,7 +2709,7 @@
         // EB-29 v2: do not issue an RPC inside the login -> enterApp step; an RPC
         // there races the PERF7 login-session bind, which bumps PERF3 load seqs
         // and makes the in-flight homeBootstrap reply be dropped as stale.
-        setTimeout(function () { resumeQueue_(); }, 3000);
+        scheduleResume_(3000);
         return result;
       };
     });
@@ -1696,7 +2735,11 @@
       return function (text, type) {
         lastMsgAt = Date.now();
         lastMsgType = String(type || 'error');
-        return base.apply(this, arguments);
+        var shown = text;
+        try { shown = withBootDiag_(text); } catch (ignore) {}
+        var result = base.call(this, shown, type);
+        try { stampBootDiag_(); } catch (ignore) {}
+        return result;
       };
     });
     wrap('finishOperationSuccess_', function (base) {
@@ -1708,21 +2751,62 @@
     wrap('hideAppSections', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        clearStaleNotices_();
-        hideReceipt_(false);
+        // The submit-success finish calls hideAppSections only to open the leave
+        // list. That internal step must not cancel the 8s timer just scheduled
+        // for the receipt that is about to be painted.
+        if (!submitFinishNav_) {
+          clearTransientSuccess_('nav_or_logout');
+          if (!perf6OwnsClear_()) clearStaleNotices_();
+        }
+        return result;
+      };
+    });
+    wrap('showHome', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        return result;
+      };
+    });
+    wrap('showForgotPin', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        return result;
+      };
+    });
+    wrap('logout', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
         return result;
       };
     });
     wrap('perf6PaintReceipt_', function (base) {
       return function () {
         lastReceiptAt = Date.now();
-        return base.apply(this, arguments);
+        var painted = base.apply(this, arguments);
+        if (!perf6OwnsClear_()) {
+          var el = receiptEl_();
+          var state = el && el.getAttribute ? el.getAttribute('data-perf6-state') : '';
+          if (state === 'retry') cancelReceiptTimer_();
+          else scheduleReceiptClear_();
+        }
+        return painted;
       };
     });
     wrap('showLogin', function (base) {
       return function () {
+        bumpSession_();
+        clearDelegateIdentity_();
         var result = base.apply(this, arguments);
-        hideReceipt_(true);
+        // PERF-6 does not own #leaveSubmitQueueBanner. Hide it on logout even
+        // when perf6OwnsClear_() is true, or the next employee sees this receipt.
+        clearTerminalBanner_({ reason: 'nav_or_logout' });
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
+        clearTransientSuccess_('nav_or_logout');
+        if (!perf6OwnsClear_()) clearStaleNotices_();
         return result;
       };
     });
@@ -1774,6 +2858,7 @@
     } else {
       syncGate_();
     }
+    migrateLegacyQueue_(employeeId_());
     resumeQueue_();
     return api;
   }
@@ -1787,6 +2872,15 @@
     clearStaleNotices: clearStaleNotices_, // EB-29 v9: exposed for tests
     healEmptyLeaves: healEmptyLeaves_,
     hideReceipt: hideReceipt_, // EB-29 v10: exposed for tests
+    clearTerminalBanner: clearTerminalBanner_,
+    perf6OwnsClear: perf6OwnsClear_,
+    pollWaits: pollWaits_,
+    stampBootDiag: stampBootDiag_,
+    withBootDiag: withBootDiag_,
+    bootDiagCode: bootDiagCode_,
+    readDefaultDelegate: readDefaultDelegate_,
+    maybeApplyDefaultDelegate: maybeApplyDefaultDelegate_,
+    noteDelegateResponse: noteDelegateResponse_,
     renderBanner: renderBanner_,
     uiText: uiText_,
     submittedFake: submittedFake_, // EB-29 v7: exposed for tests
@@ -1807,6 +2901,10 @@
     CONTRACT: {
       enqueueAction: 'leaveSubmitEnqueue',
       backendPullRequest: 245,
+      companionPullRequest: 252,
+      asyncFlag: true,
+      pollCapMs: POLL_CAP_MS,
+      defaultDelegateField: 'defaultDelegateId',
       statusAction: 'leaveSubmitStatus',
       statusListField: 'requests',
       defaultAction: 'leaveDefaultType',
