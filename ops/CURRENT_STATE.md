@@ -1,3 +1,12 @@
+## 2026-12-19 10:19 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v04 PRECHECK_FAIL
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v04_20261219.txt](https://drive.google.com/file/d/1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k/view?usp=drivesdk) fileId 1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k SHA256 7605847a7116ed1f8bd30c2c2613b162e95d54f9e48bfde79eaa65792bccf9c6 4977 B  已下載 cmp 一致。
+- Draft #254 / #67 PRECHECK_FAIL。PRECHECK fileId 1Ozptiv6QhJVtnV9hhEKGKUp1DhmkgvoU SHA256 e7475882b7dc09856a940d3af45b9b082d0cefe55478c66151cdc361d316035b | Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c | LIFF #66 8f2c74a10418e39fd5c34b8826a2b66090010568 | scripts.sha256 SHA256 2bd7314e891f0e8444607e1e40fc2f5e31b0bc01eed2b1cbe2bb65d345d4a76f | 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。專項 0/1 餘1，未凍結，完整 one-shot NOT_RUN。不得凍結、扣輪、啟動全量或完整測試。僅原幕僚長統籌原 writer 於餘時無 STOP 時做未凍結聚焦補正，交 PRECHECK_v05 新原件和包外讀回。禁止重派、延長、補跑。
+- 必修 LIFF 清單內外版本矛盾、正式重放欄位不通、A 慢回／不回／遲回、真 UI 8/5 秒隔離、B/C 同鍵及 C 成功切頁、回退文件。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v04.zip](https://drive.google.com/file/d/1Ozptiv6QhJVtnV9hhEKGKUp1DhmkgvoU/view?usp=drivesdk) fileId 1Ozptiv6QhJVtnV9hhEKGKUp1DhmkgvoU SHA256 e7475882b7dc09856a940d3af45b9b082d0cefe55478c66151cdc361d316035b 320097 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v04_READBACK.md](https://docs.google.com/document/d/1_Pe4VGIIB8DSLWoVexIMRfIZgQiUfbMq/edit?usp=drivesdk&ouid=111637991974825277334&rtpof=true&sd=true) fileId 1_Pe4VGIIB8DSLWoVexIMRfIZgQiUfbMq SHA256 b1321eac83336634ef23a7cb2bddf9eca13b9912a50ce1b066e181e9f1075b33 2822 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 09:34 台北｜EB34-SPECIAL-180-20261219-R3｜v03 判定已讀回，未凍結
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v03_ACK_20261219.txt](https://drive.google.com/file/d/19vXNuzb1wlgNXP7WARBq1SE1Eo0Sys0_/view?usp=drivesdk) fileId 19vXNuzb1wlgNXP7WARBq1SE1Eo0Sys0_ SHA256 81a2eff862cccf23436f4642d0a96a1da959f2cf633f72404ee184b8cacb3e7c 2511 B  已下載 cmp 一致。
