@@ -1,3 +1,12 @@
+## 2026-12-19 10:48 台北｜EB34-SPECIAL-180-20261219-R3｜v05 PRECHECK_FAIL，原會話提示 BLOCKED
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_LINK_BLOCKED_v05_20261219.txt](https://drive.google.com/file/d/14TAufR3lWtIOyW5MOMKiqMb_x9o3KsR7/view?usp=drivesdk) fileId 14TAufR3lWtIOyW5MOMKiqMb_x9o3KsR7 SHA256 b068cb6edabac59f98310e6b8212a53b724a26b7a7366205d04b7aa4392580d8 2129 B  已下載 cmp 一致。
+- PRECHECK_v05 PRECHECK_FAIL，原會話讀回提示 BLOCKED，未送出，未取得幕僚長 v05 ACK。台北 2026-12-19 08:13:00–11:13:00（UTC 00:13–03:13），等待計入，截止即 STOP。獨立判定已核，MUST-02 聚焦 exit 1，36/41，A/C 成功未清、A 儲存隔離、C 切頁證據與正式腳本待補。原判定文件頭 #254 2c71e47c3ed08b817377c9857eefb55dbbb6096d / #67 46144a638fefeb002753475293fc50cc9734980f。本筆僅記通訊狀態，判定與條件不變。專項仍 0/1 餘1，未凍結、完整 one-shot NOT_RUN。未核實讀回前維持停筆。僅限原會話恢復、去重且仍有時間且無其他 STOP 時提示原幕僚長讀回同一判定一次。禁止凍結、扣輪、補跑、重派、延長。到期 STOP。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v05_20261219.txt](https://drive.google.com/file/d/1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE/view?usp=drivesdk) fileId 1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE SHA256 410724a8d466bb7592ab8150844eba291320baa37a3c1ef79788007a5937d736 4968 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v05_SYNC_20261219.txt](https://drive.google.com/file/d/1etbDaMvbfZeiiCdZ7TRQ_tj3W1glyab9/view?usp=drivesdk) fileId 1etbDaMvbfZeiiCdZ7TRQ_tj3W1glyab9 SHA256 03dd1dc84ce1a5262d73b66f96b99cadc964e8f553d1fb7f7dc18c5c1f81d833 2920 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v05.zip](https://drive.google.com/file/d/1H2Lz_ODyFNUMHBw14E5rNHR4x5VQ6cEi/view?usp=drivesdk) fileId 1H2Lz_ODyFNUMHBw14E5rNHR4x5VQ6cEi SHA256 e98935727652b2dd70969d08c9a47edcef340390ce8ace55c363f628f0f566b4 400348 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 10:47 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v05 PRECHECK_FAIL
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v05_20261219.txt](https://drive.google.com/file/d/1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE/view?usp=drivesdk) fileId 1WYU74Qb-C25OJ8Zml-A7lt10WxOd9aKE SHA256 410724a8d466bb7592ab8150844eba291320baa37a3c1ef79788007a5937d736 4968 B  已下載 cmp 一致。
