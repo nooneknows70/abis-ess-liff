@@ -1,3 +1,11 @@
+## 2026-12-19 18:36 台北｜EB34-SPECIAL-180-20261219-R4｜觀察 01 已簽收，LIFF 已補正，待整合證據
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。18:32 原通道單次轉交，幕僚長讀回兩檔與四個版本逐項一致。原 LIFF writer 在 [#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 提交 5908889b5d3c9870fd8c31f412e9f5ef66eb3e60，PERF6 接手即返回。後端 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff 未變。已核補正兩檔 blob 及 SHA-256。40 ms 單元案例不得代替同鍵 8 秒實測。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_01_ACK_20261219.txt](https://drive.google.com/file/d/1oMHeBiew-v2HoR3mKyMnit3-NmpJAyhn/view?usp=drivesdk) fileId 1oMHeBiew-v2HoR3mKyMnit3-NmpJAyhn SHA256 24c3ab4d0506d5c6fb1b01bec783924cf075beeb419f221b93dfed6f3a18f308 4369 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_01_20261219.txt](https://drive.google.com/file/d/1g8kbDdUUh5toaDGVLOFDXfhdpoy5GCC6/view?usp=drivesdk) fileId 1g8kbDdUUh5toaDGVLOFDXfhdpoy5GCC6 SHA256 4c781270fd13767e4e1c1ef9e98cdb377101b01e4314e9a7751a66fce83d6f86 3548 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_01_SYNC_20261219.txt](https://drive.google.com/file/d/1rGKbWVplu58PYqE8kqXDDxsjvHlA06ma/view?usp=drivesdk) fileId 1rGKbWVplu58PYqE8kqXDDxsjvHlA06ma SHA256 0925e306575660528398c0a7e04358f78eaf23a7d48be8832e0b97664286ea71 3442 B
+- PRECHECK 進行中。未收到最新版同鍵計時與完整預檢證據，不對舊版切片追認新 head。保留所有失敗及各版帳本。R4 0/1，未凍結，one-shot NOT_RUN。v05 五項及必要驗證限定範圍不變，原規格與 MUST-01～04 不變。待原件、包外讀回與獨立預檢，禁扣輪及全量。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:30 台北｜EB34-SPECIAL-180-20261219-R4｜工程 Draft 變更及單一計時器書審觀察 01
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。R4 依簽收 0/1 未凍結，precheck IN_PROGRESS，one-shot NOT_RUN。原工單、凍結規格、v05 五項範圍及 MUST-01～04 不變。原帳本及全部失敗保留。
