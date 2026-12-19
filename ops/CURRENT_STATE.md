@@ -1,3 +1,12 @@
+## 2026-12-19 09:11 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v02 PRECHECK_FAIL
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v02_20261219.txt](https://drive.google.com/file/d/1wi1oqzc0Qeh71jpd1Pfeo1NJC5afc0h9/view?usp=drivesdk) fileId 1wi1oqzc0Qeh71jpd1Pfeo1NJC5afc0h9 SHA256 47a33807a366fc25c7943f0594b16f69910401b3eaed6ce12762e52c3c96ac95 6674 B  已下載 cmp 一致。
+- PRECHECK_FAIL。PRECHECK fileId 1m00--DVGGfmGvcP-cn4iQ3HnYtXgflRz SHA256 8c8ae35189e96c8edf7a8637023f52d7b2379892343a9404b94f4f0535016661 | Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c | LIFF #66 fde550248ec0228827dbade4066c36f004e76f7e | scripts.sha256 SHA256 c2543e177f71d5c5efb19ecdc6b0e11e589e8ed2a9bef68dd3cb8912a87e0ccd | 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。專項 0/1 餘1，未凍結，完整 one-shot NOT_RUN。不得凍結、扣輪、啟動全量或完整測試。僅原幕僚長統籌原 writer 於餘時無 STOP 時做未凍結聚焦補正，交 PRECHECK_v03 新原件和包外讀回。禁止重派、延長、補跑。
+- 修正來源命令、錄製器與比較器接線，恢復目標測試及精確判定，補同頁可用、同鍵重放、計時和真反例。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v02.zip](https://drive.google.com/file/d/1m00--DVGGfmGvcP-cn4iQ3HnYtXgflRz/view?usp=drivesdk) fileId 1m00--DVGGfmGvcP-cn4iQ3HnYtXgflRz SHA256 8c8ae35189e96c8edf7a8637023f52d7b2379892343a9404b94f4f0535016661 418001 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v02_READBACK.md](https://docs.google.com/document/d/1z1dfdRNcWIyjjmVbohvggGzZ21Wa3O-W/edit?usp=drivesdk&ouid=111637991974825277334&rtpof=true&sd=true) fileId 1z1dfdRNcWIyjjmVbohvggGzZ21Wa3O-W SHA256 56bddddd4880da1ea133e9a1ee16b8510a76707932c3e93fcfdc93cc2a3b390e 3435 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 08:40 台北｜EB34-SPECIAL-180-20261219-R3｜v01 判定已讀回，未凍結
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v01_ACK_20261219.txt](https://drive.google.com/file/d/1TTQhApXWF_n6YEAc12PJ3QEUaVOZOgoc/view?usp=drivesdk) fileId 1TTQhApXWF_n6YEAc12PJ3QEUaVOZOgoc SHA256 3008952897003d3a5aa1aca349fedae19511d442004266f3e923f8e7172014b8 2436 B  已下載 cmp 一致。
