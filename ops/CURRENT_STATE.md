@@ -1,3 +1,13 @@
+## 2026-12-19 20:31 台北｜EB34-SPECIAL-180-20261219-R4｜PRECHECK_FAIL v02，退回同鍵計時證據
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。[Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) f254e8eeacfa993abcf68c65762d83a0b3edfce3 與 [LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) a32cba20f13695f07b9b4300411a1f180c1c5b1a，overlay SHA256 e58efa1d404e52ff3ccfa148cc78b4295940d9305c531b5cca42d6db64a35b81，scripts.sha256 原檔 SHA256 3e2eeef2cec4b5bc1247d80e4a313e0952c12054bd8716243d69d0c1fd1666c8。後端修正舊橫幅相容性。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_DECISION_v02_20261219.txt](https://drive.google.com/file/d/1zwlWbZNhOXDYX8M4aUHz0_hFXGysExPe/view?usp=drivesdk) fileId 1zwlWbZNhOXDYX8M4aUHz0_hFXGysExPe SHA256 0565e5a1578a656098feb82c2967192504c390df4b4ec5c920986b8b03097e66 4885 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_PRECHECK_20261219_v02.zip](https://drive.google.com/file/d/11VNQ713CBDXYxiHALAAdRdQQcXiWl2St/view?usp=drivesdk) fileId 11VNQ713CBDXYxiHALAAdRdQQcXiWl2St SHA256 4c2551a66fc04bacf79342c0817528c8e7612daeddc71adef3c50a3e69378531 2221512 B CRC 193，SUMS 192/192
+- [ABIS_ESS_EB34_SPECIAL_180_R4_PRECHECK_20261219_v02_READBACK.txt](https://drive.google.com/file/d/1kUbog7BiR3dz5NXUuX749E7n-cmAcjzG/view?usp=drivesdk) fileId 1kUbog7BiR3dz5NXUuX749E7n-cmAcjzG SHA256 c521675e7ed85162ec14eef21b1f2620e564406af94dabf206d7f6f738377e8a 6943 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_DECISION_v01_20261219.txt](https://drive.google.com/file/d/1XQqEaLKeHwTfip5yapS5KDWSfEGmq2wr/view?usp=drivesdk) fileId 1XQqEaLKeHwTfip5yapS5KDWSfEGmq2wr SHA256 a97740e0a62a86a528256f7db5de4e8a083850a1e27826cdad0b35773da24a22 33108 B
+- 193 檔、192 清單與四樹均核符。聚焦 52/52，但 B/C 同鍵先失敗再成功，成功 0→1 的紀錄誤取首筆 0→0，C 同步被當非同步，整段 API 耗時不能當作實際寫入。僅餘同鍵時序對應及驗證，原團隊在餘時內補正交 v03。已核其他補正保留。
+- 未凍結，R4 0/1 餘 1，one-shot NOT_RUN。禁全量及扣輪。歷史帳本與各次失敗皆保留，MUST-01～04、原規格及回退條件不變。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 20:10 台北｜EB34-SPECIAL-180-20261219-R4｜v01 PRECHECK_FAIL 已簽收，v02 修正中
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原會話 20:07 查重單次轉交，20:09 幕僚長 ACK。判定、回執、兩份文件及兩工程版本相符。已審 v01 為 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff、[#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) a32cba20f13695f07b9b4300411a1f180c1c5b1a。8 腳本清單 SHA256 c371f2330848155e90f5f2e492ceca0246ee704ef1c9c710845de03d242e4125。
