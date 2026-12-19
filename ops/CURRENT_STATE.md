@@ -1,3 +1,9 @@
+## 2026-12-19 08:05 台北｜EB34-SPECIAL-180-20261219-R3｜Mike 核准限定一次，待執行端 READY，尚未計時
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_HANDOFF_20261219.zip](https://drive.google.com/file/d/1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h/view?usp=drivesdk) fileId 1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h SHA256 93c88aafb2553cd0ab4623bd6160351af8beff37c2d40b2a5e765603e6b086f5 3731146 B 11 members CRC OK SUMS 10 已下載 cmp 一致。
+- 僅就緒查核。252 cursor/ess-leave-flow-r1-02d9 feed169d78f2878a14aca4b8a5679a7215cd083c 86da9964aaf6019599d8313e006e3fd124edf787 / 66 cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451 a30dfd937a8a13e367428b38e7fd224549aa95f4，順序為 PR、分支、開發頭、base，均 Draft。新帳本 0/1，未凍結，one-shot NOT_RUN。核原 writer 停筆、單 writer、免費工具、通訊及原件後才指定固定 180 分鐘，未發 START 不得動工。上輪三缺口為可見性與換人、完整六格實作、12 格機器比對與失敗阻斷。僅 ChatGPT 本輪獨立預檢通過且時限足夠才可凍結扣輪，禁補跑或延長。
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 台北｜EB34-LINK-CHECK-20261219-01｜同次互動雙向讀回已驗，工程仍 STOP
 
 - [獨立通訊核對及交接流程](https://drive.google.com/file/d/1qj-28zFaYR0WDD2WQhd-fHukkUkNPL2P/view?usp=drivesdk) fileId 1qj-28zFaYR0WDD2WQhd-fHukkUkNPL2P，SHA256 23f9da7f07f7145a7af13477a871edc6bd29a09812adb311325c00ffc1377a49。[幕僚長 LINK_ACK](https://drive.google.com/file/d/1jA_CEZUvU-hBaRC7AyQ4scWVcv58kKWI/view?usp=drivesdk) fileId 1jA_CEZUvU-hBaRC7AyQ4scWVcv58kKWI，SHA256 d6a7dfcbb071d6126bcc26ffb93f87f4a2eaf98845aeaa4c3cf7703f6ac5af26。[延後檔案](https://drive.google.com/file/d/1gC6Y1fW9bAGLzpbY3dETXWAywLKtWaQ1/view?usp=drivesdk) fileId 1gC6Y1fW9bAGLzpbY3dETXWAywLKtWaQ1，SHA256 e4480dbc1c617ffeb88f926408263a12275ff1115b1fc879d986797ed3aa09b2。
