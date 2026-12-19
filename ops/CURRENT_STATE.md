@@ -1,3 +1,11 @@
+## 2026-12-19 18:30 台北｜EB34-SPECIAL-180-20261219-R4｜工程 Draft 變更及單一計時器書審觀察 01
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。R4 依簽收 0/1 未凍結，precheck IN_PROGRESS，one-shot NOT_RUN。原工單、凍結規格、v05 五項範圍及 MUST-01～04 不變。原帳本及全部失敗保留。
+- 開發中版本 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff、[#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) f37e3ad222f7e14323e62cb620fd5159b0d84c17。分別較 R3 v05 前進一個提交，各改 2 檔。逐檔按提交取回，Git blob 與 SHA-256 已核。按兩 head 查得 GitHub 流程成功 21 及 1，未當作正式測試。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_01_20261219.txt](https://drive.google.com/file/d/1g8kbDdUUh5toaDGVLOFDXfhdpoy5GCC6/view?usp=drivesdk) fileId 1g8kbDdUUh5toaDGVLOFDXfhdpoy5GCC6 SHA256 4c781270fd13767e4e1c1ef9e98cdb377101b01e4314e9a7751a66fce83d6f86 3548 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_START_ACK_20261219.txt](https://drive.google.com/file/d/1JZ6QeFHFbWhZ27bG938CWjHzOj-2vI0F/view?usp=drivesdk) fileId 1JZ6QeFHFbWhZ27bG938CWjHzOj-2vI0F SHA256 49900efa349a7141a8b0fbf7a07e69eddfcf3bda87067573bbf8e0f9e97e281c 7406 B
+- A 同一終態可能同時安排 PERF6 和 LIFF 兩個計時器。現有單端測試無法證實整合只留一個。交原幕僚長納入現有修復與驗證，不重派。等原件與包外讀回，ChatGPT 尚未出具預檢判定。禁凍結、扣輪及全量。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:14 台北｜EB34-SPECIAL-180-20261219-R4｜18:13:08 START ACK 已核，聚焦修復進行中
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原 ESS 回報 18:11 已單次轉原幕僚長。原會話 START ACK 核對四份原件檔號與雜湊、四個 Draft 版本及起訖一致。執行端回報無阻擋、原 writer 分庫單一執行，免費工具。未獨立查帳。
