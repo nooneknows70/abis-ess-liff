@@ -1,3 +1,11 @@
+## 2026-12-19 18:55 台北｜EB34-SPECIAL-180-20261219-R4｜觀察 02 讀回，分開追蹤 v01 及移轉修正版
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原幕僚長核對觀察 02 及同步回執，18:50 查重送達。預檢 v01 對象為 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff 及 [#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 5feefeb62199f0bdd35ce8ae50669504ea1e5b0d。LIFF 後續修正為 a32cba20f13695f07b9b4300411a1f180c1c5b1a，overlay SHA256 e58efa1d404e52ff3ccfa148cc78b4295940d9305c531b5cca42d6db64a35b81。兩檔 blob 已讀回。異版不沿用驗證結果。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_02_ACK_20261219.txt](https://drive.google.com/file/d/1LS0a1GjXlXmbR3DGYxc90aplpsSH4D7B/view?usp=drivesdk) fileId 1LS0a1GjXlXmbR3DGYxc90aplpsSH4D7B SHA256 1b135d0ed2fff865b277aa76a79ff824e81b4ef35fe0ff0c7958d932aa760dec 3941 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_02_20261219.txt](https://drive.google.com/file/d/1tpTYxHTdpwG33dNAYYt5zumwkweQJt2e/view?usp=drivesdk) fileId 1tpTYxHTdpwG33dNAYYt5zumwkweQJt2e SHA256 b9ed0cdb3240a6b3365ff02d9e704e05c21721461e16fe111072125805066d97 3769 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_02_SYNC_20261219.txt](https://drive.google.com/file/d/1B8k8ECLrM4PfGZyaJo6SNlQreYgMPNit/view?usp=drivesdk) fileId 1B8k8ECLrM4PfGZyaJo6SNlQreYgMPNit SHA256 88e40a5f1bffdce8aa3bce74684e45629e5338120a1d69cccc69f59e9ca492a0 3341 B
+- 已見本人辨認、寫入失敗保留與重新登入恢復程式及合成反例，待同版原件、動態證據與獨立書審。預檢未放行，禁凍結、扣輪或全量，R4 0/1，one-shot NOT_RUN。v05 五項及必要驗證、原帳本、全部失敗、凍結規格與 MUST-01～04 均保留。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:49 台北｜EB34-SPECIAL-180-20261219-R4｜開發中觀察 02，未完成請求的恢復與歸屬
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 5feefeb62199f0bdd35ce8ae50669504ea1e5b0d，overlay SHA256 f6bd3988c82d652eabd5d184b4fabd0115a120f77bf1412db76a77f4e2ceeae8。[Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff。新提交處理送單內部轉頁及員工分鍵，續查舊鍵寫入失敗後遭刪除與身分未明的恢復風險。
