@@ -1,3 +1,23 @@
+## 2026-12-20 00:02 台北｜EB34-SPECIAL-120-20261219-R5｜v02 SPECIAL120_PRECHECK_PASS，限一次完整離線驗證
+
+R5_GATE {"id":"EB34-SPECIAL-120-20261219-R5","status":"SPECIAL120_PRECHECK_PASS","startFileId":"14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9","startSha256":"5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658","precheckFileId":"1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX","precheckSha256":"d3cdb6bb846a43381569bab143cdf359a93c6a805043bc4d61616b94d3f5481a","backendSha":"f254e8eeacfa993abcf68c65762d83a0b3edfce3","liffSha":"7a29f64870cefb8ca6fc7a752bbca71725dadd88","scriptsSha256":"5e94822ac19ca2d8f3f33a3258c9e9186015f70ae1c4b06d96bcebeb3fbdd14d","windowStart":"2026-12-19T23:30:00+08:00","deadline":"2026-12-20T01:30:00+08:00"}
+
+- 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
+- 只放行上列 v02 對應版本的一次正式完整離線 one-shot。未完成最終書審，不核准正式發布。R5 現為 0/1 未凍結。台北 00:00 經原 ESS 通道回報兩檔，檔號、SHA256、大小吻合。Drive 重取核對 92/92 CRC，91/91 逐檔 SHA256，清單 SHA256 3dab28943da4999d256cb969ca537bf322593c77c90e19830fee814f6f5dbc03。START、同步回執、前次退件與封存帳均吻合。
+- 八支 scripts/ 實體及清單逐一吻合。Git blob、模式、四棵樹重建與 473/477/94/94 項逐檔內容一致，舊副本不作候選。#66 限測試檔，86/86。5 個原識別與 R4 共 86 項無遺漏。五組故障皆有對應舊案 exit 1，六秒過時收據反例在本版命中第三案。移除五案會阻斷，合成閘門 64/64。比較規則未調鬆。回退手冊對應另附。實交 ZIP 事後自檢原始輸出由原團隊隨正式回件保留，未要求重跑。
+- 原幕僚長須再讀判定原件、兩份最新頂段及本次同步回執，確定同一判定、START、時間及指紋、四 Draft 與 ledger 均有效，餘時足含交付及獨立書審。先 ACK，依原程序驗 12 份來源與副本、凍結→原子扣 R5 1/1 餘0→首命令。每步獨立台北/UTC 毫秒快照及防重入。僅本工作單一次 16+12+2+2，禁重跑。保留原始退出碼，回件 add-only，四態與雙 trigger 回退僅文件。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66
+
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v02_20261219.txt](https://drive.google.com/file/d/1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM/view?usp=drivesdk) fileId 1OTFlpV31syeyQ0KZSruwgZ_zKRjYNrzM SHA256 c9e33d895ec3929436881c013509a65a6af1e46946f6f7fc06cc19eadd3eaf8b 4843 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02.zip](https://drive.google.com/file/d/1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX/view?usp=drivesdk) fileId 1l8X6c1y_AbfxzXkjzqZrT3v5vsAAgCOX SHA256 d3cdb6bb846a43381569bab143cdf359a93c6a805043bc4d61616b94d3f5481a 821672 B CRC 92，SUMS 91/91
+- [ABIS_ESS_EB34_SPECIAL_120_R5_PRECHECK_20261219_v02_READBACK.txt](https://drive.google.com/file/d/1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9/view?usp=drivesdk) fileId 1aVqrN0qKtxcyNYFmB3wn83sQqmtRePx9 SHA256 9004c0630f2799126be48a69ab86655846ba19d47862567439ae6a46766f2dfe 10289 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_20261219.txt](https://drive.google.com/file/d/14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9/view?usp=drivesdk) fileId 14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9 SHA256 5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658 5104 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v01_RELAY_20261219.txt](https://drive.google.com/file/d/1oHnwaG3ZUh_iiEdE3A7f8K8Dfub6vZR1/view?usp=drivesdk) fileId 1oHnwaG3ZUh_iiEdE3A7f8K8Dfub6vZR1 SHA256 0550f62600be68e05cfe8d22f522e169b9e0f155cb504bdf5fac0f5256a4c14d 4397 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_DECISION_v01_SYNC_20261219.txt](https://drive.google.com/file/d/1BJfxWglm7W2P5wu3zFy2D5Qe1IbXF_T4/view?usp=drivesdk) fileId 1BJfxWglm7W2P5wu3zFy2D5Qe1IbXF_T4 SHA256 7f0aa0d1dc78c4f66a86a4025563c3f54bddaedc0d38d7c3e6f36277143e551f 6283 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_QA_LAG_01_FIX_20261219.txt](https://drive.google.com/file/d/1vQHt5CVDwk4lrV4LH---7hZkuPLVRU0r/view?usp=drivesdk) fileId 1vQHt5CVDwk4lrV4LH---7hZkuPLVRU0r SHA256 b71a9e9f82ddf67f22c2c8b6d13fd33a4a360fa783ac99a2e8d6f08dccf6e945 11469 B
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-19 23:53 台北｜EB34-SPECIAL-120-20261219-R5｜v01 PRECHECK_FAIL，未放行，未凍結 0/1 餘 1
 
 - 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
