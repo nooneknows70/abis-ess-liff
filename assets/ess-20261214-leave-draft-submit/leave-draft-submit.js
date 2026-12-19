@@ -103,6 +103,7 @@
   var pollServerPending = false;
   var pollDeadlineTimer = 0;
   var resumeTimerIds = [];
+  var dismissedTerminalRequests_ = {};
   var installed = false;
   var polling = false;
   var pollGen = 0;
@@ -471,29 +472,58 @@
     delete out.idToken;
     return out;
   }
+  function queueKeyFor_(emp) {
+    return QUEUE_KEY + ':' + String(emp || '');
+  }
+  function parseQueue_(raw) {
+    try {
+      var parsed = JSON.parse(raw || 'null');
+      return parsed && parsed.requestId ? parsed : null;
+    } catch (ignore) { return null; }
+  }
+  function preserveOtherQueue_() {
+    var legacy = parseQueue_(storageGet_(QUEUE_KEY));
+    var emp = legacy && String(legacy.employeeId || '');
+    if (!emp || emp === employeeId_()) return;
+    if (!storageGet_(queueKeyFor_(emp))) storageSet_(queueKeyFor_(emp), JSON.stringify(sanitizeQueue_(legacy)));
+  }
   function readQueue_() {
     try {
-      var parsed = JSON.parse(storageGet_(QUEUE_KEY) || 'null');
+      var emp = employeeId_();
+      var parsed = emp ? parseQueue_(storageGet_(queueKeyFor_(emp))) : null;
+      var fromLegacy = false;
+      if (!parsed) {
+        parsed = parseQueue_(storageGet_(QUEUE_KEY));
+        fromLegacy = !!parsed;
+      }
       if (!parsed || !parsed.requestId) return null;
+      if (parsed.employeeId && emp && String(parsed.employeeId) !== emp) return null;
       if (Date.now() - Number(parsed.createdAt || 0) > QUEUE_TTL_MS) {
-        storageRemove_(QUEUE_KEY);
+        clearQueue_();
         return null;
       }
-      if (parsed.employeeId && employeeId_() && String(parsed.employeeId) !== employeeId_()) return null;
       if (String(parsed.status || '').toUpperCase() === 'SUBMITTED'
           && Date.now() - Number(parsed.updatedAt || parsed.createdAt || 0) > SUBMITTED_SHOW_MS) {
         clearQueue_();
         return null;
       }
+      if (fromLegacy && parsed.employeeId) storageSet_(queueKeyFor_(parsed.employeeId), JSON.stringify(sanitizeQueue_(parsed)));
       return sanitizeQueue_(parsed);
     } catch (ignore) { return null; }
   }
   function clearQueue_() {
-    storageRemove_(QUEUE_KEY);
+    var emp = employeeId_();
+    if (emp) storageRemove_(queueKeyFor_(emp));
+    var legacy = parseQueue_(storageGet_(QUEUE_KEY));
+    if (!legacy || !legacy.employeeId || !emp || String(legacy.employeeId) === emp) storageRemove_(QUEUE_KEY);
     if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
   }
   function writeQueue_(row) {
-    storageSet_(QUEUE_KEY, JSON.stringify(sanitizeQueue_(row)));
+    var clean = sanitizeQueue_(row);
+    var emp = String(clean.employeeId || employeeId_() || '');
+    preserveOtherQueue_();
+    if (emp) storageSet_(queueKeyFor_(emp), JSON.stringify(clean));
+    if (!emp || !employeeId_() || emp === employeeId_()) storageSet_(QUEUE_KEY, JSON.stringify(clean));
   }
 
   function ensureStyle_() {
@@ -744,12 +774,28 @@
       if (host && typeof host.insertBefore === 'function') host.insertBefore(banner, topbar && topbar.parentNode === host ? topbar.nextSibling : (host.firstChild || null));
       else if (document.body) document.body.appendChild(banner);
     }
+    if (rec && String(rec.status || '').toUpperCase() === 'SUBMITTED') {
+      var dismissEmp = String(rec.employeeId || employeeId_() || '');
+      if (dismissedTerminalRequests_[dismissEmp + '|' + String(rec.requestId || '')]) rec = null;
+    }
     if (!rec || !rec.status) {
       if (banner.classList) banner.classList.add('hide');
       banner.textContent = '';
+      if (banner.setAttribute) {
+        banner.setAttribute('data-queue-state', '');
+        banner.setAttribute('data-emp-id', '');
+        banner.setAttribute('data-request-id', '');
+        banner.setAttribute('data-leave-id', '');
+      }
       return;
     }
     if (banner.classList) banner.classList.remove('hide');
+    if (banner.setAttribute) {
+      banner.setAttribute('data-queue-state', String(rec.status).toUpperCase());
+      banner.setAttribute('data-emp-id', String(rec.employeeId || employeeId_() || ''));
+      banner.setAttribute('data-request-id', String(rec.requestId || ''));
+      banner.setAttribute('data-leave-id', String(rec.leaveId || ''));
+    }
     banner.className = String(rec.status).toUpperCase() === 'FAILED' ? 'failed' : (String(rec.status).toUpperCase() === 'SUBMITTED' ? 'submitted' : '');
     banner.id = 'leaveSubmitQueueBanner';
     banner.textContent = '';
@@ -1449,7 +1495,11 @@
       writeQueue_(local);
       renderBanner_(readQueue_());
       if (local.status === 'FAILED') noteDelegateRequired_(delegateStatusSource_(res, hit));
-      else if (local.status === 'SUBMITTED') { delegateOffer = null; renderDelegateOffer_(); }
+      else if (local.status === 'SUBMITTED') {
+        delegateOffer = null;
+        renderDelegateOffer_();
+        scheduleReceiptClear_({ empId: local.employeeId || employeeId_(), requestId: local.requestId, leaveId: local.leaveId });
+      }
       onTerminal_(previous, readQueue_());
       return readQueue_();
     } catch (err) {
@@ -1635,6 +1685,7 @@
       pollGen += 1;
       polling = false;
     }
+    if (status === 'SUBMITTED') scheduleReceiptClear_({ empId: record.employeeId || employeeId_(), requestId: record.requestId, leaveId: record.leaveId });
     return record;
   }
   async function fallbackSubmit_(record) {
@@ -1657,6 +1708,7 @@
       record.updatedAt = Date.now();
       writeQueue_(record);
       renderBanner_(record);
+      scheduleReceiptClear_({ empId: record.employeeId || employeeId_(), requestId: record.requestId, leaveId: record.leaveId });
       return record;
     } catch (err) {
       if (!flightAlive_(flight)) return record;
@@ -2029,23 +2081,82 @@
     }
     receiptTimerGen += 1;
   }
-  function scheduleReceiptClear_() {
-    if (perf6OwnsClear_()) return;
+  function hideListReceipts_() {
+    try {
+      var root = el_('leaveList') || document;
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      var nodes = root.querySelectorAll('.perf6-receipt');
+      var i;
+      for (i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var state = node.getAttribute ? node.getAttribute('data-perf6-state') : '';
+        if (state === 'retry') continue;
+        if (node.classList) node.classList.add('hide');
+      }
+    } catch (ignore) {}
+  }
+  function clearTerminalBanner_(meta) {
+    meta = meta || {};
+    try {
+      var banner = el_('leaveSubmitQueueBanner');
+      if (!banner) return false;
+      var state = banner.getAttribute ? banner.getAttribute('data-queue-state') : banner['data-queue-state'];
+      if (state !== 'SUBMITTED') return false;
+      var emp = banner.getAttribute ? banner.getAttribute('data-emp-id') : banner['data-emp-id'];
+      var requestId = banner.getAttribute ? banner.getAttribute('data-request-id') : banner['data-request-id'];
+      if (meta.empId && String(emp || '') !== String(meta.empId)) return false;
+      if (meta.requestId && String(requestId || '') !== String(meta.requestId)) return false;
+      if (requestId) dismissedTerminalRequests_[String(emp || '') + '|' + String(requestId)] = true;
+      renderBanner_(null);
+      return true;
+    } catch (ignore) {
+      return false;
+    }
+  }
+  function clearTransientSuccess_(reason) {
+    cancelReceiptTimer_();
+    if (!perf6OwnsClear_()) {
+      hideReceipt_();
+      hideListReceipts_();
+    }
+    clearTerminalBanner_({ reason: reason || 'nav_or_logout' });
+  }
+  function scheduleReceiptClear_(meta) {
+    meta = meta || {};
+    var owns = perf6OwnsClear_();
+    if (owns && typeof perf6ScheduleReceiptClear_ === 'function') {
+      try {
+        perf6ScheduleReceiptClear_({
+          flow: 'leaveSubmit',
+          empId: meta.empId || employeeId_(),
+          requestId: meta.requestId || '',
+          leaveId: meta.leaveId || ''
+        });
+      } catch (ignore) {}
+    }
     cancelReceiptTimer_();
     var gen = receiptTimerGen;
     var mark = screenGen;
     var session = token_();
+    var emp = String(meta.empId || employeeId_() || '');
+    var requestId = String(meta.requestId || '');
     var wait = typeof global.ABIS_RECEIPT_CLEAR_MS === 'number' ? global.ABIS_RECEIPT_CLEAR_MS : RECEIPT_CLEAR_MS;
     receiptTimer = setTimeout(function () {
       receiptTimer = 0;
       if (gen !== receiptTimerGen || mark !== screenGen || token_() !== session) return;
-      hideReceipt_();
+      if (emp && employeeId_() && emp !== employeeId_()) return;
+      if (!owns) {
+        hideReceipt_();
+        hideListReceipts_();
+      }
+      clearTerminalBanner_({ empId: emp, requestId: requestId });
     }, wait);
     unrefTimer_(receiptTimer);
   }
   function clearScreenNow_() {
     cancelReceiptTimer_();
     hideReceipt_();
+    hideListReceipts_();
     clearStaleNotices_();
   }
   // PERF-6 (backend #252) clears success receipts after 8s and on hideAppSections /
@@ -2560,6 +2671,7 @@
       return function () {
         bumpSession_();
         var result = base.apply(this, arguments);
+        clearTerminalBanner_({ reason: 'nav_or_logout' });
         if (el_('leaveSubmitQueueBanner')) renderBanner_(readQueue_());
         bindFields_();
         syncGate_();
@@ -2611,7 +2723,30 @@
     wrap('hideAppSections', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        if (!perf6OwnsClear_()) clearScreenNow_();
+        clearTransientSuccess_('nav_or_logout');
+        if (!perf6OwnsClear_()) clearStaleNotices_();
+        return result;
+      };
+    });
+    wrap('showHome', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        return result;
+      };
+    });
+    wrap('showForgotPin', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        return result;
+      };
+    });
+    wrap('logout', function (base) {
+      return function () {
+        var result = base.apply(this, arguments);
+        clearTransientSuccess_('nav_or_logout');
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
         return result;
       };
     });
@@ -2635,8 +2770,10 @@
         var result = base.apply(this, arguments);
         // PERF-6 does not own #leaveSubmitQueueBanner. Hide it on logout even
         // when perf6OwnsClear_() is true, or the next employee sees this receipt.
+        clearTerminalBanner_({ reason: 'nav_or_logout' });
         if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
-        if (!perf6OwnsClear_()) clearScreenNow_();
+        clearTransientSuccess_('nav_or_logout');
+        if (!perf6OwnsClear_()) clearStaleNotices_();
         return result;
       };
     });
@@ -2701,6 +2838,7 @@
     clearStaleNotices: clearStaleNotices_, // EB-29 v9: exposed for tests
     healEmptyLeaves: healEmptyLeaves_,
     hideReceipt: hideReceipt_, // EB-29 v10: exposed for tests
+    clearTerminalBanner: clearTerminalBanner_,
     perf6OwnsClear: perf6OwnsClear_,
     pollWaits: pollWaits_,
     stampBootDiag: stampBootDiag_,

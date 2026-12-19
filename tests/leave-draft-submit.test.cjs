@@ -2320,3 +2320,89 @@ test('在途送出時登出會釋放 ABIS_ASYNC_BUSY_TICKETS_ 裡尚未結束的
   assert.equal(released.slice().sort().join(','), 'ticket-e001,ticket-held');
   assert.equal(Object.keys(context.ABIS_ASYNC_BUSY_TICKETS_).length, 0);
 });
+
+test('SUBMITTED 橫幅會標上資料，8 秒後清掉且重畫不會再出現；換頁也立刻清掉', async function () {
+  const { context, state } = host();
+  context.ABIS_RECEIPT_CLEAR_MS = 40;
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'ED40', hours: 8 };
+  };
+  const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const banner = context.$('leaveSubmitQueueBanner');
+  assert.equal(banner.getAttribute('data-queue-state'), 'SUBMITTED');
+  assert.equal(banner.getAttribute('data-request-id'), rec.requestId);
+  assert.equal(banner.getAttribute('data-leave-id'), 'ED40');
+  assert.equal(banner.getAttribute('data-emp-id'), 'B09706');
+  assert.equal(banner.classList.contains('hide'), false);
+  await wait(70);
+  assert.equal(banner.classList.contains('hide'), true);
+  assert.equal(banner.textContent, '');
+  context.ABIS_LEAVE_DRAFT_SUBMIT.renderBanner(rec);
+  assert.equal(banner.classList.contains('hide'), true, '已清掉的 SUBMITTED 橫幅不會被重畫');
+
+  const nav = host();
+  nav.context.$('leaveType').value = 'ANNUAL';
+  nav.context.$('startDate').value = '2026-12-16';
+  nav.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'NAV1', hours: 8 };
+  };
+  await nav.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const navBanner = nav.context.$('leaveSubmitQueueBanner');
+  nav.context.hideAppSections();
+  assert.equal(navBanner.classList.contains('hide'), true);
+  assert.equal(navBanner.textContent, '');
+  nav.context.ABIS_LEAVE_DRAFT_SUBMIT.renderBanner(nav.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue());
+  assert.equal(navBanner.classList.contains('hide'), true);
+
+  const queued = host();
+  queued.context.ABIS_LEAVE_POLL_WAITS_MS = [5000];
+  queued.context.$('leaveType').value = 'ANNUAL';
+  queued.context.$('startDate').value = '2026-12-16';
+  queued.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'QUEUED', async: true };
+  };
+  queued.state.status = function () { return { requests: [] }; };
+  await queued.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const queuedBanner = queued.context.$('leaveSubmitQueueBanner');
+  assert.equal(queuedBanner.getAttribute('data-queue-state'), 'QUEUED');
+  queued.context.hideAppSections();
+  assert.equal(queuedBanner.classList.contains('hide'), false, '換頁不清掉進行中的橫幅');
+});
+
+test('E002 寫入自己的佇列不會蓋掉 E001 未完成的請求，E002 也讀不到 E001 的列', async function () {
+  const { context, state, storage } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [5000];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function () { return { requests: [] }; };
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  context.showLogin();
+  context.homeData.employee = { id: 'E002', name: '乙' };
+  context.rememberedEmployeeId = 'E002';
+  context.sessionToken = 'session-e002';
+  context.enterApp();
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  context.$('leaveType').value = 'PERSONAL';
+  context.$('startDate').value = '2026-12-18';
+  state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'E002-Q', hours: 8 };
+  };
+  const sent = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(sent.employeeId, 'E002');
+  const e001 = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
+  assert.equal(e001.requestId, requestId);
+  assert.equal(e001.status, 'QUEUED');
+  assert.equal(e001.employeeId, 'B09706');
+  context.homeData.employee = { id: 'B09706', name: '測試' };
+  context.rememberedEmployeeId = 'B09706';
+  const restored = context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(restored.requestId, requestId);
+  assert.equal(restored.status, 'QUEUED');
+});
