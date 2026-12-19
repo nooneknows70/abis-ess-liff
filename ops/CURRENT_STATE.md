@@ -1,3 +1,10 @@
+## 2026-12-19 18:49 台北｜EB34-SPECIAL-180-20261219-R4｜開發中觀察 02，未完成請求的恢復與歸屬
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。[LIFF #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 5feefeb62199f0bdd35ce8ae50669504ea1e5b0d，overlay SHA256 f6bd3988c82d652eabd5d184b4fabd0115a120f77bf1412db76a77f4e2ceeae8。[Backend #252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff。新提交處理送單內部轉頁及員工分鍵，續查舊鍵寫入失敗後遭刪除與身分未明的恢復風險。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_02_20261219.txt](https://drive.google.com/file/d/1tpTYxHTdpwG33dNAYYt5zumwkweQJt2e/view?usp=drivesdk) fileId 1tpTYxHTdpwG33dNAYYt5zumwkweQJt2e SHA256 b9ed0cdb3240a6b3365ff02d9e704e05c21721461e16fe111072125805066d97 3769 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_01_ACK_20261219.txt](https://drive.google.com/file/d/1oMHeBiew-v2HoR3mKyMnit3-NmpJAyhn/view?usp=drivesdk) fileId 1oMHeBiew-v2HoR3mKyMnit3-NmpJAyhn SHA256 24c3ab4d0506d5c6fb1b01bec783924cf075beeb419f221b93dfed6f3a18f308 4369 B
+- 只限 v05 未完成請求及切換帳號隔離的必要回歸。原團隊合併處理，不重派。靜態檢查未當實測。未凍結，R4 依前次簽收 0/1，one-shot NOT_RUN。保留歷史與失敗，MUST-01～04 及凍結規格不變。尚待預檢原件、包外讀回、獨立判定。禁扣輪與全量。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:36 台北｜EB34-SPECIAL-180-20261219-R4｜觀察 01 已簽收，LIFF 已補正，待整合證據
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。18:32 原通道單次轉交，幕僚長讀回兩檔與四個版本逐項一致。原 LIFF writer 在 [#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 提交 5908889b5d3c9870fd8c31f412e9f5ef66eb3e60，PERF6 接手即返回。後端 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff 未變。已核補正兩檔 blob 及 SHA-256。40 ms 單元案例不得代替同鍵 8 秒實測。
