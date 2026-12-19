@@ -1,3 +1,12 @@
+## 2026-12-19 09:30 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v03 PRECHECK_FAIL
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v03_20261219.txt](https://drive.google.com/file/d/19OAz8h93ogcAjOg8RRMCwd6MJFvJUmde/view?usp=drivesdk) fileId 19OAz8h93ogcAjOg8RRMCwd6MJFvJUmde SHA256 58f3ee59cc25f9d6e13439b584a4e138a05b5b28d4c4b1956c817ede46d2b46c 5760 B  已下載 cmp 一致。
+- Draft #254 / #67 PRECHECK_FAIL。PRECHECK fileId 1jObHUIAcsCi74c3BZnQTl_h5DFHAdilK SHA256 2560ec07c50317a1737d9a401a57845a1de7c8444bf0fe64152f77319503ca05 | Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c | LIFF #66 2632356aaa0c1690eaa94214cbaaf98618401b77 | scripts.sha256 SHA256 c2850f139493fbc4b12363b85819950caee468d38c56464cd3705a3621941213 | 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。專項 0/1 餘1，未凍結，完整 one-shot NOT_RUN。不得凍結、扣輪、啟動全量或完整測試。僅原幕僚長統籌原 writer 於餘時無 STOP 時做未凍結聚焦補正，交 PRECHECK_v04 新原件和包外讀回。禁止重派、延長、補跑。
+- 帳本 ID 讀錯層、下游空範圍未命中，舊請求在途隔離及真 8/5/60 秒與逐配對契約未閉合。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v03.zip](https://drive.google.com/file/d/1jObHUIAcsCi74c3BZnQTl_h5DFHAdilK/view?usp=drivesdk) fileId 1jObHUIAcsCi74c3BZnQTl_h5DFHAdilK SHA256 2560ec07c50317a1737d9a401a57845a1de7c8444bf0fe64152f77319503ca05 329752 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v03_READBACK.md](https://docs.google.com/document/d/1YwYO8QeAA_DrQANi_tz20FegjHQOGSNB/edit?usp=drivesdk&ouid=111637991974825277334&rtpof=true&sd=true) fileId 1YwYO8QeAA_DrQANi_tz20FegjHQOGSNB SHA256 0b38b5b448c1ef4414ce2e9b52933983cd12a63f12f82a01cd3cf424f13e506c 3680 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 09:15 台北｜EB34-SPECIAL-180-20261219-R3｜v02 判定已讀回，未凍結
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v02_ACK_20261219.txt](https://drive.google.com/file/d/1heHdbs-5z3BGAQOGH9BtojPQFuobrr_s/view?usp=drivesdk) fileId 1heHdbs-5z3BGAQOGH9BtojPQFuobrr_s SHA256 a650246ae3e7061df5db0c7cdf5d10692c503cdcdaa2ebfb9b331d9c6af42d66 2418 B  已下載 cmp 一致。
