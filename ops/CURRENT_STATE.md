@@ -1,3 +1,12 @@
+## 2026-12-19 18:14 台北｜EB34-SPECIAL-180-20261219-R4｜18:13:08 START ACK 已核，聚焦修復進行中
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原 ESS 回報 18:11 已單次轉原幕僚長。原會話 START ACK 核對四份原件檔號與雜湊、四個 Draft 版本及起訖一致。執行端回報無阻擋、原 writer 分庫單一執行，免費工具。未獨立查帳。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_START_ACK_20261219.txt](https://drive.google.com/file/d/1JZ6QeFHFbWhZ27bG938CWjHzOj-2vI0F/view?usp=drivesdk) fileId 1JZ6QeFHFbWhZ27bG938CWjHzOj-2vI0F SHA256 49900efa349a7141a8b0fbf7a07e69eddfcf3bda87067573bbf8e0f9e97e281c 7406 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_START_20261219.txt](https://drive.google.com/file/d/1yH-pnZM24J5-u9Z4wdRW53loM5-tNgwk/view?usp=drivesdk) fileId 1yH-pnZM24J5-u9Z4wdRW53loM5-tNgwk SHA256 bb2bc85a811b2a1a80d70b6427b13cf47c7da7a18e41b5e3dab7e1e50bd3ae6b 3907 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_START_SYNC_20261219.txt](https://drive.google.com/file/d/1wUAn-y3hQiuFlASEgaKH_JMn1clH8h0A/view?usp=drivesdk) fileId 1wUAn-y3hQiuFlASEgaKH_JMn1clH8h0A SHA256 1de604e64a7fcedecfa570c24f7a7d1821c68d437f0262a15259132f63f44789 4082 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_HANDOFF_20261219.zip](https://drive.google.com/file/d/1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut/view?usp=drivesdk) fileId 1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut SHA256 c5b54921524f7007729db12768841451f2e7cf0704b23a6b46a0f69cb6a1c588 4164247 B CRC 10，SUMS 9/9
+- 簽收時 #252 feed169d78f2878a14aca4b8a5679a7215cd083c 與 #66 8f2c74a10418e39fd5c34b8826a2b66090010568。R4 0/1 餘1，未凍結，precheck IN_PROGRESS，one-shot NOT_RUN。僅限 v05 五項及必要驗證，原規格與回退門檻不變。等新版 PRECHECK 原件及包外讀回，由 ChatGPT 逐版獨立書審。尚未放行，禁凍結、扣輪、完整測試。R3 永久 STOP，歷史失敗與帳本保留。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:10 台北｜EB34-SPECIAL-180-20261219-R4｜重新核實 READY，指定唯一 START，待簽收
 
 - 業主核准 R4 限定專項。台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原 ESS 18:04 單次轉交就緒核對。核准後重新確認 READY。原幕僚長台北 18:08:26 重新查核，Drive 18:08:36.354 建立原件，未沿用前件。ChatGPT 已核原會話和 Drive 全部 26 個頂層欄位及巢狀內容、雙核對碼、輸入檔號及 SHA、四個 Draft 與基線一致。原 writer 停止、每庫單 writer、免費資源及無阻擋依執行端回報，未獨立查帳。
