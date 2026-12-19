@@ -1,3 +1,18 @@
+## 2026-12-19 23:45 台北｜EB34-SPECIAL-120-20261219-R5｜R5-QA-LAG-01｜未凍結獨立查核退回補正，0/1 餘 1
+
+- 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
+- #66 8f0df680398ca9a86aaf3087a702ef2f49ce06c7 相對 a32cba20 僅新增 tests/leave-draft-submit.test.cjs 162 行，Git blob bd342cfa8fd61c323721b7c1d8dead802dc0b7ba，137438 B，SHA256 ded40d4a25f32d0c5fa1c23b4eb31749f75275e7892152ed9f76a9bac79bdd87。UTC、台北原事件 49 與 81 案聯集共 86 個識別，在本版靜態各一次，未發現 skip/todo/only。
+- [nooneknows70/abis-ess-liff #66 CI 1/1](https://github.com/nooneknows70/abis-ess-liff/actions/runs/50506348231/job/155840660802) GitHub 測試用合成版本 4a5d2724bfca3e6153ef6094c903b77de284211c，來源 8f0df680398ca9a86aaf3087a702ef2f49ce06c7，base a30dfd937a8a13e367428b38e7fd224549aa95f4。tests=86 pass=86 fail=0 cancelled=0 skipped=0 todo=0
+- 第三案 L1405 先移時，L1407 重繪刷新 L2788 lastReceiptAt，L1410 才換頁。無同張撤回收據已過六秒再換頁的實證。23:43 原執行通道確認轉交一次。限原 writer 補足過時撤回情境及反例，正式未放行。#252、產品碼與封存紀錄不動。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 8f0df680398ca9a86aaf3087a702ef2f49ce06c7 base a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66
+
+- [ABIS_ESS_EB34_SPECIAL_120_R5_QA_LAG_01_20261219.txt](https://drive.google.com/file/d/1tLE6aK6v9GEYWyJ2aOmAV79yPhEc-NUE/view?usp=drivesdk) fileId 1tLE6aK6v9GEYWyJ2aOmAV79yPhEc-NUE SHA256 3271bdd1b1c1e3e05ee0bed14eaeab748b42c7865016e4f4cd9261493285f9fd 6581 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_ACK_20261219.txt](https://drive.google.com/file/d/1TLX1vbbe-hdgLodJYPfh3RPfq-bQeiyJ/view?usp=drivesdk) fileId 1TLX1vbbe-hdgLodJYPfh3RPfq-bQeiyJ SHA256 992625481b8d25ee0833987b720dfa3cd18a0a77c33a9365557d92fcecab9a45 2160 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_ACK_SYNC_20261219.txt](https://drive.google.com/file/d/1NloFhvZgSN-h5wU3mTzH7klOzXwDmQcs/view?usp=drivesdk) fileId 1NloFhvZgSN-h5wU3mTzH7klOzXwDmQcs SHA256 070338765ee6eeebbc88e6222c7490b17a11874418d80d6af7fdc0609559f0c0 4536 B
+- [ABIS_ESS_EB34_SPECIAL_120_R5_START_20261219.txt](https://drive.google.com/file/d/14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9/view?usp=drivesdk) fileId 14ERDgDrCV8TuukPjbUfMmAh1FTSBxPa9 SHA256 5f8d5caf1788854ecfd865a3e61d6b43e1bb591a96ee4f8872d424a1c8bb3658 5104 B
+- NT$0、ALL HOLD。禁止合併、轉 ready、部署、正式資料或名單寫入、變動 trigger/properties、實際回退、Stage/E2、實機、新登入、付費、安裝、擴權、正式串接、新排程、外部通知。#244/#248/main 不動。真 GAS @198 parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布須業主另核。
+
 ## 2026-12-19 23:33 台北｜EB34-SPECIAL-120-20261219-R5｜原幕僚長已簽收，五案修復中，未凍結 0/1
 
 - 台北 2026-12-19T23:30:00+08:00 至 2026-12-20T01:30:00+08:00（UTC 2026-12-19T15:30:00Z 至 2026-12-19T17:30:00Z），共 120 分鐘，含等待、回件與獨立書審。到期即停，跨日、斷線、ACK 或補正均不重算。
