@@ -1,3 +1,19 @@
+## 2026-12-20 01:29 台北｜EB34-R5-RELEASE-20261220-01｜EB-34｜預檢回件 BLOCKED｜核准保留，未發布
+
+- 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
+- 原 ESS 建置 bot 已轉達，Grok 幕僚長 01:22 ACK，首件 BLOCKED，未發布。ChatGPT 已逐項核對，前輪獨立書審 QA_PASS 保留。D/G 讀回相符。#252 的 21 個 workflow 共 23 jobs 與 #66 的 1 個 job 均成功。
+- 查實原 deployment ID 與核准基準設定相符，正式版本 @198。原端 @198、HEAD 各 106 個檔案 SHA256 與核准基準逐列相同，實際版本頁各 106 檔名吻合。線上 Pages 三檔仍為舊版。
+- 兩支計時器在原帳號視圖各一列，均為 HEAD，請假重試 10 分鐘、通知 1 分鐘。現況與舊載通知 5 分鐘不一致，已保留，禁止改動。執行頁抽取 32 行，31 已完成、1 執行中。歷史錯誤率 0.16% 原因仍待查。
+- 同單補查原驗收帳號及 UI bot、通知隔離、匿名基線及回退對帳、觸發識別、Pages 來源與規則。僅允許唯讀補證。未轉 ready、未合併、未實機、未回退。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base main 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252 合併預覽 4e9840d18c164312e4d74b3cbcd2282014f2607f。PR CI 21/21 成功。
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base main a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66 合併預覽 d36a2ad8eb6099df1bbfe37159f6641ce7bc99e7。PR CI 1/1 成功。
+- ChatGPT 僅追加 docs/eb34-qa-convergence-20261218 的 ops/CURRENT_STATE.md。兩份文件 Draft #254 與 #67 維持待合併。
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_SUPPLEMENT.zip https://drive.google.com/file/d/1rbs6BWfuIzmIxN0uNCNoiXQ33OEP5OHX/view?usp=drivesdk fileId 1rbs6BWfuIzmIxN0uNCNoiXQ33OEP5OHX SHA256 8c74c13ecbb1ba447d49c20b04c77c0626179c1cbf786648f8eb314675087f44 8170 B CRC 7 SUMS 6
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_BLOCKED.zip https://drive.google.com/file/d/1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz/view?usp=drivesdk fileId 1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz SHA256 ef2246310fa69189bba34e8c5453de930a17b62cdb5292d5dced2427ff3b9685 14821 B CRC 7 SUMS 6
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_BLOCKED_READBACK.txt https://drive.google.com/file/d/1e1_mANMW4FRg5VwXjcPOxHvDBXO2buMO/view?usp=drivesdk fileId 1e1_mANMW4FRg5VwXjcPOxHvDBXO2buMO SHA256 fb639b5bd5b0e4f9dff1dc2efccc95e6d68c74ea945b541bddc60f8c1b698b31 2636 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF.zip https://drive.google.com/file/d/1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL/view?usp=drivesdk fileId 1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL SHA256 736cb2d3af5ee7346aebd745ed508753aee90fc7e41c925d271f600e5dff5248 184538 B CRC 14 SUMS 13
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF_SYNC.txt https://drive.google.com/file/d/1wND4tYrEJ-Md9O-gb43yvtdzaK_G9R2a/view?usp=drivesdk fileId 1wND4tYrEJ-Md9O-gb43yvtdzaK_G9R2a SHA256 009ea382b96eab1d56d147d1bf5cc01cdb7630e51cb42a99da91becc786ac8b5 4969 B
+
 ## 2026-12-20 01:20 台北｜EB34-R5-RELEASE-20261220-01｜EB-34 請假流程｜正式發布已核准｜寫入前核對中，未發布
 
 - 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
