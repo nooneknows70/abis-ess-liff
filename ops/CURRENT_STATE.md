@@ -1,3 +1,10 @@
+## 2026-12-19 18:03 台北｜EB34-SPECIAL-180-20261219-R4｜業主核准 180 分鐘，待本輪重新確認 READY，未計時
+
+- 業主本對話「核准延長180分鐘」。專項 R4 限一次 180 分鐘含等待，開工前先核原通道、目前執行端和版本，另發唯一 START 後依指定起點計時。就緒核對碼 G = ce2726cc3ee614ebffbca7a6。現只核就緒，未授權提前動工。R3 11:13 到期 STOP 維持，歷史帳本與失敗永久保留。R4 0/1 餘1，未凍結，one-shot NOT_RUN。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_HANDOFF_20261219.zip](https://drive.google.com/file/d/1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut/view?usp=drivesdk) fileId 1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut SHA256 c5b54921524f7007729db12768841451f2e7cf0704b23a6b46a0f69cb6a1c588 4164247 B CRC 10，SUMS 9/9。已下載逐位元組核對。
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_RESULT_SYNC.txt](https://drive.google.com/file/d/1V0tuAohnH-zwv1qdaVYUcENMHcfnJaUV/view?usp=drivesdk) fileId 1V0tuAohnH-zwv1qdaVYUcENMHcfnJaUV SHA256 47faa0008a8d540da34fe87a2408db98156ced65ce799f246f040ceb9cf13c36 4974 B
+- 目標為獨立驗收並具備發布條件。工程 Draft #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8f2c74a10418e39fd5c34b8826a2b66090010568。限修 v05 五項失敗及必要驗證。維持原凍結規格、MUST-01～04、六格與十二格及回退要求。僅獨立預檢通過、版本及期限核實、時間足夠才可凍結、原子扣輪及唯一完整驗收。禁止重跑及延長。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 17:44 台北｜EB34-R4-READINESS-20261219-01｜READY 已核，限就緒｜工程 STOP、ALL HOLD
 
 - 原 ESS 建置 bot 回報台北 17:37 查重並單次轉交原幕僚長，17:40:45 執行端查核完成，17:40:52.090 Drive 建立 ACK。ChatGPT 核實原會話與 Drive 的 21 個頂層欄位及巢狀內容一致，核對碼、兩檔原件、五項失敗、兩工程 head/base、雙文件及版本相符。執行端回報舊 writer 已停、每庫單一 writer 可用、NT$0。未獨立查帳或本機即時額度。只核實本次互動，無自動重連或長時值守驗收。
