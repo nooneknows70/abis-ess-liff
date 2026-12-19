@@ -389,6 +389,7 @@ function host() {
   };
   state.entered = 0;
   context.enterApp = function () { state.entered += 1; };
+  context.showHome = function () { state.homeShown = (state.homeShown || 0) + 1; };
   document.defaultView = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
@@ -553,7 +554,7 @@ test('送出先寫入本地佇列再呼叫後端，紀錄不含 session 或 PIN'
   context.$('startDate').value = '2026-12-14';
   let seen = '';
   state.enqueue = function (payload) {
-    seen = storage.get('abis_leave_submit_queue_v1') || '';
+    seen = storage.get('abis_leave_submit_queue_v1:B09706') || '';
     assert.equal(payload.sessionToken, 'synthetic-session');
     assert.equal(payload.leave.leaveTypeCode, 'ANNUAL');
     assert.equal(payload.async, true);
@@ -564,7 +565,8 @@ test('送出先寫入本地佇列再呼叫後端，紀錄不含 session 或 PIN'
   assert.match(seen, /WEB-SUBMIT-/);
   assert.equal(seen.indexOf('synthetic-session'), -1);
   assert.equal(seen.toLowerCase().indexOf('pin'), -1);
-  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1'));
+  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false);
   assert.equal(Object.hasOwn(stored, 'sessionToken'), false);
   assert.equal(context.$('leaveSubmitQueueText').textContent, '已送出，處理中');
   assert.equal(context.$('submitLeaveBtn').disabled, true);
@@ -617,7 +619,7 @@ test('後端還沒有 leaveSubmitEnqueue 時改走既有 submitLeave，requestId
 test('關閉後再開：本地還是送出中時，用同一個 requestId 向狀態介面確認', async function () {
   const { context, state, storage } = host();
   const requestId = 'WEB-SUBMIT-reopen-1';
-  storage.set('abis_leave_submit_queue_v1', JSON.stringify({
+  storage.set('abis_leave_submit_queue_v1:B09706', JSON.stringify({
     requestId: requestId,
     draftId: 'LD-1',
     draftVersion: 2,
@@ -1006,12 +1008,12 @@ test('EB-29 v7：已送出超過 10 分鐘的本機紀錄不再顯示成橫幅�
   const row = function (status, ageMs) {
     return JSON.stringify({ requestId: 'R-' + status, status: status, leaveId: 'F4DD', employeeId: '', createdAt: Date.now() - ageMs, updatedAt: Date.now() - ageMs, leave: {} });
   };
-  storage.set('abis_leave_submit_queue_v1', row('SUBMITTED', 60 * 60 * 1000));
+  storage.set('abis_leave_submit_queue_v1:B09706', row('SUBMITTED', 60 * 60 * 1000));
   assert.equal(api.readQueue(), null);
-  assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '過期的已送出紀錄會被清掉');
-  storage.set('abis_leave_submit_queue_v1', row('SUBMITTED', 60 * 1000));
+  assert.equal(storage.has('abis_leave_submit_queue_v1:B09706'), false, '過期的已送出紀錄會被清掉');
+  storage.set('abis_leave_submit_queue_v1:B09706', row('SUBMITTED', 60 * 1000));
   assert.equal(api.readQueue().status, 'SUBMITTED');
-  storage.set('abis_leave_submit_queue_v1', row('QUEUED', 60 * 60 * 1000));
+  storage.set('abis_leave_submit_queue_v1:B09706', row('QUEUED', 60 * 60 * 1000));
   assert.equal(api.readQueue().status, 'QUEUED');
 });
 
@@ -1020,13 +1022,16 @@ test('EB-29 v7：登入後沒有本機紀錄時，伺服器最新一筆已完成
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
   state.status = function () { return { requests: [{ requestId: 'OLD', status: 'SUBMITTED', leaveId: 'F4DD' }] }; };
   storage.delete('abis_leave_submit_queue_v1');
+  storage.delete('abis_leave_submit_queue_v1:B09706');
   await api.resume();
   assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '已完成的舊紀錄不寫入本機');
+  assert.equal(storage.has('abis_leave_submit_queue_v1:B09706'), false, '已完成的舊紀錄不寫入本機');
   const second = host();
   second.state.status = function () { return { requests: [{ requestId: 'OLD', status: 'SUBMITTED', leaveId: 'F4DD' }, { requestId: 'NEW', status: 'PROCESSING', leaveId: '' }] }; };
   await second.context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
   await settle();
-  assert.equal(JSON.parse(second.storage.get('abis_leave_submit_queue_v1')).requestId, 'NEW');
+  assert.equal(JSON.parse(second.storage.get('abis_leave_submit_queue_v1:B09706')).requestId, 'NEW');
+  assert.equal(second.storage.has('abis_leave_submit_queue_v1'), false);
 });
 
 test('EB-29 v7：開著請假表單時 body 被改回 home-view（bundle 的 paintShell／enterApp），頂端返回列的 inner-view 會被補回；表單關閉或已登出時不動', function () {
@@ -1180,7 +1185,7 @@ test('EB-29 v9：本機紀錄是 SENDING 但沒有請求在跑（例如重新載
     return node;
   };
   const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
-  context.localStorage.setItem('abis_leave_submit_queue_v1', JSON.stringify({ requestId: 'WEB-SUBMIT-x', status: 'SENDING', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
+  context.localStorage.setItem('abis_leave_submit_queue_v1:B09706', JSON.stringify({ requestId: 'WEB-SUBMIT-x', status: 'SENDING', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
   api.renderBanner({ requestId: 'WEB-SUBMIT-x', status: 'SENDING' });
   assert.equal(buttons.length, 1);
   api.renderBanner({ requestId: 'WEB-SUBMIT-x', status: 'FAILED', message: 'x' });
@@ -1228,11 +1233,11 @@ test('EB-29 v9：撤回後 我的假單 只剩「無資料」時，會再向 bun
   const leaves = addNode(context, 'leaves');
   const list = addNode(context, 'leaveList');
   list.textContent = '暫無資料';
-  storage.set('abis_leave_submit_queue_v1', JSON.stringify({ requestId: 'WEB-SUBMIT-w', status: 'SUBMITTED', leaveId: '909E', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
+  storage.set('abis_leave_submit_queue_v1:B09706', JSON.stringify({ requestId: 'WEB-SUBMIT-w', status: 'SUBMITTED', leaveId: '909E', leave: {}, createdAt: Date.now(), updatedAt: Date.now(), employeeId: 'B09706' }));
   await context.withdrawLeave('909E');
   await settle();
   assert.equal(state.refreshLeaves, 1);
-  assert.equal(storage.has('abis_leave_submit_queue_v1'), false, '撤回的假單本機橫幅被清掉');
+  assert.equal(storage.has('abis_leave_submit_queue_v1:B09706'), false, '撤回的假單本機橫幅被清掉');
   // list has rows -> no refresh
   list.textContent = '909E 已撤回';
   await context.withdrawLeave('x');
@@ -1401,7 +1406,7 @@ test('重新載入沿用本機同一筆 QUEUED，輪詢到結果後才結束', a
   context.ABIS_LEAVE_POLL_WAITS_MS = [30, 30];
   context.$('leaveType').value = 'ANNUAL';
   const requestId = 'WEB-SUBMIT-reload-1';
-  storage.set('abis_leave_submit_queue_v1', JSON.stringify({
+  storage.set('abis_leave_submit_queue_v1:B09706', JSON.stringify({
     requestId: requestId,
     status: 'QUEUED',
     pollPaused: true,
@@ -1423,7 +1428,8 @@ test('重新載入沿用本機同一筆 QUEUED，輪詢到結果後才結束', a
   assert.equal(rec.requestId, requestId);
   assert.equal(context.$('submitLeaveBtn').disabled, true);
   await wait(160);
-  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1'));
+  const stored = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false);
   assert.equal(stored.status, 'SUBMITTED');
   assert.equal(stored.leaveId, 'LV-2');
   assert.equal(stored.requestId, requestId);
@@ -2002,7 +2008,7 @@ test('E001 送單後登出，E002 登入時佇列橫幅不殘留；PERF-6 在場
 });
 
 function storedQueue(storage) {
-  const raw = storage.get('abis_leave_submit_queue_v1');
+  const raw = storage.get('abis_leave_submit_queue_v1:B09706');
   return raw ? JSON.parse(raw) : null;
 }
 
@@ -2442,7 +2448,18 @@ test('SUBMITTED 在 PERF-6 接手時不另排 overlay 計時器；舊後端只�
   const pairC = host();
   receiptNode(pairC.context);
   pairC.context.ABIS_RECEIPT_CLEAR_MS = 40;
-  const pairCTimers = watchReceiptTimers(pairC.context, 40);
+  const pairCActive = new Set();
+  const pairCTimeout = pairC.context.setTimeout;
+  const pairCClear = pairC.context.clearTimeout;
+  pairC.context.setTimeout = function (fn, ms) {
+    const id = pairCTimeout(fn, ms);
+    if (ms === 40) pairCActive.add(id);
+    return id;
+  };
+  pairC.context.clearTimeout = function (id) {
+    pairCActive.delete(id);
+    return pairCClear(id);
+  };
   pairC.context.$('leaveType').value = 'ANNUAL';
   pairC.context.$('startDate').value = '2026-12-16';
   pairC.state.enqueue = function (payload) {
@@ -2450,7 +2467,7 @@ test('SUBMITTED 在 PERF-6 接手時不另排 overlay 計時器；舊後端只�
   };
   await pairC.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
   assert.equal(pairC.context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), false);
-  assert.equal(pairCTimers.length, 1);
+  assert.equal(pairCActive.size, 1);
   pairC.context.perf6PaintReceipt_('leave');
   const banner = pairC.context.$('leaveSubmitQueueBanner');
   const receipt = pairC.context.$('perf6Receipt');
@@ -2460,4 +2477,99 @@ test('SUBMITTED 在 PERF-6 接手時不另排 overlay 計時器；舊後端只�
   assert.equal(banner.classList.contains('hide'), true);
   assert.equal(banner.textContent, '');
   assert.equal(receipt.classList.contains('hide'), true);
+});
+
+test('Pair C 送出成功時內部 hideAppSections 不取消 8 秒計時器，之後 showHome 仍立刻清掉', async function () {
+  const { context, state } = host();
+  receiptNode(context);
+  context.ABIS_RECEIPT_CLEAR_MS = 40;
+  const active = new Set();
+  const realTimeout = context.setTimeout;
+  const realClear = context.clearTimeout;
+  context.setTimeout = function (fn, ms) {
+    const id = realTimeout(fn, ms);
+    if (ms === 40) active.add(id);
+    return id;
+  };
+  context.clearTimeout = function (id) {
+    active.delete(id);
+    return realClear(id);
+  };
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  const list = context.$('leaveList');
+  list.querySelectorAll = function (selector) {
+    if (selector !== '.perf6-receipt') return [];
+    return list.children.filter(function (child) { return String(child.className || '').indexOf('perf6-receipt') >= 0; });
+  };
+  context.p5a1LeaveSubmitHf3FinishSuccess_ = async function () {
+    context.hideAppSections();
+    const node = context.document.createElement('div');
+    node.className = 'perf6-receipt';
+    node.classList.add('perf6-receipt');
+    context.$('leaveList').appendChild(node);
+    context.__listReceipt = node;
+  };
+  state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'PAIR-C2', hours: 8 };
+  };
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.commit({ leave: context.currentLeaveDraft(), fromUser: true, op: {} });
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), false);
+  assert.equal(active.size, 1, '送出成功後仍只有一個 8 秒計時器');
+  const banner = context.$('leaveSubmitQueueBanner');
+  const listReceipt = context.__listReceipt;
+  assert.equal(banner.classList.contains('hide'), false);
+  assert.equal(listReceipt.classList.contains('hide'), false);
+  await wait(70);
+  assert.equal(banner.classList.contains('hide'), true);
+  assert.equal(banner.textContent, '');
+  assert.equal(listReceipt.classList.contains('hide'), true);
+
+  const nav = host();
+  nav.context.$('leaveType').value = 'ANNUAL';
+  nav.context.$('startDate').value = '2026-12-16';
+  nav.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'NAV2', hours: 8 };
+  };
+  await nav.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  const navBanner = nav.context.$('leaveSubmitQueueBanner');
+  nav.context.showHome();
+  assert.equal(navBanner.classList.contains('hide'), true);
+  assert.equal(navBanner.textContent, '');
+});
+
+test('E002 讀佇列時不會 getItem 到 E001 留在共用舊鍵上的未完成請求', async function () {
+  const { context, state, storage } = host();
+  context.ABIS_LEAVE_POLL_WAITS_MS = [5000];
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  let requestId = '';
+  state.enqueue = function (payload) {
+    requestId = payload.requestId;
+    return { requestId: requestId, status: 'QUEUED', async: true };
+  };
+  state.status = function () { return { requests: [] }; };
+  await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(storage.has('abis_leave_submit_queue_v1'), false);
+  const e001 = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
+  assert.equal(e001.requestId, requestId);
+  assert.equal(e001.status, 'QUEUED');
+  storage.set('abis_leave_submit_queue_v1', JSON.stringify(e001));
+  context.showLogin();
+  context.homeData.employee = { id: 'E002', name: '乙' };
+  context.rememberedEmployeeId = 'E002';
+  context.sessionToken = 'session-e002';
+  const seen = [];
+  const realGet = context.localStorage.getItem;
+  context.localStorage.getItem = function (key) {
+    const value = realGet(key);
+    seen.push({ key: key, value: value });
+    return value;
+  };
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  assert.equal(seen.some(function (row) { return row.key === 'abis_leave_submit_queue_v1' && String(row.value || '').indexOf(requestId) >= 0; }), false);
+  assert.equal(seen.some(function (row) { return row.key === 'abis_leave_submit_queue_v1'; }), false);
+  const kept = JSON.parse(storage.get('abis_leave_submit_queue_v1:B09706'));
+  assert.equal(kept.requestId, requestId);
+  assert.equal(kept.status, 'QUEUED');
 });

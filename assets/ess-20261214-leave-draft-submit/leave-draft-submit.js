@@ -104,6 +104,7 @@
   var pollDeadlineTimer = 0;
   var resumeTimerIds = [];
   var dismissedTerminalRequests_ = {};
+  var submitFinishNav_ = false;
   var installed = false;
   var polling = false;
   var pollGen = 0;
@@ -481,21 +482,19 @@
       return parsed && parsed.requestId ? parsed : null;
     } catch (ignore) { return null; }
   }
-  function preserveOtherQueue_() {
+  function migrateLegacyQueue_() {
+    var emp = employeeId_();
+    if (!emp || storageGet_(queueKeyFor_(emp))) return;
     var legacy = parseQueue_(storageGet_(QUEUE_KEY));
-    var emp = legacy && String(legacy.employeeId || '');
-    if (!emp || emp === employeeId_()) return;
-    if (!storageGet_(queueKeyFor_(emp))) storageSet_(queueKeyFor_(emp), JSON.stringify(sanitizeQueue_(legacy)));
+    if (!legacy) return;
+    if (legacy.employeeId && String(legacy.employeeId) !== emp) return;
+    storageSet_(queueKeyFor_(emp), JSON.stringify(sanitizeQueue_(legacy)));
+    storageRemove_(QUEUE_KEY);
   }
   function readQueue_() {
     try {
       var emp = employeeId_();
-      var parsed = emp ? parseQueue_(storageGet_(queueKeyFor_(emp))) : null;
-      var fromLegacy = false;
-      if (!parsed) {
-        parsed = parseQueue_(storageGet_(QUEUE_KEY));
-        fromLegacy = !!parsed;
-      }
+      var parsed = emp ? parseQueue_(storageGet_(queueKeyFor_(emp))) : parseQueue_(storageGet_(QUEUE_KEY));
       if (!parsed || !parsed.requestId) return null;
       if (parsed.employeeId && emp && String(parsed.employeeId) !== emp) return null;
       if (Date.now() - Number(parsed.createdAt || 0) > QUEUE_TTL_MS) {
@@ -507,7 +506,6 @@
         clearQueue_();
         return null;
       }
-      if (fromLegacy && parsed.employeeId) storageSet_(queueKeyFor_(parsed.employeeId), JSON.stringify(sanitizeQueue_(parsed)));
       return sanitizeQueue_(parsed);
     } catch (ignore) { return null; }
   }
@@ -521,9 +519,8 @@
   function writeQueue_(row) {
     var clean = sanitizeQueue_(row);
     var emp = String(clean.employeeId || employeeId_() || '');
-    preserveOtherQueue_();
     if (emp) storageSet_(queueKeyFor_(emp), JSON.stringify(clean));
-    if (!emp || !employeeId_() || emp === employeeId_()) storageSet_(QUEUE_KEY, JSON.stringify(clean));
+    else storageSet_(QUEUE_KEY, JSON.stringify(clean));
   }
 
   function ensureStyle_() {
@@ -1530,9 +1527,13 @@
       clearBlank_();
       var finish = pendingFinish;
       pendingFinish = null;
-      if (finish && finish.op && typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function') {
+        if (finish && finish.op && typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function') {
+        submitFinishNav_ = true;
         Promise.resolve(p5a1LeaveSubmitHf3FinishSuccess_(submittedFake_(local), finish.op, local.requestId, false)).catch(function () {
           if (typeof message === 'function') message(uiText_('submitted'), 'success');
+        }).then(function () {
+          submitFinishNav_ = false;
+          if (!perf6OwnsClear_()) scheduleReceiptClear_({ empId: local.employeeId || employeeId_(), requestId: local.requestId, leaveId: local.leaveId });
         });
       } else if (typeof message === 'function') {
         message(uiText_('submitted'), 'success');
@@ -1840,11 +1841,17 @@
         storageRemove_(PICK_KEY);
         clearBlank_();
         var fake = submittedFake_(rec);
-        if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
-          await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
-        } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
-          await p4a13FinishSubmitSuccess_(fake, ctx.op, rec.requestId, false);
+        submitFinishNav_ = true;
+        try {
+          if (typeof p5a1LeaveSubmitHf3FinishSuccess_ === 'function' && ctx.op) {
+            await p5a1LeaveSubmitHf3FinishSuccess_(fake, ctx.op, rec.requestId, false);
+          } else if (typeof p4a13FinishSubmitSuccess_ === 'function' && ctx.op) {
+            await p4a13FinishSubmitSuccess_(fake, ctx.op, rec.requestId, false);
+          }
+        } finally {
+          submitFinishNav_ = false;
         }
+        if (!perf6OwnsClear_()) scheduleReceiptClear_({ empId: rec.employeeId || employeeId_(), requestId: rec.requestId, leaveId: rec.leaveId });
       } else if (rec && rec.status === 'FAILED') {
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
@@ -2084,9 +2091,15 @@
   function hideListReceipts_() {
     try {
       var root = el_('leaveList') || document;
-      if (!root || typeof root.querySelectorAll !== 'function') return;
-      var nodes = root.querySelectorAll('.perf6-receipt');
+      if (!root) return;
+      var nodes = [];
       var i;
+      if (typeof root.querySelectorAll === 'function') nodes = root.querySelectorAll('.perf6-receipt');
+      else if (root.children) {
+        for (i = 0; i < root.children.length; i++) {
+          if (String(root.children[i].className || '').indexOf('perf6-receipt') >= 0) nodes.push(root.children[i]);
+        }
+      }
       for (i = 0; i < nodes.length; i++) {
         var node = nodes[i];
         var state = node.getAttribute ? node.getAttribute('data-perf6-state') : '';
@@ -2722,8 +2735,13 @@
     wrap('hideAppSections', function (base) {
       return function () {
         var result = base.apply(this, arguments);
-        clearTransientSuccess_('nav_or_logout');
-        if (!perf6OwnsClear_()) clearStaleNotices_();
+        // The submit-success finish calls hideAppSections only to open the leave
+        // list. That internal step must not cancel the 8s timer just scheduled
+        // for the receipt that is about to be painted.
+        if (!submitFinishNav_) {
+          clearTransientSuccess_('nav_or_logout');
+          if (!perf6OwnsClear_()) clearStaleNotices_();
+        }
         return result;
       };
     });
@@ -2824,6 +2842,7 @@
     } else {
       syncGate_();
     }
+    migrateLegacyQueue_();
     resumeQueue_();
     return api;
   }
