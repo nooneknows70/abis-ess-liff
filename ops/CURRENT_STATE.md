@@ -1,3 +1,12 @@
+## 2026-12-19 18:10 台北｜EB34-SPECIAL-180-20261219-R4｜重新核實 READY，指定唯一 START，待簽收
+
+- 業主核准 R4 限定專項。台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原 ESS 18:04 單次轉交就緒核對。核准後重新確認 READY。原幕僚長台北 18:08:26 重新查核，Drive 18:08:36.354 建立原件，未沿用前件。ChatGPT 已核原會話和 Drive 全部 26 個頂層欄位及巢狀內容、雙核對碼、輸入檔號及 SHA、四個 Draft 與基線一致。原 writer 停止、每庫單 writer、免費資源及無阻擋依執行端回報，未獨立查帳。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_START_20261219.txt](https://drive.google.com/file/d/1yH-pnZM24J5-u9Z4wdRW53loM5-tNgwk/view?usp=drivesdk) fileId 1yH-pnZM24J5-u9Z4wdRW53loM5-tNgwk SHA256 bb2bc85a811b2a1a80d70b6427b13cf47c7da7a18e41b5e3dab7e1e50bd3ae6b 3907 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_READY.json](https://drive.google.com/file/d/1ZeyoCfmzh9H7RsW0U3xj9gstyS46rsgl/view?usp=drivesdk) fileId 1ZeyoCfmzh9H7RsW0U3xj9gstyS46rsgl SHA256 f6f560c16ade52d16e3ac6c0101e13e2451bbf9ae78385a674009da3b902b9ea 5114 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_HANDOFF_20261219.zip](https://drive.google.com/file/d/1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut/view?usp=drivesdk) fileId 1VCqDrLvoC1Rnxib8MawBfH-sqwxwbkut SHA256 c5b54921524f7007729db12768841451f2e7cf0704b23a6b46a0f69cb6a1c588 4164247 B CRC 10，SUMS 9/9
+- [ABIS_ESS_EB34_SPECIAL_180_R4_HANDOFF_SYNC_20261219.txt](https://drive.google.com/file/d/1Xs_TBiLiyZ_Gz-m9fvYgzs-e2lVVQaIM/view?usp=drivesdk) fileId 1Xs_TBiLiyZ_Gz-m9fvYgzs-e2lVVQaIM SHA256 2a2621d2528bfae6c008cb0e8747703a3fbba8a356f39c077a0a2405c7c34d29 3271 B
+- 工程起始 #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8f2c74a10418e39fd5c34b8826a2b66090010568。R4 0/1 餘1，未凍結，預檢及完整 one-shot NOT_RUN。R3 已到期 STOP，歷史永久封存。限 v05 五項和必要驗證修復，原工單、凍結規格及 MUST-01～04 不變。原管道單次提示，依唯一 START 起點聚焦補正。未經本 ID 獨立預檢通過、原件、兩文件與回執完整相符且餘時足夠不得凍結、扣輪或啟動全量。完整一次，禁重跑與延長。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:03 台北｜EB34-SPECIAL-180-20261219-R4｜業主核准 180 分鐘，待本輪重新確認 READY，未計時
 
 - 業主本對話「核准延長180分鐘」。專項 R4 限一次 180 分鐘含等待，開工前先核原通道、目前執行端和版本，另發唯一 START 後依指定起點計時。就緒核對碼 G = ce2726cc3ee614ebffbca7a6。現只核就緒，未授權提前動工。R3 11:13 到期 STOP 維持，歷史帳本與失敗永久保留。R4 0/1 餘1，未凍結，one-shot NOT_RUN。
