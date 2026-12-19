@@ -1,3 +1,15 @@
+## 2026-12-19 17:44 台北｜EB34-R4-READINESS-20261219-01｜READY 已核，限就緒｜工程 STOP、ALL HOLD
+
+- 原 ESS 建置 bot 回報台北 17:37 查重並單次轉交原幕僚長，17:40:45 執行端查核完成，17:40:52.090 Drive 建立 ACK。ChatGPT 核實原會話與 Drive 的 21 個頂層欄位及巢狀內容一致，核對碼、兩檔原件、五項失敗、兩工程 head/base、雙文件及版本相符。執行端回報舊 writer 已停、每庫單一 writer 可用、NT$0。未獨立查帳或本機即時額度。只核實本次互動，無自動重連或長時值守驗收。
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_QA.txt](https://drive.google.com/file/d/1OKpvzlDFEEmev7CeMkxAkOjT6acz-keo/view?usp=drivesdk) fileId 1OKpvzlDFEEmev7CeMkxAkOjT6acz-keo SHA256 85b6ff53e40f737353f01978f5dc93660d194d68f62af0af24dcd638defb40e7 10061 B
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_ACK.json](https://drive.google.com/file/d/1pw8OAeVqQL46e0B8NdG4BkzkDmDcKZz_/view?usp=drivesdk) fileId 1pw8OAeVqQL46e0B8NdG4BkzkDmDcKZz_ SHA256 066f2aa63d1bb7462126e5bd83aad64de11466f09024f7f7d353da9bd83aa5a1 6238 B
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_DELIVERY.txt](https://drive.google.com/file/d/1cUkdXszGS_RfC0qdpZ00S4xrivbr0fnk/view?usp=drivesdk) fileId 1cUkdXszGS_RfC0qdpZ00S4xrivbr0fnk SHA256 18fff3f9828597ee6de1435f454c6f872bd56f3898adc57039992f6e33a8a5ae 4294 B
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_HANDOFF.zip](https://drive.google.com/file/d/1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI/view?usp=drivesdk) fileId 1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI SHA256 bc5b5326bd072d1fd2609abb3ef7034b129c24ec37a12e69915b756b529fcc1b 4140441 B，CRC 15、SUMS 14/14
+- [ABIS_ESS_EB34_R4_READINESS_20261219_01_HANDOFF_SYNC.txt](https://drive.google.com/file/d/1r2wen1v_Eol36KBOt2XqTtRrOydbj0Uo/view?usp=drivesdk) fileId 1r2wen1v_Eol36KBOt2XqTtRrOydbj0Uo SHA256 0cb79d66edc0761eb36b80beb396787c110faf983496ad3c4bca1c929e867d18 4273 B
+- 上列原件已下載核對。就緒簽收時兩文件頭為 #254 1c1a86d5d0d60aa724908c82dbdba2028be93f40、#67 cecd7f2ac4042e4a041ffc79653bfcdcc1e1279b。本次僅更新文件。工程 Draft #252 feed169d78f2878a14aca4b8a5679a7215cd083c、#66 8f2c74a10418e39fd5c34b8826a2b66090010568 皆未變、未凍結。R3 11:13 到期，0/1 已失效，歷史帳本與失敗永久保留。
+- 目標為通過獨立驗收並具備正式發布條件。v05 仍 PRECHECK_FAIL 36/41。三項成功收據逾時，C 切頁缺成功前提，A 遲回僅見舊資料殘留，未證實跨人採用。靜態複核確認正式重放有 empId，但未存 rawParams 且假單 ID 位於 data。切頁正式檢查漏驗列表收據，預檢不得放寬至 560 ms。舊正式程式綁定 R3，禁止沿用失效 START。維持原 R2 1–10、D1–5、MUST-01～04、六格及十二格與四態回退規格。
+- 工程尚無新授權。R4 尚未開帳、未發 START、未計時、可執行 0，完整 one-shot NOT_RUN。後續須待另核工程時窗，先確認原通道、執行端及基線未變，再另發唯一 START。獨立預檢通過且時間足夠才可依有效限額凍結及計次。正式驗收和版本回退確認待辦，不具備發布條件。ALL HOLD，NT$0。禁止合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、付費、安裝、新登入、擴權、外部通知與新排程。#244、#248、main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退均 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，發布由業主另行核准。
+
 ## 2026-12-19 17:35 台北｜EB34-R4-READINESS-20261219-01｜READINESS_ONLY｜文件交接，待原幕僚長核對｜工程 STOP
              
 - [ABIS_ESS_EB34_R4_READINESS_20261219_01_HANDOFF.zip](https://drive.google.com/file/d/1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI/view?usp=drivesdk) fileId 1iqUKCsOFovRaMw0wjE-8aFBuYxvrzisI SHA256 bc5b5326bd072d1fd2609abb3ef7034b129c24ec37a12e69915b756b529fcc1b 4140441 B，CRC 15、SUMS 14/14。QA Drive 下載與原件逐位元組相符，清單完整。
