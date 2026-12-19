@@ -1,3 +1,12 @@
+## 2026-12-19 08:36 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v01 PRECHECK_FAIL
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v01_20261219.txt](https://drive.google.com/file/d/17pk7kbJrm4HcmZHrG2_8F-BpccXytwtb/view?usp=drivesdk) fileId 17pk7kbJrm4HcmZHrG2_8F-BpccXytwtb SHA256 a86f00e6af2fbf3cdef50c3c56112c2260d74d1173cc8ced56b2d1902e7c7baf 6724 B  已下載 cmp 一致。
+- PRECHECK_FAIL。PRECHECK fileId 17Pm4vDHyWjk2cPiKtBSlx5X_cbhcU8lC SHA256 d64f6da971d80a440fc19b9a5e695449ac16f26703b1b69aa6995347f39effac | Backend #252 feed169d78f2878a14aca4b8a5679a7215cd083c | LIFF #66 a665885524b546ad13b93339f898f5052f269eb3 | scripts.sha256 SHA256 637cc6e79fe12bfb446b83f1b398b201bab8c7d6c5f07c4ad765e5691ccbddab | 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。專項 0/1 餘1，未凍結，完整 one-shot NOT_RUN。不得凍結、扣輪、啟動全量或完整測試。僅原幕僚長統籌原 writer 於餘時無 STOP 時做未凍結聚焦補正，交 PRECHECK_v02 新原件和包外讀回。禁止重派、延長、補跑。
+- 必修在途跨帳號、真收據與 VM、三源判定及獨立計次、12 格實際相鄰與逐檔比較、回退操作及開發端單端全測紀錄。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v01.zip](https://drive.google.com/file/d/17Pm4vDHyWjk2cPiKtBSlx5X_cbhcU8lC/view?usp=drivesdk) fileId 17Pm4vDHyWjk2cPiKtBSlx5X_cbhcU8lC SHA256 d64f6da971d80a440fc19b9a5e695449ac16f26703b1b69aa6995347f39effac 387541 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_PRECHECK_20261219_v01_READBACK.md](https://docs.google.com/document/d/1xVTmlsa88t8gttKI-O1QW0BEjpi9D7_9/edit?usp=drivesdk&ouid=111637991974825277334&rtpof=true&sd=true) fileId 1xVTmlsa88t8gttKI-O1QW0BEjpi9D7_9 SHA256 e723494de94cd576bdedc85ae82b50db79aa6235a3fc1a45bd32b17c9bcf10b3 3301 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 08:32 台北｜EB34-SPECIAL-180-20261219-R3｜LIFF 開發版本及測試範圍待核
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DEV_OBSERVATION_20261219.txt](https://drive.google.com/file/d/1wzv6XWc2wAd5ByhpqwcbHUb6WB2MaY6V/view?usp=drivesdk) fileId 1wzv6XWc2wAd5ByhpqwcbHUb6WB2MaY6V SHA256 462e5bbf74356ef75262f38bbd8a7075aaa42722ea8a1688451e3a84aaf78c6f 2605 B  已下載 cmp 一致。
