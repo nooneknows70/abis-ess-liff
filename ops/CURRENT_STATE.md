@@ -1,3 +1,11 @@
+## 2026-12-19 10:25 台北｜EB34-SPECIAL-180-20261219-R3｜v04 判定已讀回，未凍結
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v04_ACK_20261219.txt](https://drive.google.com/file/d/1aR9QVo0bSZqaEX4H9hPI_jm5hdq210n8/view?usp=drivesdk) fileId 1aR9QVo0bSZqaEX4H9hPI_jm5hdq210n8 SHA256 3c98eb9b0ee4e27c9a28962b242fcbfb1609d74984d3d28ca74afb17e9212810 2453 B  已下載 cmp 一致。
+- PRECHECK_FAIL。台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。原 ESS 建置 bot 至遲於 10:21 確認 單次提示，原幕僚長 10:23 回報讀回相符。判定、雙文件頭及回執指紋一致，回報無獨立 STOP，僅同專項餘時聚焦補正，不改工程頭，未授權單端全量。原判定文件頭 #254 c23d1f5c5bf3528a5dfbb7d78c8cf6becebfb734 / #67 6faa78a1faf7544f16603ba4c1e287580342ff99。專項 0/1 餘1、未凍結、完整 one-shot NOT_RUN。禁凍結、扣輪、全量測試。下一步等候原工單 PRECHECK_v05。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v04_20261219.txt](https://drive.google.com/file/d/1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k/view?usp=drivesdk) fileId 1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k SHA256 7605847a7116ed1f8bd30c2c2613b162e95d54f9e48bfde79eaa65792bccf9c6 4977 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v04_SYNC_20261219.txt](https://drive.google.com/file/d/1QtyFljojsKNkDyAG59mH-inQHUqqnEXw/view?usp=drivesdk) fileId 1QtyFljojsKNkDyAG59mH-inQHUqqnEXw SHA256 d7d01f1a6e296a166a894fd5d8651d289ba005aeb75e6a5f966d0f8d03dbbfc3 2949 B 
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 10:19 台北｜EB34-SPECIAL-180-20261219-R3｜PRECHECK_v04 PRECHECK_FAIL
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DECISION_v04_20261219.txt](https://drive.google.com/file/d/1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k/view?usp=drivesdk) fileId 1b6bUjfYab7q01sZAAPrjidEtWmx_lP6k SHA256 7605847a7116ed1f8bd30c2c2613b162e95d54f9e48bfde79eaa65792bccf9c6 4977 B  已下載 cmp 一致。
