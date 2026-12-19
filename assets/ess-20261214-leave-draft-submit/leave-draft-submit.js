@@ -2123,8 +2123,10 @@
   }
   function scheduleReceiptClear_(meta) {
     meta = meta || {};
-    var owns = perf6OwnsClear_();
-    if (owns && typeof perf6ScheduleReceiptClear_ === 'function') {
+    // Drop any overlay timer first. Pair A then hands the single 8s clear to
+    // PERF-6. Pair C, or Pair A without a working scheduler, uses one overlay timer.
+    cancelReceiptTimer_();
+    if (perf6OwnsClear_() && typeof perf6ScheduleReceiptClear_ === 'function') {
       try {
         perf6ScheduleReceiptClear_({
           flow: 'leaveSubmit',
@@ -2132,9 +2134,9 @@
           requestId: meta.requestId || '',
           leaveId: meta.leaveId || ''
         });
+        return;
       } catch (ignore) {}
     }
-    cancelReceiptTimer_();
     var gen = receiptTimerGen;
     var mark = screenGen;
     var session = token_();
@@ -2145,10 +2147,8 @@
       receiptTimer = 0;
       if (gen !== receiptTimerGen || mark !== screenGen || token_() !== session) return;
       if (emp && employeeId_() && emp !== employeeId_()) return;
-      if (!owns) {
-        hideReceipt_();
-        hideListReceipts_();
-      }
+      hideReceipt_();
+      hideListReceipts_();
       clearTerminalBanner_({ empId: emp, requestId: requestId });
     }, wait);
     unrefTimer_(receiptTimer);
@@ -2159,10 +2159,9 @@
     hideListReceipts_();
     clearStaleNotices_();
   }
-  // PERF-6 (backend #252) clears success receipts after 8s and on hideAppSections /
-  // showLogin, and clears #opStatus / #msg on those same calls. It loads after this
-  // file, so the check is at call time. When it is present this overlay does not
-  // start a second timer and does not hide the same nodes (that flickers).
+  // Pair A: PERF-6 owns the single 8s timer for the receipt and the terminal
+  // SUBMITTED banner. Pair C (backend @198): this overlay owns that single 8s
+  // fallback timer. PERF-6 loads after this file, so the check is at call time.
   function perf6OwnsClear_() {
     try {
       if (typeof perf6ClearSuccessReceipt_ === 'function') return true;

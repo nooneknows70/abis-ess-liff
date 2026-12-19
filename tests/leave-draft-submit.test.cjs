@@ -2406,3 +2406,58 @@ test('E002 寫入自己的佇列不會蓋掉 E001 未完成的請求，E002 也�
   assert.equal(restored.requestId, requestId);
   assert.equal(restored.status, 'QUEUED');
 });
+
+test('SUBMITTED 在 PERF-6 接手時不另排 overlay 計時器；舊後端只排一個 8 秒計時器', async function () {
+  function watchReceiptTimers(context, waitMs) {
+    const delays = [];
+    const real = context.setTimeout;
+    context.setTimeout = function (fn, ms) {
+      if (ms === waitMs) delays.push(ms);
+      return real(fn, ms);
+    };
+    return delays;
+  }
+
+  const pairA = host();
+  receiptNode(pairA.context);
+  pairA.context.ABIS_RECEIPT_CLEAR_MS = 40;
+  pairA.context.perf6ClearSuccessReceipt_ = function () {};
+  let scheduled = 0;
+  pairA.context.perf6ScheduleReceiptClear_ = function (meta) {
+    scheduled += 1;
+    assert.equal(meta.flow, 'leaveSubmit');
+    assert.equal(meta.leaveId, 'PAIR-A');
+  };
+  const pairATimers = watchReceiptTimers(pairA.context, 40);
+  pairA.context.$('leaveType').value = 'ANNUAL';
+  pairA.context.$('startDate').value = '2026-12-16';
+  pairA.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'PAIR-A', hours: 8 };
+  };
+  await pairA.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(pairA.context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), true);
+  assert.equal(scheduled, 1);
+  assert.equal(pairATimers.length, 0);
+
+  const pairC = host();
+  receiptNode(pairC.context);
+  pairC.context.ABIS_RECEIPT_CLEAR_MS = 40;
+  const pairCTimers = watchReceiptTimers(pairC.context, 40);
+  pairC.context.$('leaveType').value = 'ANNUAL';
+  pairC.context.$('startDate').value = '2026-12-16';
+  pairC.state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'PAIR-C', hours: 8 };
+  };
+  await pairC.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(pairC.context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), false);
+  assert.equal(pairCTimers.length, 1);
+  pairC.context.perf6PaintReceipt_('leave');
+  const banner = pairC.context.$('leaveSubmitQueueBanner');
+  const receipt = pairC.context.$('perf6Receipt');
+  assert.equal(banner.classList.contains('hide'), false);
+  assert.equal(receipt.classList.contains('hide'), false);
+  await wait(70);
+  assert.equal(banner.classList.contains('hide'), true);
+  assert.equal(banner.textContent, '');
+  assert.equal(receipt.classList.contains('hide'), true);
+});
