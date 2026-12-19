@@ -1,3 +1,15 @@
+## 2026-12-19 08:11 台北｜EB34-SPECIAL-180-20261219-R3｜執行端 READY 已核，唯一 START 指定時窗
+
+- [ABIS_ESS_EB34_SPECIAL_180_R3_START_20261219.txt](https://drive.google.com/file/d/1pMsFdVPxIvax6PaOvBkTCg8Zi9y432q3/view?usp=drivesdk) fileId 1pMsFdVPxIvax6PaOvBkTCg8Zi9y432q3 SHA256 aaf77f41ddd32f2c0020f98db566b82e1b0c0337994fdd4dcd3d53a7bdaed27f 2677 B  已下載 cmp 一致。
+- 台北 2026-12-19T08:13:00+08:00 至 2026-12-19T11:13:00+08:00（UTC 2026-12-19T00:13:00.000Z 至 2026-12-19T03:13:00.000Z），含等待 180 分，截止即 STOP，不延長。原 ESS bot 08:07 單次轉就緒查核，原幕僚長 READY 核對碼、SHA、工程及文件版本與原會話相符。前 writer 停止、單 writer、無阻擋與 NT$0 依執行端回報。交接與就緒原件如下。
+- [ABIS_ESS_EB34_SPECIAL_180_R3_READY.md](https://docs.google.com/document/d/19ehrIXrkXtZp8baoaoCTo2UX7vCyG2N2/edit?usp=drivesdk&ouid=111637991974825277334&rtpof=true&sd=true) fileId 19ehrIXrkXtZp8baoaoCTo2UX7vCyG2N2 SHA256 026524076fd0fd23f33030624724bb63ea7a0d8153a5fa2384617d9414e41a71 4520 B 
+- [ABIS_ESS_EB34_SPECIAL_180_R3_HANDOFF_20261219.zip](https://drive.google.com/file/d/1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h/view?usp=drivesdk) fileId 1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h SHA256 93c88aafb2553cd0ab4623bd6160351af8beff37c2d40b2a5e765603e6b086f5 3731146 B 11 members CRC OK SUMS 10
+- 工程起始 PR、branch、head、base
+- 252 cursor/ess-leave-flow-r1-02d9 feed169d78f2878a14aca4b8a5679a7215cd083c 86da9964aaf6019599d8313e006e3fd124edf787
+- 66 cursor/leave-async-submit-9606 8cebedd6584f21bf5dce3c7e7e78a17afe003451 a30dfd937a8a13e367428b38e7fd224549aa95f4
+- 僅原 ESS 建置 bot 轉原幕僚長一次，同 ID 核原件與兩文件一致後於起點起開發聚焦反例，等候 START ACK 和 PRECHECK_vNN。新帳本 0/1 餘1、未凍結，完整 one-shot NOT_RUN。僅 ChatGPT 本 ID 獨立預檢明確通過且三處一致、時間足夠無 STOP 才能依工單限定版本凍結→原子扣 1/1→唯一完整 one-shot。舊證永久保留。
+- 歷史帳本及失敗封存，A01–03 3/3、RECOVERY-R1 1/1、前兩專項各 0/1 到期。Grok 最高 PRELIM_QA，ChatGPT 獨立審查，NT$0，ALL HOLD。禁合併、部署、trigger、Stage/E2、正式寫入、實機、付費、新登入、安裝、擴權與對外通知。GAS／LINE／正式速度／UI bot／實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 08:05 台北｜EB34-SPECIAL-180-20261219-R3｜Mike 核准限定一次，待執行端 READY，尚未計時
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_HANDOFF_20261219.zip](https://drive.google.com/file/d/1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h/view?usp=drivesdk) fileId 1FbHQv9H9b37BRd5MYQ37KBXoaA7vdX1h SHA256 93c88aafb2553cd0ab4623bd6160351af8beff37c2d40b2a5e765603e6b086f5 3731146 B 11 members CRC OK SUMS 10 已下載 cmp 一致。
