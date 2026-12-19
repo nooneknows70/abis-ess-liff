@@ -2299,3 +2299,24 @@ test('在途送出時登出會釋放 PERF-6 閘門，沒有 perf6ReleaseGate_ �
   assert.equal(fallback.primary, 0);
   assert.equal(fallback.fallback, 1);
 });
+
+test('在途送出時登出會釋放 ABIS_ASYNC_BUSY_TICKETS_ 裡尚未結束的票', async function () {
+  const { context, state } = host();
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  const released = [];
+  context.ABIS_ASYNC_BUSY_TICKETS_ = { 'ticket-e001': true, 'ticket-held': 1 };
+  context.abisAsyncReleaseBusy_ = function (ticket) {
+    released.push(ticket);
+    delete context.ABIS_ASYNC_BUSY_TICKETS_[ticket];
+  };
+  state.enqueue = function () {
+    state.armed = true;
+    return new Promise(function () {});
+  };
+  context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await waitUntil(function () { return state.armed === true; });
+  context.showLogin();
+  assert.equal(released.slice().sort().join(','), 'ticket-e001,ticket-held');
+  assert.equal(Object.keys(context.ABIS_ASYNC_BUSY_TICKETS_).length, 0);
+});
