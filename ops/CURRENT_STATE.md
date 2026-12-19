@@ -1,3 +1,20 @@
+## 2026-12-20 01:20 台北｜EB34-R5-RELEASE-20261220-01｜EB-34 請假流程｜正式發布已核准｜寫入前核對中，未發布
+
+- 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
+- 目標為指定版本正式發布、實機驗證和可追溯回退。先前 ChatGPT 書審 QA_PASS 僅含固定候選與離線範圍。正式實機及回退 NOT_RUN。
+- 兩個預覽相對各自工程 head 均為 0 檔差異，#252 及 #66 未合併，兩庫 main 未動。既有審查回覆各 0 筆，尚須查明保護與簽核要求。
+- ChatGPT 查既有 Apps Script「ABIS_電子請假_MVP_V2_final」觸發條件頁，當前既有帳號視圖共 10 筆。表列「我／上端／根據時間」，leaveSubmitRetryQueued 最近台北 12/20 01:12:57、顯示錯誤率 0%，adminPerf1ProcessNotifyOutbox 01:17:19、0.16%。未改設定。單一列表無法證明分鐘間隔、部署綁定、近期失敗原因及完整健康狀態。
+- 待原幕僚長按交接包查實最新 @198 及 HEAD、雙觸發器、Pages、回退、在途資料、隔離與測試帳號。未核齊前不執行變更。交接包已讀回，會話 ACK 待查。核對碼 G=9c61e6cf26188914d160bd40。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base main 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252 合併預覽 4e9840d18c164312e4d74b3cbcd2282014f2607f。PR CI 21/21 成功。
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base main a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66 合併預覽 d36a2ad8eb6099df1bbfe37159f6641ce7bc99e7。PR CI 1/1 成功。
+- ChatGPT 僅追加 docs/eb34-qa-convergence-20261218 的 ops/CURRENT_STATE.md。兩份文件 Draft #254 與 #67 維持待合併。
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF.zip https://drive.google.com/file/d/1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL/view?usp=drivesdk fileId 1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL SHA256 736cb2d3af5ee7346aebd745ed508753aee90fc7e41c925d271f600e5dff5248 184538 B CRC 14 SUMS 13
+- ABIS_ESS_EB34_SPECIAL_120_R5_INDEPENDENT_QA_20261219.txt https://drive.google.com/file/d/13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68/view?usp=drivesdk fileId 13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68 SHA256 17d6aca9933dc4f08a974a0a8a00783c667514a62fdc4e15b23e5975f4773b36 18556 B
+- ABIS_ESS_EB34_SPECIAL_120_R5_QA_EVIDENCE_20261219.zip https://drive.google.com/file/d/1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx/view?usp=drivesdk fileId 1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx SHA256 3570c4515ee59e0413fd1736af51c86ae00ef9504bf7dcda02d58250bf389896 38993 B CRC 14 SUMS 13
+- ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_20261219.zip https://drive.google.com/file/d/1IyZfUYsBXoObctwboLkiovbGzSG1vgiJ/view?usp=drivesdk fileId 1IyZfUYsBXoObctwboLkiovbGzSG1vgiJ SHA256 cc3f4983a6c18b8896930a80b6e7ab8ab5f7e5babe867f67b06389104e63554b 5572749 B CRC 237 SUMS 236
+- ABIS_ESS_EB34_SPECIAL_120_R5_RETURN_20261219_READBACK.txt https://drive.google.com/file/d/1caFu3UtgVCoj3Jom7d23H2DQXqmvPLn7/view?usp=drivesdk fileId 1caFu3UtgVCoj3Jom7d23H2DQXqmvPLn7 SHA256 3199fc0a4de294f90d847400ec623e40e961da8fe42705ae992405433989b987 27348 B
+- ABIS_ESS_EB34_SPECIAL_120_R5_INDEPENDENT_QA_SYNC_20261219.txt https://drive.google.com/file/d/1VO55W1WnozqOtSrJfp10_xP04Dv6KI3t/view?usp=drivesdk fileId 1VO55W1WnozqOtSrJfp10_xP04Dv6KI3t SHA256 80cdb8f24ed09ce09496e00f0765e986116a871fbaab15d0cb2233605b4f7a3c 9215 B
+
 ## 2026-12-20 00:41 台北｜EB34-SPECIAL-120-20261219-R5｜EB-34 請假流程｜ChatGPT 獨立書面 QA_PASS｜具備正式發布條件，待業主核准｜尚未發布
 
 - 最終目標為完成請假流程獨立驗收並備妥正式發布及回退。Grok 原通道已回 PRELIM_QA，ChatGPT 獨立書審完成。原第 1–10、D1–5、MUST-01～04 的書面範圍通過。只適用以下兩個原 Draft 的目前版本。尚未發布，未驗收真實環境。
