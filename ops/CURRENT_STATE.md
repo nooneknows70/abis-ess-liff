@@ -1,3 +1,21 @@
+## 2026-12-20 01:41 台北｜EB34-R5-RELEASE-20261220-01｜EB-34｜S1 回件及現況對帳｜通知未隔離，未發布
+
+- 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
+- ChatGPT 確認 Grok S1_BLOCKED，R5 原書審 QA_PASS 保留。現場核准帳號簽核、代理、長假等 LINE 通知未隔離，現有程式可能外送，禁止試單。歷史 UI 驗收 bot 僅桌面。沿原幕僚長查詢 S1 尚未直接確認的手機 LINE WebView 與隔離能力。
+- 兩次匿名對帳均為 17 筆 SUBMITTED 各一張單、4 筆 FAILED 均無單、在途 0。14 筆相關台帳現存待核准預占無差異。無法由餘額重建歷史每次扣放。原部署 @198、HEAD 及原權限已核，實際回退 NOT_RUN。
+- 已查實兩庫無已建規則集、Pages 來自主分支根目錄。原帳號兩 trigger 均為 HEAD。實際重試 10 分鐘、通知 1 分鐘，原生觸發 ID 篩選去敏存證，近七日失敗及逾時 0、17，抽查 2 筆為伺服器錯誤。跨帳號完整性與 ScriptApp 識別格式未證。
+- 保持合併前 STOP，未轉 ready、未合併、未部署、未跑正式實機。後續只能在原邊界解除阻擋，無人為新增 one-shot。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base main 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252 合併預覽 4e9840d18c164312e4d74b3cbcd2282014f2607f。PR CI 21/21 成功。
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base main a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66 合併預覽 d36a2ad8eb6099df1bbfe37159f6641ce7bc99e7。PR CI 1/1 成功。
+- ChatGPT 僅追加 docs/eb34-qa-convergence-20261218 的 ops/CURRENT_STATE.md。兩份文件 Draft #254 與 #67 維持待合併。
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S2_QA.zip https://drive.google.com/file/d/1s8pkStchdz-QaGT2uE-lpw0AD8H8lmLo/view?usp=drivesdk fileId 1s8pkStchdz-QaGT2uE-lpw0AD8H8lmLo SHA256 7856b58409c2fd96822627b1e373f2edf798f4c587543218bb8a264fbb7cf4a2 5186 B CRC 4 SUMS 3
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S1_BLOCKED.zip https://drive.google.com/file/d/1Eacu5wFnBtiCBxHUYLG2NM6CWRrsTQMO/view?usp=drivesdk fileId 1Eacu5wFnBtiCBxHUYLG2NM6CWRrsTQMO SHA256 56eaa1538f9090fd99488a26af0d35d4b0e1efbf2e6e9be28e3f653da1bfaa09 8730 B CRC 8 SUMS 7
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S1_BLOCKED_READBACK.txt https://drive.google.com/file/d/1W27ubWWNKZFhUGggSaPWAl26E_j1J_Q6/view?usp=drivesdk fileId 1W27ubWWNKZFhUGggSaPWAl26E_j1J_Q6 SHA256 56e04e8d726925f3aa1a485b711ebab8b7b264ac7bfa10fce926951b8c4f8b40 2252 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_SUPPLEMENT.zip https://drive.google.com/file/d/1rbs6BWfuIzmIxN0uNCNoiXQ33OEP5OHX/view?usp=drivesdk fileId 1rbs6BWfuIzmIxN0uNCNoiXQ33OEP5OHX SHA256 8c74c13ecbb1ba447d49c20b04c77c0626179c1cbf786648f8eb314675087f44 8170 B CRC 7 SUMS 6
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_SUPPLEMENT_SYNC.txt https://drive.google.com/file/d/1XmfYez8r2B3yZkY9XRG_AXr3OHhdadFv/view?usp=drivesdk fileId 1XmfYez8r2B3yZkY9XRG_AXr3OHhdadFv SHA256 cd61383559df0b09d8f3a568fb554f472328d09aa4fcf749b33c0b2f036d4d24 4619 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_BLOCKED.zip https://drive.google.com/file/d/1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz/view?usp=drivesdk fileId 1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz SHA256 ef2246310fa69189bba34e8c5453de930a17b62cdb5292d5dced2427ff3b9685 14821 B CRC 7 SUMS 6
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF.zip https://drive.google.com/file/d/1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL/view?usp=drivesdk fileId 1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL SHA256 736cb2d3af5ee7346aebd745ed508753aee90fc7e41c925d271f600e5dff5248 184538 B CRC 14 SUMS 13
+
 ## 2026-12-20 01:29 台北｜EB34-R5-RELEASE-20261220-01｜EB-34｜預檢回件 BLOCKED｜核准保留，未發布
 
 - 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
