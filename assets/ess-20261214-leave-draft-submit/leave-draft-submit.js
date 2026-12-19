@@ -1405,6 +1405,8 @@
     if (typeof p5a1LeaveSubmitHf3Close_ === 'function') p5a1LeaveSubmitHf3Close_({ skipHistory: true, restoreFocus: false });
     if (typeof setAreaBusy_ === 'function') setAreaBusy_('leaveForm', false);
     if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+    submitFlight = null;
+    sendingNow = 0;
   }
   async function refreshStatus_(requestId, guard) {
     var flight = captureFlight_();
@@ -1679,11 +1681,12 @@
   }
   async function sendRecord_(record) {
     var flight = captureFlight_();
-    sendingNow++;
+    var counted = sessionAlive_(flight);
+    if (counted) sendingNow++;
     try {
       return await sendRecordOnce_(record);
     } finally {
-      sendingNow--;
+      if (counted && sessionAlive_(flight) && sendingNow > 0) sendingNow--;
       try {
         var cur = readQueue_();
         // attempt finished but still unknown (TRANSPORT): now the manual retry button is appropriate
@@ -1771,7 +1774,7 @@
   function startDurable_(ctx) {
     if (submitFlight) return submitFlight;
     var flight = captureFlight_();
-    submitFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
+    var currentFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
       if (!sessionAlive_(flight)) return rec;
       if (rec && rec.status === 'SUBMITTED' && ctx && ctx.fromUser) {
         clearDelegateForNewForm_();
@@ -1810,9 +1813,10 @@
         if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
         return null;
       }).finally(function () {
-      submitFlight = null;
-      syncGate_();
+      if (submitFlight === currentFlight) submitFlight = null;
+      if (sessionAlive_(flight) || submitFlight === null) syncGate_();
     });
+    submitFlight = currentFlight;
     syncGate_();
     return submitFlight;
   }
@@ -1820,10 +1824,12 @@
     var existing = readQueue_();
     if (!existing || existing.status === 'SUBMITTED') return Promise.resolve(existing);
     if (submitFlight) return submitFlight;
-    submitFlight = sendRecord_(existing).finally(function () {
-      submitFlight = null;
-      syncGate_();
+    var flight = captureFlight_();
+    var currentFlight = sendRecord_(existing).finally(function () {
+      if (submitFlight === currentFlight) submitFlight = null;
+      if (sessionAlive_(flight) || submitFlight === null) syncGate_();
     });
+    submitFlight = currentFlight;
     return submitFlight;
   }
   async function resumeQueue_() {

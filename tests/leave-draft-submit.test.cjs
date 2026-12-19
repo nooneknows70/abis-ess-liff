@@ -2204,3 +2204,63 @@ test('同一頁 E001 在途送出後換 E002，遲到回應結束時解除送出
   assert.equal(sent.employeeId, 'E002');
   assert.equal(context.mutationBusy, false);
 });
+
+test('E001 請求仍掛住時 E002 可另送一筆，E001 稍後結束也不清掉 E002 的送出', async function () {
+  async function heldSwitch(settleOld) {
+    const { context, state } = host();
+    receiptNode(context);
+    context.$('leaveType').value = 'ANNUAL';
+    context.$('startDate').value = '2026-12-16';
+    let e001Release = null;
+    state.enqueue = function () {
+      state.armed = true;
+      return new Promise(function (resolve, reject) {
+        e001Release = function () { settleOld(resolve, reject); };
+      });
+    };
+    const e001Pending = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+    await waitUntil(function () { return state.armed === true; });
+    context.mutationBusy = true;
+    loginAsE002(context);
+    assert.equal(context.mutationBusy, false);
+    assert.equal(context.$('submitLeaveBtn').disabled, false);
+    let e002Release = null;
+    let e002Calls = 0;
+    state.enqueue = function (payload) {
+      e002Calls += 1;
+      return new Promise(function (resolve) {
+        e002Release = function () {
+          resolve({ requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'E002-OK', hours: 8 });
+        };
+      });
+    };
+    context.$('leaveType').value = 'ANNUAL';
+    context.$('startDate').value = '2026-12-18';
+    const e002Pending = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+    assert.notEqual(e002Pending, e001Pending);
+    await waitUntil(function () { return typeof e002Release === 'function'; });
+    assert.equal(e002Calls, 1);
+    assert.equal(context.$('submitLeaveBtn').disabled, true);
+    e001Release();
+    await e001Pending;
+    await wait(20);
+    assert.equal(context.$('submitLeaveBtn').disabled, true, 'E002 自己的送出仍在進行');
+    assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue().employeeId, 'E002');
+    assert.notEqual(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue().leaveId, 'LATE');
+    e002Release();
+    const sent = await e002Pending;
+    assert.equal(sent.leaveId, 'E002-OK');
+    assert.equal(sent.employeeId, 'E002');
+    assert.match(context.$('leaveSubmitQueueText').textContent, /E002-OK/);
+    assert.doesNotMatch(context.$('leaveSubmitQueueText').textContent, /LATE/);
+  }
+
+  await heldSwitch(function (resolve) {
+    resolve({ requestId: 'ignored', status: 'SUBMITTED', leaveId: 'LATE', hours: 8 });
+  });
+  await heldSwitch(function (resolve, reject) {
+    const err = new Error('E001 failed');
+    err.kind = 'BUSINESS';
+    reject(err);
+  });
+});
