@@ -2165,3 +2165,42 @@ test('E001 在途回應在快速換人後不得寫入 E002；同人恢復仍有�
   assert.equal(resumed.requestId, sameId);
   assert.match(same.context.$('leaveSubmitQueueText').textContent, /LV-SAME/);
 });
+
+test('同一頁 E001 在途送出後換 E002，遲到回應結束時解除送出鎖定且不污染', async function () {
+  const { context, state, storage } = host();
+  receiptNode(context);
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-16';
+  context.$('reason').value = 'E001-draft';
+  state.enqueue = function () {
+    state.armed = true;
+    return new Promise(function (resolve) {
+      state.release = function () {
+        resolve({ requestId: 'ignored', status: 'SUBMITTED', leaveId: 'LATE', hours: 8 });
+      };
+    });
+  };
+  const pending = context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await waitUntil(function () { return state.armed === true; });
+  context.mutationBusy = true;
+  assert.equal(context.$('submitLeaveBtn').disabled, true);
+  const before = storedQueue(storage);
+  loginAsE002(context);
+  assert.equal(context.mutationBusy, false);
+  state.release();
+  await pending;
+  await wait(20);
+  assert.equal(context.mutationBusy, false);
+  assert.equal(context.$('submitLeaveBtn').disabled, false);
+  assertE002Clean(context, storage, before);
+  state.enqueue = function (payload) {
+    return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'E002-OK', hours: 8 };
+  };
+  context.$('leaveType').value = 'ANNUAL';
+  context.$('startDate').value = '2026-12-18';
+  const sent = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  assert.equal(sent.status, 'SUBMITTED');
+  assert.equal(sent.leaveId, 'E002-OK');
+  assert.equal(sent.employeeId, 'E002');
+  assert.equal(context.mutationBusy, false);
+});

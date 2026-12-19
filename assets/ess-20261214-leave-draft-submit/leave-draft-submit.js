@@ -1401,6 +1401,10 @@
     clearPollDeadline_();
     cancelReceiptTimer_();
     cancelResumeTimers_();
+    if (typeof p5a1LeaveSubmitHf3SetSubmitting_ === 'function') p5a1LeaveSubmitHf3SetSubmitting_(false);
+    if (typeof p5a1LeaveSubmitHf3Close_ === 'function') p5a1LeaveSubmitHf3Close_({ skipHistory: true, restoreFocus: false });
+    if (typeof setAreaBusy_ === 'function') setAreaBusy_('leaveForm', false);
+    if (typeof mutationBusy !== 'undefined') mutationBusy = false;
   }
   async function refreshStatus_(requestId, guard) {
     var flight = captureFlight_();
@@ -1807,7 +1811,7 @@
         return null;
       }).finally(function () {
       submitFlight = null;
-      if (sessionAlive_(flight)) syncGate_();
+      syncGate_();
     });
     syncGate_();
     return submitFlight;
