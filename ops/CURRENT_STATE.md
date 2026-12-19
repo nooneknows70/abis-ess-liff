@@ -1,3 +1,10 @@
+## 2026-12-19 19:56 台北｜EB34-SPECIAL-180-20261219-R4｜釐清本機切片與待交 v01，預檢尚未放行
+
+- 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。19:35 起已從 Drive 原件與 GitHub 核復書審資料。無新 START。更正上一筆預計包裝方式，原執行端 19:38 說明 5feefeb6 為本機 42/46 切片，首次 v01 尚未交付。預計含 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff 與 [#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) a32cba20f13695f07b9b4300411a1f180c1c5b1a，overlay SHA256 e58efa1d404e52ff3ccfa148cc78b4295940d9305c531b5cca42d6db64a35b81。
+- [ABIS_ESS_EB34_SPECIAL_180_R4_PRE_FLIGHT_STATUS_20261219_1955.txt](https://drive.google.com/file/d/1uy7A5KxXD-UnzPB-vlk6GDh5GoVuhCQd/view?usp=drivesdk) fileId 1uy7A5KxXD-UnzPB-vlk6GDh5GoVuhCQd SHA256 b2df3991d3b08a9ce469caf2ade939595a448228d95cf377abfc958126840b65 6865 B
+- [ABIS_ESS_EB34_SPECIAL_180_R4_QA_OBS_02_ACK_SYNC_20261219.txt](https://drive.google.com/file/d/14f3oAGWo99hnyu778TJx1_EgZl6-Qqna/view?usp=drivesdk) fileId 14f3oAGWo99hnyu778TJx1_EgZl6-Qqna SHA256 7f2fff3d583f2abc8806c04d5e0c2caae3911e93725d32589e2e28ca664a19ca 3669 B
+- 回報 19:53 多餘的重複檢查迴圈逾時，已移除，等待 add-only 原件與包外讀回核對所報切片、腳本與原始輸出。不得刪除任何歷史或失敗。R4 0/1、未凍結、one-shot NOT_RUN。維持 v05 五項範圍與必要驗證、原凍結規格及 MUST-01～04，禁止扣輪或全量。全程 NT$0、ALL HOLD，禁合併、轉 ready、部署、正式寫入、trigger、properties、Stage/E2、實機、新登入、付費、安裝、擴權、新排程、外部通知。#244/#248/main 不動。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。Grok 最高 PRELIM_QA，ChatGPT 獨立書審，正式發布另核。
+
 ## 2026-12-19 18:55 台北｜EB34-SPECIAL-180-20261219-R4｜觀察 02 讀回，分開追蹤 v01 及移轉修正版
 
 - 台北 2026-12-19T18:13:00+08:00 至 2026-12-19T21:13:00+08:00（UTC 2026-12-19T10:13:00+00:00 至 2026-12-19T13:13:00+00:00），180 分鐘含等待及書審，截止即 STOP。原幕僚長核對觀察 02 及同步回執，18:50 查重送達。預檢 v01 對象為 [#252](https://github.com/nooneknows70/abis-ess-backend/pull/252) 94615f8c17a2ef024814b4d86400e058990e51ff 及 [#66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 5feefeb62199f0bdd35ce8ae50669504ea1e5b0d。LIFF 後續修正為 a32cba20f13695f07b9b4300411a1f180c1c5b1a，overlay SHA256 e58efa1d404e52ff3ccfa148cc78b4295940d9305c531b5cca42d6db64a35b81。兩檔 blob 已讀回。異版不沿用驗證結果。
