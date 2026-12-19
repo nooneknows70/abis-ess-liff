@@ -1749,11 +1749,15 @@
     var local = readQueue_();
     if (!local) {
       var nowMs = Date.now();
-      if (nowMs - lastStatusRefreshAt < 30000) return null;
+      if (nowMs - lastStatusRefreshAt < 30000) {
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
+        return null;
+      }
       lastStatusRefreshAt = nowMs;
       if (token_() && typeof call === 'function') await refreshStatus_('');
       local = readQueue_();
       if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
+      if (!local && el_('leaveSubmitQueueBanner')) renderBanner_(null);
       return local;
     }
     renderBanner_(local);
@@ -2460,6 +2464,7 @@
     wrap('enterApp', function (base) {
       return function () {
         var result = base.apply(this, arguments);
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(readQueue_());
         bindFields_();
         syncGate_();
         installInnerViewGuard_();
@@ -2531,7 +2536,15 @@
       return function () {
         screenGen += 1;
         clearDelegateIdentity_();
+        pollGen += 1;
+        polling = false;
+        pollServerPending = false;
+        clearPollDeadline_();
+        pendingFinish = null;
         var result = base.apply(this, arguments);
+        // PERF-6 does not own #leaveSubmitQueueBanner. Hide it on logout even
+        // when perf6OwnsClear_() is true, or the next employee sees this receipt.
+        if (el_('leaveSubmitQueueBanner')) renderBanner_(null);
         if (!perf6OwnsClear_()) clearScreenNow_();
         return result;
       };

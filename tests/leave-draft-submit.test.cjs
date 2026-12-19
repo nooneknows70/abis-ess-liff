@@ -63,7 +63,7 @@ function host() {
     const node = {
       tagName: tag,
       _id: '',
-      textContent: '',
+      _text: '',
       className: '',
       hidden: false,
       value: '',
@@ -112,6 +112,14 @@ function host() {
       }
     };
     node.classList = classListFor(node);
+    Object.defineProperty(node, 'textContent', {
+      get() { return this._text; },
+      set(value) {
+        this._text = value == null ? '' : String(value);
+        this.children = [];
+        this.firstChild = null;
+      }
+    });
     Object.defineProperty(node, 'ownerDocument', { get: function () { return document; } });
     Object.defineProperty(node, 'id', {
       get() { return this._id; },
@@ -379,6 +387,8 @@ function host() {
     const login = context.$('login');
     if (login) login.classList.remove('hide');
   };
+  state.entered = 0;
+  context.enterApp = function () { state.entered += 1; };
   document.defaultView = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'leave-draft-submit.js' });
@@ -1951,4 +1961,42 @@ test('登出、換人或重設表單後，舊的代理人暫存不會再被一�
   await reset.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
   btn = reset.context.$('leaveDefaultDelegateApply');
   assert.ok(!btn || btn.classList.contains('hide'));
+});
+
+function assertQueueBannerCleared(context) {
+  const banner = context.$('leaveSubmitQueueBanner');
+  assert.ok(banner, 'banner exists after the first receipt');
+  assert.equal(banner.classList.contains('hide'), true);
+  assert.equal(banner.textContent, '');
+  assert.equal(banner.children.length, 0);
+  assert.doesNotMatch(String(banner.textContent || ''), /ED40|已送出/);
+}
+
+test('E001 送單後登出，E002 登入時佇列橫幅不殘留；PERF-6 在場與否都要清掉', async function () {
+  for (const withPerf6 of [false, true]) {
+    const { context, state } = host();
+    if (withPerf6) context.perf6ClearSuccessReceipt_ = function () {};
+    assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.perf6OwnsClear(), withPerf6);
+    context.$('leaveType').value = 'ANNUAL';
+    context.$('startDate').value = '2026-12-16';
+    state.enqueue = function (payload) {
+      return { requestId: payload.requestId, status: 'SUBMITTED', leaveId: 'ED40', hours: 8 };
+    };
+    const rec = await context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+    assert.equal(rec.status, 'SUBMITTED');
+    assert.equal(rec.leaveId, 'ED40');
+    const shown = context.$('leaveSubmitQueueText');
+    assert.ok(shown);
+    assert.match(shown.textContent, /ED40/);
+    context.showLogin();
+    assertQueueBannerCleared(context);
+    context.homeData.employee = { id: 'E002', name: '乙' };
+    context.rememberedEmployeeId = 'E002';
+    context.sessionToken = 'session-e002';
+    context.enterApp();
+    assert.equal(state.entered, 1);
+    assertQueueBannerCleared(context);
+    await context.ABIS_LEAVE_DRAFT_SUBMIT.resume();
+    assertQueueBannerCleared(context);
+  }
 });
