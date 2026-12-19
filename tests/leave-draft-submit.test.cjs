@@ -1401,14 +1401,20 @@ test('EB-29 v10：撤回後的 perf6 收據（#perf6Receipt「ถอนแล้
   context.hideAppSections();
   assert.equal(el.classList.contains('hide'), true, 'EB-34：剛畫出的成功收據於換頁立即隱藏');
   const realNow = Date.now;
-  const later = realNow() + 6000;
-  Date.now = function () { return later; };
+  const baseNow = realNow();
+  const later = baseNow + 6000;
+  Date.now = function () { return baseNow; };
   try {
+    // R5-QA-LAG-01：在基準時間重繪同一筆撤回收據，確認可見
     context.perf6PaintReceipt_('withdraw');
     assert.equal(el.textContent, 'ถอนแล้ว');
-    assert.equal(el.classList.contains('hide'), false, '重繪後撤回收據須重新可見');
+    assert.equal(el.classList.contains('hide'), false, '基準時間重繪後撤回收據須可見');
+    // 之後不再重繪；只把時間推進 +6000 ms，讓同一筆收據實際變為過時
+    Date.now = function () { return later; };
+    assert.equal(Date.now() - baseNow, 6000);
+    assert.equal(el.classList.contains('hide'), false, '延時 +6000ms 後、切頁前，過時收據仍可見');
     context.hideAppSections();
-    assert.equal(el.classList.contains('hide'), true, '過時的收據在換畫面時隱藏');
+    assert.equal(el.classList.contains('hide'), true, '過時（+6000ms）的收據在換畫面時隱藏');
     context.perf6PaintReceipt_('withdraw');
     assert.equal(el.classList.contains('hide'), false, '再次重繪後收據須可見');
     el.setAttribute('data-perf6-state', 'retry');
