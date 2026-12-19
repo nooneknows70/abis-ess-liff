@@ -1,3 +1,27 @@
+## 2026-12-20 01:48 台北｜EB34-R5-RELEASE-20261220-01｜EB-34 R5｜正式發布已核准，實機與隔離不足｜S2_BLOCKED，未發布
+
+- 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
+- 原 UI 驗收 bot 01:43 實答現有端只有桌面，沒有可用的手機 LINE WebView，也沒有免新登入、無真人收件且簽核／代理／長假皆隔離的組合。原幕僚長彙整 S2_BLOCKED，ChatGPT 獨立核對確認。核准保留，禁止試送真人通知或合併後補驗。
+- 原書面 QA_PASS 保留。核准版本及兩個 main 未漂移。@198、HEAD 對原碼各 106/106 相符。兩次核實 21 請求，17 各一張假單，4 失敗無單，當時在途 0，14 筆現存台帳預占無差異。回退工具可用，實際部署、實機、正式速度、回退均 NOT_RUN。
+- 腳本繫結容器目前只有一位 owner。僅能驗證現帳號的兩支計時器，原生 ID 已去敏記錄，跨擁有者未完整證實。HEAD 重試每 10 分鐘、通知每 1 分鐘，通知舊載 5 分鐘保留。七日失敗及逾時重試 0、通知 17，逐筆補查為 16 筆伺服器錯誤、1 筆執行超時。
+- 下一步待定位原授權範圍內已登入、可保障通知隔離的手機驗收組。若無，維持合併前 STOP。恢復時先沿原單核身分、路由、觸發器、版本、回退，重取非原子基線並確認無漂移。文件合併與正式公布均未執行。
+- nooneknows70/abis-ess-backend #252 cursor/ess-leave-flow-r1-02d9 head f254e8eeacfa993abcf68c65762d83a0b3edfce3 base main 86da9964aaf6019599d8313e006e3fd124edf787 https://github.com/nooneknows70/abis-ess-backend/pull/252 合併預覽 4e9840d18c164312e4d74b3cbcd2282014f2607f。PR CI 21/21 成功。
+- nooneknows70/abis-ess-liff #66 cursor/leave-async-submit-9606 head 7a29f64870cefb8ca6fc7a752bbca71725dadd88 base main a30dfd937a8a13e367428b38e7fd224549aa95f4 https://github.com/nooneknows70/abis-ess-liff/pull/66 合併預覽 d36a2ad8eb6099df1bbfe37159f6641ce7bc99e7。PR CI 1/1 成功。
+- ChatGPT 僅追加 docs/eb34-qa-convergence-20261218 的 ops/CURRENT_STATE.md。兩份文件 Draft #254 與 #67 維持待合併。
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_RELEASE_REVIEW.zip https://drive.google.com/file/d/1BTUUOCUGaxp-kQlVL-l1VecrIVAiOK0g/view?usp=drivesdk fileId 1BTUUOCUGaxp-kQlVL-l1VecrIVAiOK0g SHA256 58bba713486bd98295a9cfef2080e081a2884eeffe0dea721bf4db9a6ea268ac 10520 B CRC 6 SUMS 5
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S2_BLOCKED.zip https://drive.google.com/file/d/18sqAvWXhMNK91evogEU7NxkcwI5PHYdc/view?usp=drivesdk fileId 18sqAvWXhMNK91evogEU7NxkcwI5PHYdc SHA256 37fe484592edf34ff749da1c903e7b199bc4538dbe24e5e70fa6b5858fbd18c5 6068 B CRC 5 SUMS 4
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S2_BLOCKED_READBACK.txt https://drive.google.com/file/d/1fR96KSZWrdWq84xJO89Q4Spap2gubn2z/view?usp=drivesdk fileId 1fR96KSZWrdWq84xJO89Q4Spap2gubn2z SHA256 b71324d4d0f21ea6c799df9602c3f1e461e0314e353ffbb04d57f3f951887297 1766 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S2_QA.zip https://drive.google.com/file/d/1s8pkStchdz-QaGT2uE-lpw0AD8H8lmLo/view?usp=drivesdk fileId 1s8pkStchdz-QaGT2uE-lpw0AD8H8lmLo SHA256 7856b58409c2fd96822627b1e373f2edf798f4c587543218bb8a264fbb7cf4a2 5186 B CRC 4 SUMS 3
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S2_QA_SYNC.txt https://drive.google.com/file/d/1CO9yiJv6hI6ZUAFaWaAxq1vurQFt62ye/view?usp=drivesdk fileId 1CO9yiJv6hI6ZUAFaWaAxq1vurQFt62ye SHA256 45bb89b2d17eb13caa839a1d1a345581dd3154a985582a90b79762cff8364771 5242 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S1_BLOCKED.zip https://drive.google.com/file/d/1Eacu5wFnBtiCBxHUYLG2NM6CWRrsTQMO/view?usp=drivesdk fileId 1Eacu5wFnBtiCBxHUYLG2NM6CWRrsTQMO SHA256 56eaa1538f9090fd99488a26af0d35d4b0e1efbf2e6e9be28e3f653da1bfaa09 8730 B CRC 8 SUMS 7
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_S1_BLOCKED_READBACK.txt https://drive.google.com/file/d/1W27ubWWNKZFhUGggSaPWAl26E_j1J_Q6/view?usp=drivesdk fileId 1W27ubWWNKZFhUGggSaPWAl26E_j1J_Q6 SHA256 56e04e8d726925f3aa1a485b711ebab8b7b264ac7bfa10fce926951b8c4f8b40 2252 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_BLOCKED.zip https://drive.google.com/file/d/1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz/view?usp=drivesdk fileId 1Zw1XvWzREk8Y7dg93dy4hmCZOPXx6LHz SHA256 ef2246310fa69189bba34e8c5453de930a17b62cdb5292d5dced2427ff3b9685 14821 B CRC 7 SUMS 6
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_BLOCKED_READBACK.txt https://drive.google.com/file/d/1e1_mANMW4FRg5VwXjcPOxHvDBXO2buMO/view?usp=drivesdk fileId 1e1_mANMW4FRg5VwXjcPOxHvDBXO2buMO SHA256 fb639b5bd5b0e4f9dff1dc2efccc95e6d68c74ea945b541bddc60f8c1b698b31 2636 B
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF.zip https://drive.google.com/file/d/1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL/view?usp=drivesdk fileId 1Qt6rJGxh2FD7ebenH4ozUuokS4f5UMPL SHA256 736cb2d3af5ee7346aebd745ed508753aee90fc7e41c925d271f600e5dff5248 184538 B CRC 14 SUMS 13
+- ABIS_ESS_EB34_R5_RELEASE_20261220_01_HANDOFF_SYNC.txt https://drive.google.com/file/d/1wND4tYrEJ-Md9O-gb43yvtdzaK_G9R2a/view?usp=drivesdk fileId 1wND4tYrEJ-Md9O-gb43yvtdzaK_G9R2a SHA256 009ea382b96eab1d56d147d1bf5cc01cdb7630e51cb42a99da91becc786ac8b5 4969 B
+- ABIS_ESS_EB34_SPECIAL_120_R5_INDEPENDENT_QA_20261219.txt https://drive.google.com/file/d/13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68/view?usp=drivesdk fileId 13ORTxWwBPMRlpmcz82wl9OtYUnLZKI68 SHA256 17d6aca9933dc4f08a974a0a8a00783c667514a62fdc4e15b23e5975f4773b36 18556 B
+- ABIS_ESS_EB34_SPECIAL_120_R5_QA_EVIDENCE_20261219.zip https://drive.google.com/file/d/1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx/view?usp=drivesdk fileId 1ylEftowpmJ3BGY6yjhfEHPzA_g_nlOCx SHA256 3570c4515ee59e0413fd1736af51c86ae00ef9504bf7dcda02d58250bf389896 38993 B CRC 14 SUMS 13
+
 ## 2026-12-20 01:41 台北｜EB34-R5-RELEASE-20261220-01｜EB-34｜S1 回件及現況對帳｜通知未隔離，未發布
 
 - 廖總於原對話明示「核准 EB-34 R5 正式發布」。依已審查的 09_RELEASE_REVIEW.txt，僅批准指定兩版一次必要合併、正式部署、原核准測試帳號 UI bot 實機驗證及失敗時既定回退。工程 STOP，R5 1/1 餘 0，舊帳、失敗與期限封存。NT$0，其他 ALL HOLD、凍結規格、簽核及角色不變。禁止新登入、增權、安裝、改 trigger 或 Properties、名單及無關正式寫入、推播、另開工程或重跑 one-shot。#244、#248、V153、文件 PR 不在發布範圍。
