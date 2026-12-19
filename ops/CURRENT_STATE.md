@@ -1,3 +1,10 @@
+## 2026-12-19 11:26 台北｜EB34-LINK-CHECK-20261219-02｜COMM_ONLY｜斷線續接查核包 7 件，CRC、SUMS 6/6 一致｜原會話 BLOCKED，未送出，端到端未驗
+
+- [ABIS_ESS_EB34_LINK_CHECK_20261219_02.zip](https://drive.google.com/file/d/13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL/view?usp=drivesdk) fileId 13b2GB6zu6VN4Dr2OOwDklHkbs7AEPTsL SHA256 1940d8daec8d9735f2119b258de80f4dbd5b671d902f635cd5f70cde567ce317 10035 B。QA Drive add-only，已下載 cmp、SHA256 一致。
+- 只做通訊核對。G = bc1acd64f17abe58237ca88c。原 ESS 建置 bot → 原幕僚長，恢復原會話後先按工單、版本及判定 SHA 查重，讀 QA Drive 原件及同步回執，再核雙 Draft 的 commit 和 branch 全文。不補送過期判定。禁止重派。
+- 核對 22 份 Drive 紀錄與兩 Draft 11 組歷史版本。R3 v01–04 有判定 ACK 摘要，v05 已同步、原提示未送出、無 ACK。斷線重建與反例 12/12，僅通訊離線驗證，無自動喚醒。缺少任一回執、版本不符或連線中斷即 BLOCKED。收件簽收與授權分開。
+- EB34-SPECIAL-180-20261219-R3 11:13 到期 STOP，v05 PRECHECK_FAIL，0/1，無可用輪次，未凍結，正式 one-shot NOT_RUN。原帳本與失敗證據封存。Grok 上限 PRELIM_QA。ALL HOLD，零新增費用限制。禁合併、部署、trigger、Stage/E2、正式寫入、實機、新登入、擴權、安裝、付費、新排程與外部通知。GAS parity、LINE WebView、正式速度、UI bot、實際回退 NOT_RUN。#244/#248/main 不動。
+
 ## 2026-12-19 11:13 台北｜EB34-SPECIAL-180-20261219-R3｜到期 STOP｜v05 PRECHECK_FAIL｜0/1 未凍結｜正式測試 NOT_RUN
 
 - [ABIS_ESS_EB34_SPECIAL_180_R3_DEADLINE_STOP_20261219.txt](https://drive.google.com/file/d/1XTVlu41xZmwAD7q8mcMb_8XJk6Qww5HZ/view?usp=drivesdk) fileId 1XTVlu41xZmwAD7q8mcMb_8XJk6Qww5HZ SHA256 2b30dbeb483fd2575d8859e3e81fbf51843f41169751da969baede8c1daa1c1f 12593 B  已下載 cmp 一致。
