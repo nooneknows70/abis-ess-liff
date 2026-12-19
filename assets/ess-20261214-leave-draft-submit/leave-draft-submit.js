@@ -97,10 +97,12 @@
   var lastReceiptAt = 0;
   var RECEIPT_CLEAR_MS = 8000;
   var screenGen = 0;
+  var sessionGen = 0;
   var receiptTimer = 0;
   var receiptTimerGen = 0;
   var pollServerPending = false;
   var pollDeadlineTimer = 0;
+  var resumeTimerIds = [];
   var installed = false;
   var polling = false;
   var pollGen = 0;
@@ -1343,13 +1345,71 @@
     bindDelegate_();
   }
 
+  function captureFlight_() {
+    return {
+      employeeId: employeeId_(),
+      screenGen: screenGen,
+      pollGen: pollGen,
+      session: token_(),
+      sessionGen: sessionGen
+    };
+  }
+  function flightAlive_(mark, guard) {
+    if (!mark) return false;
+    if (mark.employeeId !== employeeId_()) return false;
+    if (mark.screenGen !== screenGen || mark.pollGen !== pollGen) return false;
+    if (mark.session !== token_() || mark.sessionGen !== sessionGen) return false;
+    if (!guard) return true;
+    if (guard.gen != null && guard.gen !== pollGen) return false;
+    if (guard.pollGen != null && guard.pollGen !== pollGen) return false;
+    if (guard.screenGen != null && guard.screenGen !== screenGen) return false;
+    if (guard.session != null && guard.session !== token_()) return false;
+    if (guard.sessionGen != null && guard.sessionGen !== sessionGen) return false;
+    if (guard.employeeId != null && guard.employeeId !== employeeId_()) return false;
+    return true;
+  }
+  // A finished enqueue bumps pollGen on purpose. Logout and enterApp also bump
+  // sessionGen, so the submit completion path keys off that, not pollGen.
+  function sessionAlive_(mark) {
+    if (!mark) return false;
+    if (mark.employeeId !== employeeId_()) return false;
+    if (mark.screenGen !== screenGen) return false;
+    if (mark.session !== token_() || mark.sessionGen !== sessionGen) return false;
+    return true;
+  }
+  function cancelResumeTimers_() {
+    var i;
+    for (i = 0; i < resumeTimerIds.length; i++) clearTimeout(resumeTimerIds[i]);
+    resumeTimerIds = [];
+  }
+  function scheduleResume_(delay) {
+    var mark = captureFlight_();
+    var timer = setTimeout(function () {
+      if (!flightAlive_(mark)) return;
+      resumeQueue_();
+    }, delay);
+    resumeTimerIds.push(timer);
+    unrefTimer_(timer);
+  }
+  function bumpSession_() {
+    sessionGen += 1;
+    screenGen += 1;
+    pollGen += 1;
+    polling = false;
+    pollServerPending = false;
+    pendingFinish = null;
+    clearPollDeadline_();
+    cancelReceiptTimer_();
+    cancelResumeTimers_();
+  }
   async function refreshStatus_(requestId, guard) {
+    var flight = captureFlight_();
     if (typeof call !== 'function' || !token_()) return readQueue_();
     try {
       var payload = { sessionToken: token_() };
       if (requestId) payload.requestId = requestId;
       var res = await call('leaveSubmitStatus', payload);
-      if (guard && (guard.gen !== pollGen || guard.session !== token_())) return readQueue_();
+      if (!flightAlive_(flight, guard)) return readQueue_();
       var items = normalizeStatusList_(res);
       var hit = null;
       for (var i = 0; i < items.length; i++) {
@@ -1382,6 +1442,7 @@
       onTerminal_(previous, readQueue_());
       return readQueue_();
     } catch (err) {
+      if (!flightAlive_(flight, guard)) return readQueue_();
       return readQueue_();
     }
   }
@@ -1484,9 +1545,10 @@
     polling = true;
     pollServerPending = false;
     clearPollDeadline_();
+    var pollFlight = captureFlight_();
     pollDeadlineTimer = setTimeout(function () {
       pollDeadlineTimer = 0;
-      if (gen !== pollGen || token_() !== session) return;
+      if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
       pausePoll_(requestId, inflight > 0);
     }, Math.max(0, deadline - Date.now()));
     unrefTimer_(pollDeadlineTimer);
@@ -1507,12 +1569,12 @@
       if (!(remain > 0)) { pausePoll_(requestId, inflight > 0); return; }
       if (wait > remain) wait = remain;
       var timer = setTimeout(function () {
-        if (gen !== pollGen || token_() !== session) return;
+        if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
         if (Date.now() >= deadline) { pausePoll_(requestId, true); return; }
         inflight += 1;
-        refreshStatus_(requestId, { gen: gen, session: session }).then(function (next) {
+        refreshStatus_(requestId, pollFlight).then(function (next) {
           inflight -= 1;
-          if (gen !== pollGen || token_() !== session) return;
+          if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
           if (Date.now() >= deadline) {
             if (openStatus(next)) pausePoll_(requestId, false);
             else { polling = false; pollServerPending = false; clearPollDeadline_(); }
@@ -1522,7 +1584,7 @@
           else { polling = false; pollServerPending = false; clearPollDeadline_(); }
         }, function () {
           inflight -= 1;
-          if (gen !== pollGen || token_() !== session) return;
+          if (!flightAlive_(pollFlight) || gen !== pollGen || token_() !== session) return;
           if (Date.now() >= deadline) pausePoll_(requestId, false);
         });
       }, wait);
@@ -1565,6 +1627,7 @@
     return record;
   }
   async function fallbackSubmit_(record) {
+    var flight = captureFlight_();
     try {
       var result = await call('submitLeave', {
         sessionToken: token_(),
@@ -1573,6 +1636,7 @@
         draftId: record.draftId,
         draftVersion: record.draftVersion
       });
+      if (!flightAlive_(flight)) return record;
       record.status = 'SUBMITTED';
       record.leaveId = result && result.leaveId || '';
       record.hours = result && result.hours;
@@ -1584,6 +1648,7 @@
       renderBanner_(record);
       return record;
     } catch (err) {
+      if (!flightAlive_(flight)) return record;
       if (err && err.kind === 'TRANSPORT') {
         record.status = 'SENDING';
         record.message = '送出中';
@@ -1592,6 +1657,7 @@
         renderBanner_(record);
         if (typeof p4a13ConfirmSubmitResult_ === 'function') {
           var recovered = await p4a13ConfirmSubmitResult_(record.requestId, null);
+          if (!flightAlive_(flight)) return record;
           if (recovered && recovered.leaveId) {
             record.status = 'SUBMITTED';
             record.leaveId = recovered.leaveId;
@@ -1608,6 +1674,7 @@
     }
   }
   async function sendRecord_(record) {
+    var flight = captureFlight_();
     sendingNow++;
     try {
       return await sendRecordOnce_(record);
@@ -1616,11 +1683,12 @@
       try {
         var cur = readQueue_();
         // attempt finished but still unknown (TRANSPORT): now the manual retry button is appropriate
-        if (!sendingNow && cur && String(cur.status).toUpperCase() === 'SENDING') renderBanner_(cur);
+        if (sessionAlive_(flight) && !sendingNow && cur && String(cur.status).toUpperCase() === 'SENDING') renderBanner_(cur);
       } catch (ignore) {}
     }
   }
   async function sendRecordOnce_(record) {
+    var flight = captureFlight_();
     writeQueue_(record);
     renderBanner_(record);
     try {
@@ -1632,8 +1700,10 @@
         leave: record.leave,
         async: true
       });
+      if (!flightAlive_(flight)) return record;
       return applyEnqueueResult_(record, result);
     } catch (err) {
+      if (!flightAlive_(flight)) return record;
       if (isUnknownAction_(err)) return fallbackSubmit_(record);
       if (err && err.kind === 'TRANSPORT') {
         record.status = 'SENDING';
@@ -1641,7 +1711,8 @@
         record.updatedAt = Date.now();
         writeQueue_(record);
         renderBanner_(record);
-        await refreshStatus_(record.requestId);
+        await refreshStatus_(record.requestId, flight);
+        if (!flightAlive_(flight)) return record;
         var cur = readQueue_() || record;
         var st = String(cur.status || '').toUpperCase();
         if (st === 'QUEUED' || st === 'PROCESSING') pollSoon_(cur.requestId);
@@ -1651,11 +1722,13 @@
     }
   }
   async function durableCommit_(ctx) {
+    var flight = captureFlight_();
     var existing = readQueue_();
     if (existing && (existing.status === 'QUEUED' || existing.status === 'PROCESSING' || existing.status === 'SENDING')) {
       renderBanner_(existing);
       if (existing.status === 'SENDING') return sendRecord_(existing);
-      await refreshStatus_(existing.requestId);
+      await refreshStatus_(existing.requestId, flight);
+      if (!flightAlive_(flight)) return existing;
       return readQueue_() || existing;
     }
     var leave = cloneLeave_(ctx && ctx.leave || currentLeave_());
@@ -1667,6 +1740,7 @@
     }
     if (typeof p5a108FlushDraft_ === 'function') {
       var ready = await p5a108FlushDraft_();
+      if (!flightAlive_(flight)) return readQueue_();
       if (!ready) {
         var syncErr = new Error(typeof p5a108DraftText_ === 'function' ? p5a108DraftText_('saveFail') : '草稿尚未同步');
         throw syncErr;
@@ -1692,7 +1766,9 @@
   }
   function startDurable_(ctx) {
     if (submitFlight) return submitFlight;
+    var flight = captureFlight_();
     submitFlight = Promise.resolve().then(function () { return durableCommit_(ctx); }).then(async function (rec) {
+      if (!sessionAlive_(flight)) return rec;
       if (rec && rec.status === 'SUBMITTED' && ctx && ctx.fromUser) {
         clearDelegateForNewForm_();
         pick.source = '';
@@ -1723,6 +1799,7 @@
       }
         return rec;
       }).catch(function (err) {
+        if (!sessionAlive_(flight)) return null;
         var mapped = mapLeaveTypeError_(err) || (err && err.message) || requiredText_();
         if (typeof message === 'function') message(mapped, 'warning');
         if (typeof mutationBusy !== 'undefined') mutationBusy = false;
@@ -1730,7 +1807,7 @@
         return null;
       }).finally(function () {
       submitFlight = null;
-      syncGate_();
+      if (sessionAlive_(flight)) syncGate_();
     });
     syncGate_();
     return submitFlight;
@@ -1747,6 +1824,7 @@
   }
   async function resumeQueue_() {
     var local = readQueue_();
+    var flight = captureFlight_();
     if (!local) {
       var nowMs = Date.now();
       if (nowMs - lastStatusRefreshAt < 30000) {
@@ -1754,14 +1832,16 @@
         return null;
       }
       lastStatusRefreshAt = nowMs;
-      if (token_() && typeof call === 'function') await refreshStatus_('');
+      if (token_() && typeof call === 'function') await refreshStatus_('', flight);
+      if (!flightAlive_(flight)) return readQueue_();
       local = readQueue_();
       if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
       if (!local && el_('leaveSubmitQueueBanner')) renderBanner_(null);
       return local;
     }
     renderBanner_(local);
-    await refreshStatus_(local.requestId);
+    await refreshStatus_(local.requestId, flight);
+    if (!flightAlive_(flight)) return readQueue_();
     local = readQueue_();
     if (local && local.status === 'SENDING') return retry();
     if (local && (local.status === 'QUEUED' || local.status === 'PROCESSING')) pollSoon_(local.requestId);
@@ -2457,12 +2537,13 @@
         bindFields_();
         maybeApplyDefaultDelegate_();
         syncGate_();
-        setTimeout(function () { resumeQueue_(); }, 5000);
+        scheduleResume_(5000);
         return result;
       };
     });
     wrap('enterApp', function (base) {
       return function () {
+        bumpSession_();
         var result = base.apply(this, arguments);
         if (el_('leaveSubmitQueueBanner')) renderBanner_(readQueue_());
         bindFields_();
@@ -2473,7 +2554,7 @@
         // EB-29 v2: do not issue an RPC inside the login -> enterApp step; an RPC
         // there races the PERF7 login-session bind, which bumps PERF3 load seqs
         // and makes the in-flight homeBootstrap reply be dropped as stale.
-        setTimeout(function () { resumeQueue_(); }, 3000);
+        scheduleResume_(3000);
         return result;
       };
     });
@@ -2534,13 +2615,8 @@
     });
     wrap('showLogin', function (base) {
       return function () {
-        screenGen += 1;
+        bumpSession_();
         clearDelegateIdentity_();
-        pollGen += 1;
-        polling = false;
-        pollServerPending = false;
-        clearPollDeadline_();
-        pendingFinish = null;
         var result = base.apply(this, arguments);
         // PERF-6 does not own #leaveSubmitQueueBanner. Hide it on logout even
         // when perf6OwnsClear_() is true, or the next employee sees this receipt.

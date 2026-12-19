@@ -2000,3 +2000,168 @@ test('E001 送單後登出，E002 登入時佇列橫幅不殘留；PERF-6 在場
     assertQueueBannerCleared(context);
   }
 });
+
+function storedQueue(storage) {
+  const raw = storage.get('abis_leave_submit_queue_v1');
+  return raw ? JSON.parse(raw) : null;
+}
+
+async function waitUntil(predicate) {
+  for (let i = 0; i < 40 && !predicate(); i++) await wait(5);
+  assert.equal(predicate(), true);
+}
+
+function loginAsE002(context) {
+  context.showLogin();
+  context.homeData.employee = { id: 'E002', name: '乙' };
+  context.rememberedEmployeeId = 'E002';
+  context.sessionToken = 'session-e002';
+  context.$('reason').value = 'E002-draft';
+  context.localStorage.setItem('abis_leave_type_pick_v1', JSON.stringify({ source: 'user', code: 'PERSONAL' }));
+  context.enterApp();
+  context.perf6PaintReceipt_('withdraw');
+}
+
+function assertE002Clean(context, storage, before) {
+  assertQueueBannerCleared(context);
+  assert.equal(context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue(), null);
+  assert.equal(context.$('reason').value, 'E002-draft');
+  assert.equal(context.localStorage.getItem('abis_leave_type_pick_v1'), JSON.stringify({ source: 'user', code: 'PERSONAL' }));
+  const receipt = context.$('perf6Receipt');
+  assert.equal(receipt.textContent, 'ถอนแล้ว');
+  assert.equal(receipt.classList.contains('hide'), false);
+  const msg = context.$('msg');
+  if (msg) assert.equal(String(msg.textContent || ''), '');
+  const stored = storedQueue(storage);
+  assert.ok(stored);
+  assert.equal(stored.employeeId, 'B09706');
+  assert.equal(stored.status, before.status);
+  assert.equal(stored.leaveId || '', before.leaveId || '');
+  assert.equal(stored.requestId, before.requestId);
+  assert.equal(context.$('leaveSubmitQueueRetry'), null);
+}
+
+test('E001 在途回應在快速換人後不得寫入 E002；同人恢復仍有效', async function () {
+  async function runLate(setup) {
+    const env = host();
+    const { context, state, storage } = env;
+    receiptNode(context);
+    addNode(context, 'msg');
+    context.$('leaveType').value = 'ANNUAL';
+    context.$('startDate').value = '2026-12-16';
+    context.$('reason').value = 'E001-draft';
+    const pending = setup(context, state);
+    await waitUntil(function () { return state.armed === true; });
+    const before = storedQueue(storage);
+    loginAsE002(context);
+    state.release();
+    await pending;
+    await wait(20);
+    assertE002Clean(context, storage, before);
+  }
+
+  await runLate(function (context, state) {
+    state.enqueue = function () {
+      state.armed = true;
+      return new Promise(function (resolve) {
+        state.release = function () { resolve({ requestId: 'ignored', status: 'SUBMITTED', leaveId: 'LATE', hours: 8 }); };
+      });
+    };
+    return context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  });
+
+  await runLate(function (context, state) {
+    state.enqueue = function () {
+      state.armed = true;
+      return new Promise(function (resolve, reject) {
+        state.release = function () {
+          const err = new Error('E001 failed');
+          err.kind = 'BUSINESS';
+          reject(err);
+        };
+      });
+    };
+    return context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  });
+
+  await runLate(function (context, state) {
+    state.enqueue = function () {
+      const err = new Error('不支援的操作');
+      err.kind = 'BUSINESS';
+      throw err;
+    };
+    state.submit = function () {
+      state.armed = true;
+      return new Promise(function (resolve) {
+        state.release = function () { resolve({ leaveId: 'LATE', status: '待主管', hours: 8 }); };
+      });
+    };
+    return context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  });
+
+  await runLate(function (context, state) {
+    state.enqueue = function () {
+      const err = new Error('不支援的操作');
+      err.kind = 'BUSINESS';
+      throw err;
+    };
+    state.submit = function () {
+      state.armed = true;
+      return new Promise(function (resolve, reject) {
+        state.release = function () {
+          const err = new Error('submit failed');
+          err.kind = 'BUSINESS';
+          reject(err);
+        };
+      });
+    };
+    return context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  });
+
+  await runLate(function (context, state) {
+    context.ABIS_LEAVE_POLL_WAITS_MS = [10];
+    let requestId = '';
+    state.enqueue = function (payload) {
+      requestId = payload.requestId;
+      return { requestId: requestId, status: 'QUEUED', async: true };
+    };
+    state.status = function (payload) {
+      if (payload.requestId !== requestId) return { requests: [] };
+      state.armed = true;
+      return new Promise(function (resolve) {
+        state.release = function () {
+          resolve({ requests: [{ requestId: requestId, status: 'SUBMITTED', leaveId: 'LATE', hours: 8 }] });
+        };
+      });
+    };
+    return context.ABIS_LEAVE_DRAFT_SUBMIT.commit().then(function () { return wait(30); });
+  });
+
+  const same = host();
+  same.context.$('leaveType').value = 'ANNUAL';
+  same.context.$('startDate').value = '2026-12-16';
+  same.context.ABIS_LEAVE_POLL_WAITS_MS = [10];
+  let sameId = '';
+  same.state.enqueue = function (payload) {
+    sameId = payload.requestId;
+    return { requestId: sameId, status: 'QUEUED', async: true };
+  };
+  same.state.status = function (payload) {
+    if (payload.requestId !== sameId) return { requests: [] };
+    same.state.armed = true;
+    return new Promise(function (resolve) {
+      same.state.release = function () {
+        resolve({ requests: [{ requestId: sameId, status: 'SUBMITTED', leaveId: 'LV-SAME', hours: 8 }] });
+      };
+    });
+  };
+  await same.context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+  await waitUntil(function () { return same.state.armed === true; });
+  same.state.release();
+  await wait(30);
+  const resumed = same.context.ABIS_LEAVE_DRAFT_SUBMIT.readQueue();
+  assert.equal(resumed.status, 'SUBMITTED');
+  assert.equal(resumed.leaveId, 'LV-SAME');
+  assert.equal(resumed.requestId, sameId);
+  assert.match(same.context.$('leaveSubmitQueueText').textContent, /LV-SAME/);
+});
