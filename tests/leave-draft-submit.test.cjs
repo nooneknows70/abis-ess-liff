@@ -1324,6 +1324,168 @@ test('EB-34：換頁會清掉警告與錯誤的 #msg，以及進行中或失敗�
   assert.equal(op.classList.contains('hide'), true);
 });
 
+// ── EB34-SPECIAL-120-20261219-R5：五案歷史追溯 ID 延續性測試（保留基線逐字名稱與原始操作，於 #66 候選實碼驗證 EB-34 適用斷言與邊界；未將過時 EB-29 行為帶回產品）──
+test('EB-29 v9：換畫面時清掉已過時的成功提示（#opStatus 成功面板、#msg 成功／資訊 toast）；剛產生的（送出成功後立刻開清單）與警告／錯誤／進行中的不動', function () {
+  // 追溯對照（原基線 main@a30dfd9 L1131）：
+  // - 保留原操作與斷言：過時成功提示（#opStatus、#msg）於 clearStaleNotices(Date.now() + 5000) 清除回傳 2 並隱藏／清空。
+  // - EB-34 取代之過時斷言：不再保留 2.5 秒寬限期（hideAppSections 立即清除剛畫出提示），且警告／錯誤 #msg 與失敗／進行中 #opStatus 亦於換頁清除以免污染下一畫面。
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  const op = addNode(context, 'opStatus');
+  const msg = addNode(context, 'msg');
+  context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
+  context.message('ถอนแล้ว', 'success');
+  assert.equal(op.classList.contains('hide'), false, '換頁前 #opStatus 須可見');
+  assert.match(msg.innerHTML, /ถอนแล้ว/, '換頁前 #msg 成功提示須可見');
+  // 原操作 1：剛畫出後立刻 hideAppSections()（EB-34：立即清除，不留 2.5 秒寬限）
+  context.hideAppSections();
+  assert.equal(op.classList.contains('hide'), true, 'EB-34：換頁立即隱藏 #opStatus');
+  assert.equal(msg.innerHTML, '', 'EB-34：換頁立即清空 #msg');
+  // 原操作 2：重畫成功提示並驗證可見前提，再呼叫 clearStaleNotices(Date.now() + 5000)（保留斷言）
+  context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
+  context.message('ถอนแล้ว', 'success');
+  assert.equal(op.classList.contains('hide'), false, '清除前 #opStatus 須可見');
+  assert.match(msg.innerHTML, /ถอนแล้ว/, '清除前 #msg 須可見');
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 2);
+  assert.equal(op.classList.contains('hide'), true);
+  assert.equal(msg.innerHTML, '');
+  // 原操作 3：警告／錯誤 #msg（EB-34：換頁一併清除，不污染下一頁）
+  context.message('代理人不可用', 'warning');
+  context.message('失敗', 'error');
+  assert.match(msg.innerHTML, /失敗/, '清除前錯誤 #msg 須可見');
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 1);
+  assert.equal(msg.innerHTML, '');
+  // 原操作 4：失敗／進行中 #opStatus（EB-34：換頁一併隱藏）
+  context.finishOperationSuccess_(2, 'x');
+  op.classList.remove('success');
+  op.classList.add('error');
+  assert.equal(op.classList.contains('hide'), false, '清除前錯誤 #opStatus 須可見');
+  assert.equal(api.clearStaleNotices(Date.now() + 5000), 1);
+  assert.equal(op.classList.contains('hide'), true);
+});
+
+test('EB-29 v9：hideAppSections（任何換畫面）會呼叫清除，已過時的成功提示不會跟到下一個畫面', function () {
+  // 追溯對照（原基線 main@a30dfd9 L1159）：
+  // - 保留原操作與斷言：驗證可見前提、模擬 +8000ms 後呼叫 hideAppSections()，原本的 hideAppSections 仍執行（state.nav === 1）且過時成功提示（#opStatus、#msg）被清除不會跟到下一畫面。
+  const { context, state } = host();
+  const op = addNode(context, 'opStatus');
+  const msg = addNode(context, 'msg');
+  context.finishOperationSuccess_(1, 'เข้าสู่ระบบ');
+  context.message('ถอนแล้ว', 'success');
+  assert.equal(op.classList.contains('hide'), false, '換頁前 #opStatus 須可見');
+  assert.match(msg.innerHTML, /ถอนแล้ว/, '換頁前 #msg 須可見');
+  const realNow = Date.now;
+  const fake = Date.now() + 8000;
+  context.Date = { now: function () { return fake; } };
+  try {
+    context.hideAppSections();
+    assert.equal(state.nav, 1, '原本的 hideAppSections 仍會執行');
+    assert.equal(op.classList.contains('hide'), true);
+    assert.equal(msg.innerHTML, '');
+  } finally {
+    context.Date = { now: realNow };
+  }
+});
+
+test('EB-29 v10：撤回後的 perf6 收據（#perf6Receipt「ถอนแล้ว」）在換畫面時，若已超過 2.5 秒就隱藏；剛畫出的不隱藏；retry 狀態不隱藏', async function () {
+  // 追溯對照（原基線 main@a30dfd9 L1210）：
+  // - 保留原操作與斷言：撤回收據內容「ถอนแล้ว」、延時 +6000ms 換頁隱藏、重繪後重新可見、retry 狀態換頁保留。
+  // - EB-34 取代之過時斷言：剛畫出的成功收據於換頁立即隱藏（不再保留 2.5 秒），並具 8 秒（測試縮短）自動隱藏邊界。
+  const { context } = host();
+  receiptNode(context);
+  context.ABIS_RECEIPT_CLEAR_MS = 40;
+  context.perf6PaintReceipt_('withdraw');
+  const el = context.$('perf6Receipt');
+  assert.equal(el.textContent, 'ถอนแล้ว');
+  assert.equal(el.classList.contains('hide'), false, '換頁前撤回收據須可見');
+  context.hideAppSections();
+  assert.equal(el.classList.contains('hide'), true, 'EB-34：剛畫出的成功收據於換頁立即隱藏');
+  const realNow = Date.now;
+  const later = realNow() + 6000;
+  Date.now = function () { return later; };
+  try {
+    context.perf6PaintReceipt_('withdraw');
+    assert.equal(el.textContent, 'ถอนแล้ว');
+    assert.equal(el.classList.contains('hide'), false, '重繪後撤回收據須重新可見');
+    context.hideAppSections();
+    assert.equal(el.classList.contains('hide'), true, '過時的收據在換畫面時隱藏');
+    context.perf6PaintReceipt_('withdraw');
+    assert.equal(el.classList.contains('hide'), false, '再次重繪後收據須可見');
+    el.setAttribute('data-perf6-state', 'retry');
+    Date.now = function () { return later + 6000; };
+    context.hideAppSections();
+    assert.equal(el.classList.contains('hide'), false, 'retry 狀態保留');
+  } finally {
+    Date.now = realNow;
+  }
+  context.perf6PaintReceipt_('withdraw');
+  assert.equal(el.classList.contains('hide'), false, '自動清除計時前收據須可見');
+  await wait(70);
+  assert.equal(el.classList.contains('hide'), true, 'EB-34：自動清除逾時後隱藏成功收據');
+});
+
+test('EB-29 v10：顯示登入畫面（登出後）時，收據一律隱藏，即使剛畫出', async function () {
+  // 追溯對照（原基線 main@a30dfd9 L1237）：
+  // - 保留原操作與斷言：剛畫出撤回收據後呼叫 showLogin()，原本的 showLogin 仍執行（state.loginShown === 1）且成功收據立即隱藏。
+  // - EB-34 補充邊界：區分 retry 狀態於登出保留，且登出後舊的 8 秒計時器不會清掉重新登入後的新收據。
+  const { context, state } = host();
+  receiptNode(context);
+  context.ABIS_RECEIPT_CLEAR_MS = 80;
+  context.perf6PaintReceipt_('withdraw');
+  const el = context.$('perf6Receipt');
+  assert.equal(el.textContent, 'ถอนแล้ว');
+  assert.equal(el.classList.contains('hide'), false, '登出前撤回收據須可見');
+  context.showLogin();
+  assert.equal(state.loginShown, 1, '原本的 showLogin 仍會執行');
+  assert.equal(el.classList.contains('hide'), true, '登出後成功收據立即隱藏');
+  // EB-34 邊界：retry 保留
+  context.perf6PaintReceipt_('withdraw');
+  assert.equal(el.classList.contains('hide'), false, 'retry 設定前收據須可見');
+  el.setAttribute('data-perf6-state', 'retry');
+  context.showLogin();
+  assert.equal(el.classList.contains('hide'), false, 'EB-34：retry 狀態於登出後保留');
+  // EB-34 邊界：新舊計時器隔離
+  context.perf6PaintReceipt_('withdraw');
+  assert.equal(el.classList.contains('hide'), false);
+  await wait(50);
+  context.showLogin();
+  await Promise.resolve();
+  context.perf6PaintReceipt_('withdraw');
+  assert.equal(el.classList.contains('hide'), false, '重新登入後新收據須可見');
+  await wait(50);
+  assert.equal(el.classList.contains('hide'), false, '舊登入計時器不可清掉新收據');
+  await wait(50);
+  assert.equal(el.classList.contains('hide'), true, '新收據於自身計時屆滿後隱藏');
+});
+
+test('EB-29 v10：換畫面時仍不清掉警告／錯誤的 #msg 與進行中的 #opStatus（v9 行為不變）', function () {
+  // 追溯對照（原基線 main@a30dfd9 L1247）：
+  // - 原操作保留：建立 #msg 警告／錯誤與 #opStatus 進行中／失敗面板並驗證可見前提，再執行 clearStaleNotices(Date.now() + 9000)。
+  // - EB-34 取代之過時斷言：原 v9/v10 保留警告／錯誤與進行中面板不清除；EB-34 改為換頁一併清除（回傳 2、清空 #msg、隱藏 #opStatus）以免污染下一頁，同時保留 retry 收據能力。
+  const { context } = host();
+  const api = context.ABIS_LEAVE_DRAFT_SUBMIT;
+  receiptNode(context);
+  const msg = context.document.createElement('div');
+  msg.id = 'msg';
+  context.$('app').appendChild(msg);
+  const op = addNode(context, 'opStatus');
+  context.message('代理人不可用', 'warning');
+  op.classList.add('error');
+  op.textContent = '失敗';
+  assert.match(msg.innerHTML, /代理人不可用/, '清除前警告 #msg 須可見');
+  assert.equal(op.classList.contains('hide'), false, '清除前失敗 #opStatus 須可見');
+  assert.equal(api.clearStaleNotices(Date.now() + 9000), 2);
+  assert.equal(msg.innerHTML, '', 'EB-34：換頁清除警告 #msg');
+  assert.equal(op.classList.contains('hide'), true, 'EB-34：換頁隱藏進行中／失敗 #opStatus');
+  // 驗證 retry 能力保留
+  context.perf6PaintReceipt_('withdraw');
+  const receipt = context.$('perf6Receipt');
+  assert.equal(receipt.classList.contains('hide'), false);
+  receipt.setAttribute('data-perf6-state', 'retry');
+  context.hideAppSections();
+  assert.equal(receipt.classList.contains('hide'), false, '清除警告與面板時不得誤清 retry 收據');
+});
+
 test('EB-29 v10：仍不含登入／工作階段相關程式碼，Release Set 不變', function () {
   assert.doesNotMatch(source, /abis_session|localStorage\.removeItem\('abis_session|action:\s*'login'|call\('logout'/);
   assert.equal(manifest.releaseSet, 'ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153');
