@@ -2264,3 +2264,38 @@ test('E001 請求仍掛住時 E002 可另送一筆，E001 稍後結束也不清�
     reject(err);
   });
 });
+
+test('在途送出時登出會釋放 PERF-6 閘門，沒有 perf6ReleaseGate_ 時改呼叫 PERF6_RELEASE_GATE_', async function () {
+  async function logoutWhileHeld(installGate) {
+    const { context, state } = host();
+    context.$('leaveType').value = 'ANNUAL';
+    context.$('startDate').value = '2026-12-16';
+    const seen = installGate(context);
+    state.enqueue = function () {
+      state.armed = true;
+      return new Promise(function () {});
+    };
+    context.ABIS_LEAVE_DRAFT_SUBMIT.commit();
+    await waitUntil(function () { return state.armed === true; });
+    context.showLogin();
+    assert.equal(seen.primary + seen.fallback, 1);
+    return seen;
+  }
+
+  const primary = await logoutWhileHeld(function (context) {
+    const seen = { primary: 0, fallback: 0 };
+    context.perf6ReleaseGate_ = function () { seen.primary += 1; };
+    context.PERF6_RELEASE_GATE_ = function () { seen.fallback += 1; };
+    return seen;
+  });
+  assert.equal(primary.primary, 1);
+  assert.equal(primary.fallback, 0);
+
+  const fallback = await logoutWhileHeld(function (context) {
+    const seen = { primary: 0, fallback: 0 };
+    context.PERF6_RELEASE_GATE_ = function () { seen.fallback += 1; };
+    return seen;
+  });
+  assert.equal(fallback.primary, 0);
+  assert.equal(fallback.fallback, 1);
+});

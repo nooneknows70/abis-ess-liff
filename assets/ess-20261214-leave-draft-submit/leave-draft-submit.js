@@ -1405,6 +1405,8 @@
     if (typeof p5a1LeaveSubmitHf3Close_ === 'function') p5a1LeaveSubmitHf3Close_({ skipHistory: true, restoreFocus: false });
     if (typeof setAreaBusy_ === 'function') setAreaBusy_('leaveForm', false);
     if (typeof mutationBusy !== 'undefined') mutationBusy = false;
+    if (typeof perf6ReleaseGate_ === 'function') perf6ReleaseGate_();
+    else if (typeof PERF6_RELEASE_GATE_ === 'function') PERF6_RELEASE_GATE_();
     submitFlight = null;
     sendingNow = 0;
   }
