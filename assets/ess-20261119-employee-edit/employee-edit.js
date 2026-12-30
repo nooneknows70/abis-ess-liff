@@ -707,7 +707,8 @@
     if (VALUE_KEYS[raw.toUpperCase()] && raw.toUpperCase() === raw) return t(VALUE_KEYS[raw.toUpperCase()]);
     if (/^[ABC]\d{5}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d+$/.test(raw)) return raw;
-    if (shiftCodeValue(raw)) return shiftDisplayName(raw);
+    if (VALUE_KEYS[raw] && String(VALUE_KEYS[raw]).indexOf('shift') === 0) return shiftDisplayName(raw);
+    if (catalogShift(raw)) return shiftDisplayName(raw);
     if (/^[A-Z][A-Z0-9_]{2,}$/.test(raw)) return t('configured');
     return raw;
   }
@@ -722,15 +723,6 @@
   function textFor(key, lang) {
     var pack = packs[langKey(lang)] || packs.ZH;
     return pack[key] || packs.ZH[key] || '';
-  }
-
-  function shiftCodeValue(value) {
-    var raw = String(value || '').trim();
-    if (!raw) return false;
-    var key = VALUE_KEYS[raw];
-    if (key && String(key).indexOf('shift') === 0) return true;
-    if (catalogShift(raw)) return true;
-    return /^[A-Z][A-Z0-9_]*_[A-Z0-9_]+$/.test(raw) && !(key && String(key).indexOf('route') === 0);
   }
 
   function catalogShift(code) {
@@ -750,6 +742,61 @@
     return html;
   }
 
+  function shiftValueSuggested(value) {
+    var raw = String(value || '').trim();
+    if (!raw) return true;
+    var rows = shiftRows(null);
+    var form = state.form || {};
+    var category = String(form['人員類別'] || '');
+    var location = String(form['工作地點'] || '');
+    var siteBound = location === '新店廠' || location === '彰濱廠';
+    for (var i = 0; i < rows.length; i += 1) {
+      var item = rows[i];
+      if (item.code !== raw) continue;
+      var categories = item.categories || [];
+      var sites = item.sites || [];
+      if (category === '辦公室') return !categories.length || categories.indexOf('辦公室') >= 0;
+      if (category === '廠務') {
+        if (categories.length && categories.indexOf('廠務') < 0) return false;
+        if (!siteBound || !sites.length) return true;
+        return sites.some(function (site) { return siteExact(location, site) || siteMatches(location, site); });
+      }
+      return false;
+    }
+    return false;
+  }
+
+  function syncShiftNote(node) {
+    var root = node && node.parentNode;
+    if (!root || !root.querySelector) return;
+    var value = String(node.value || '').trim();
+    var full = root.querySelector('.ee-shift-full');
+    var marker = root.querySelector('.ee-shift-current');
+    if (!value) {
+      if (full && full.parentNode) full.parentNode.removeChild(full);
+      if (marker && marker.parentNode) marker.parentNode.removeChild(marker);
+      return;
+    }
+    if (full) full.textContent = shiftDisplayName(value);
+    else if (root.appendChild && global.document && global.document.createElement) {
+      full = global.document.createElement('p');
+      full.className = 'ee-shift-full';
+      full.textContent = shiftDisplayName(value);
+      root.appendChild(full);
+    }
+    if (shiftValueSuggested(value)) {
+      if (marker && marker.parentNode) marker.parentNode.removeChild(marker);
+      return;
+    }
+    if (marker) marker.textContent = t('shiftCurrentOnly');
+    else if (root.appendChild && global.document && global.document.createElement) {
+      marker = global.document.createElement('p');
+      marker.className = 'ee-hint ee-shift-current';
+      marker.textContent = t('shiftCurrentOnly');
+      root.appendChild(marker);
+    }
+  }
+
   function shiftDisplayName(code, lang) {
     var raw = String(code == null ? '' : code).trim();
     if (!raw) return '';
@@ -763,10 +810,32 @@
         var picked = labels[pickedLang] || labels[String(pickedLang).toLowerCase()] || labels.zh || labels.ZH;
         if (picked != null && String(picked).trim() && String(picked).trim() !== String(item.code || '')) return String(picked).trim();
       }
-      if (item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '') && !/^[A-Z][A-Z0-9_]*$/.test(String(item.label).trim())) return String(item.label).trim();
+      if (item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '') && !/^[A-Za-z0-9_-]+$/.test(String(item.label).trim())) return String(item.label).trim();
     }
-    if (/^[A-Z][A-Z0-9_]*$/.test(raw)) return textFor('shiftOther', lang);
+    if (/^[A-Za-z0-9_-]+$/.test(raw)) return textFor('shiftOther', lang);
     return raw;
+  }
+
+  function routeDisplayName(code) {
+    var raw = String(code == null ? '' : code).trim();
+    if (!raw) return '';
+    var rows = routeRows(null);
+    for (var i = 0; i < rows.length; i += 1) {
+      if (rows[i].code !== raw) continue;
+      var item = rows[i];
+      var shown = catalogText(item);
+      return shown || raw;
+    }
+    var key = VALUE_KEYS[raw];
+    if (key && String(key).indexOf('route') === 0) return t(key);
+    return raw;
+  }
+
+  function fieldShown(field, value) {
+    if (field === '正式班別') return shiftDisplayName(value);
+    if (field === '簽核路由群組') return routeDisplayName(value);
+    if (field === '手機') return maskPhone(value);
+    return human(value);
   }
 
   function siteExact(location, site) {
@@ -927,7 +996,6 @@
       if (!rows.length) return '';
       var code = String(category || '') === '辦公室' ? 'OFFICE_DAY' : factoryDayCode(location);
       if (catalogHasShift(code, rows)) return code;
-      if (catalogHasShift('FACTORY_DAY', rows)) return 'FACTORY_DAY';
       return '';
     }
     return shiftList()[0] || '';
@@ -1020,20 +1088,21 @@
   }
 
   function lookupCatalogLabel(raw) {
-    var lists = [state.routingGroups, state.shifts];
-    for (var i = 0; i < lists.length; i += 1) {
-      var list = lists[i] || [];
-      for (var j = 0; j < list.length; j += 1) {
-        var item = list[j];
-        if (!item || typeof item !== 'object') continue;
-        var code = String(item.code || item.value || '');
-        if (code !== raw) continue;
-        if (item.legacy === true || code === 'FACTORY') {
-          return routeLabel(normalizeRoute(item) || { code: code, label: item.label, labels: item.labels, legacy: true });
-        }
-        var shown = catalogText(normalizeShift(item) || normalizeRoute(item) || item);
-        if (shown) return shown;
-      }
+    var routes = state.routingGroups || [];
+    for (var i = 0; i < routes.length; i += 1) {
+      var route = routes[i];
+      if (!route || typeof route !== 'object') continue;
+      var routeCode = String(route.code || route.value || '');
+      if (routeCode !== raw) continue;
+      return routeLabel(normalizeRoute(route) || { code: routeCode, label: route.label, labels: route.labels, legacy: route.legacy === true || routeCode === 'FACTORY' });
+    }
+    var shifts = state.shifts || [];
+    for (var j = 0; j < shifts.length; j += 1) {
+      var shift = shifts[j];
+      if (!shift || typeof shift !== 'object') continue;
+      var shiftCode = String(shift.code || shift.value || '');
+      if (shiftCode !== raw) continue;
+      return shiftDisplayName(shiftCode);
     }
     return '';
   }
@@ -1565,9 +1634,9 @@
       before = maskPhone(before);
       after = maskPhone(after);
     }
-    if (field === '正式班別') {
-      before = String(before == null ? '' : before).trim() ? shiftDisplayName(before) : '';
-      after = String(after == null ? '' : after).trim() ? shiftDisplayName(after) : '';
+    if (field === '正式班別' || field === '簽核路由群組') {
+      before = String(before == null ? '' : before).trim() ? fieldShown(field, before) : '';
+      after = String(after == null ? '' : after).trim() ? fieldShown(field, after) : '';
     }
     if (field === '例外備註') {
       before = before ? t('phoneChanged') : '';
@@ -1578,8 +1647,8 @@
       actor: row.actorName || row.actor || row.actorId || row['操作者ID'] || row.ActorEmployeeID || '',
       action: row.action || '',
       field: field,
-      before: field === '正式班別' ? before : (human(before) || String(before == null ? '' : before)),
-      after: field === '正式班別' ? after : (human(after) || String(after == null ? '' : after)),
+      before: field === '正式班別' || field === '簽核路由群組' ? before : (human(before) || String(before == null ? '' : before)),
+      after: field === '正式班別' || field === '簽核路由群組' ? after : (human(after) || String(after == null ? '' : after)),
       reason: reasonText(row.reason || row.ReasonCode || row['原因'] || '')
     };
   }
@@ -1794,7 +1863,7 @@
           return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(t('shiftUnspecified')) + '</b></div>';
         }
         if (value == null || String(value).trim() === '') return '';
-        var shown = key === '手機' ? maskPhone(value) : (key === '正式班別' ? shiftDisplayName(value) : human(value));
+        var shown = fieldShown(key, value);
         var tag = key === '正式班別' && shiftSystemDefault(view) ? ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>' : '';
         return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(shown) + tag + '</b></div>';
       }).join('');
@@ -1902,7 +1971,7 @@
         var blankCreate = field.key === '正式班別' && view.formMode !== 'UPDATE' && !String(value || '').trim();
         var blankOption = '';
         if (field.key !== '正式班別' || blankShift || blankCreate) {
-          blankOption = '<option value="">' + esc(blankShift ? t('shiftUnspecified') : t('selectPlaceholder')) + '</option>';
+          blankOption = '<option value="">' + esc(blankShift || blankCreate ? t('shiftUnspecified') : t('selectPlaceholder')) + '</option>';
         }
         html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '"' + disabled + ' aria-describedby="' + described + '">' + blankOption +
           list.map(function (item) {
@@ -1923,6 +1992,7 @@
       if (!error && field.key === '到職日') html += esc(t('firstDayNote'));
       if (!error && field.key === '打卡號' && view.punchHint) html += esc(view.punchHint);
       else if (!error && field.key === '打卡號' && view.punchSuggestion) html += esc(t('punchSuggested')) + ' ' + esc(view.punchSuggestion);
+      if (!error && field.key === '正式班別' && view.formMode !== 'UPDATE' && !String(value || '').trim()) html += esc(t('shiftUnspecified'));
       if (!error && field.key === '正式班別' && view.shiftHint) html += esc(view.shiftHint);
       if (!error && field.key === '正式班別' && view.formMode === 'CREATE' && systemDefaultShift(view.form)) html += ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>';
       if (!error && field.key === '簽核路由群組' && view.formMode === 'CREATE' && !String(value || '').trim()) html += esc(t('routeNeedHr'));
@@ -1994,7 +2064,7 @@
   function defaultSummaryLine(rows) {
     var ranked = [];
     (rows || []).forEach(function (row, index) {
-      var shown = row && row.field === '正式班別' ? shiftDisplayName(row.after) : human(row && row.after);
+      var shown = row && (row.field === '正式班別' || row.field === '簽核路由群組') ? fieldShown(row.field, row.after) : human(row && row.after);
       if (!shown) return;
       var rank = DEFAULT_SUMMARY_FIRST.indexOf(row && row.field);
       ranked.push({
@@ -2052,8 +2122,8 @@
         extra = '<p class="ee-warn"><strong>⚠ ' + esc(t('firstDayNote')) + '</strong></p>';
         if (!creating) extra += '<p class="ee-warn"><strong>⚠ ' + esc(t('hireRecalcNote')) + '</strong></p>';
       }
-      var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : (row.field === '正式班別' ? shiftDisplayName(row.after) : human(row.after));
-      var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : (row.field === '正式班別' ? shiftDisplayName(row.before) : human(row.before));
+      var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組') ? fieldShown(row.field, row.after) : human(row.after));
+      var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組') ? fieldShown(row.field, row.before) : human(row.before));
       var systemShift = creating && systemDefaultShift(view.form || {});
       if (systemShift && row.field === '班別確認') afterShown = t('shiftConfirmedDefault');
       var shiftTag = systemShift && row.field === '正式班別' ? ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>' : '';
@@ -2493,7 +2563,10 @@
       state.warnings = mapWarnings(validated && validated.warnings);
       state.requires = validated && validated.requires || {};
       if (validated && (validated.mode === 'SHADOW' || validated.mode === 'LIVE')) state.mode = validated.mode;
-      if (!validated || validated.ok === false) {
+      var shiftOnly = validated && (validated.errors || []).length > 0 && (validated.errors || []).every(function (item) {
+        return item && item.code === 'FIELD_REQUIRED' && item.field === '正式班別' && !String((state.form && state.form['正式班別']) || '').trim();
+      });
+      if (!validated || (validated.ok === false && !shiftOnly)) {
         pinMemory = '';
         state.errorKey = errorKey(validated, 'CREATE');
         state.fieldErrors = mapFieldErrors(validated);
@@ -2604,7 +2677,9 @@
         return { ok: false };
       }
       var blocking = (res.errors || []).filter(function (item) {
-        return item && item.code !== 'REASON_REQUIRED' && item.code !== 'HR_CONFIRM_REQUIRED';
+        if (!item || item.code === 'REASON_REQUIRED' || item.code === 'HR_CONFIRM_REQUIRED') return false;
+        if (item.code === 'FIELD_REQUIRED' && item.field === '正式班別' && !String((state.form && state.form['正式班別']) || '').trim()) return false;
+        return true;
       });
       var softOnly = res.ok !== true && (res.errors || []).length > 0 && !blocking.length;
       if (res.ok !== true && !softOnly) {
@@ -3024,7 +3099,10 @@
       state.form[field] = node.value;
       if (field === 'V2員工ID') state.idTouched = true;
       if (field !== '人員類別') systemFilled[field] = false;
-      if (field === '正式班別') clearShiftDefaultTag(node);
+      if (field === '正式班別') {
+        clearShiftDefaultTag(node);
+        syncShiftNote(node);
+      }
       if (field === '正式班別' && !String(node.value || '').trim()) {
         state.form['班別確認'] = '待確認';
         systemFilled['班別確認'] = true;

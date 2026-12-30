@@ -2513,7 +2513,7 @@ test('shift names stay localized and never show raw codes', () => {
   assert.doesNotMatch(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_NIGHT_2030_0830'), /กะดึก/);
   assert.notEqual(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_GRAVE'), ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_CHANGBIN_NIGHT_0000_0800'));
   ctx.currentLang = 'ZH';
-  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_UNKNOWN_SHIFT'), '其他班別');
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.human('OFFICE_DAY'), '辦公室白班');
   const page = ctx.ABIS_EMPLOYEE_EDIT;
   ['ZH', 'VI', 'TH'].forEach(function (lang) {
     ctx.currentLang = lang;
@@ -2579,7 +2579,7 @@ test('unknown shift codes use the same other-shift name everywhere', () => {
   const page = ctx.ABIS_EMPLOYEE_EDIT;
   ['ZH', 'VI', 'TH'].forEach(function (lang) {
     ctx.currentLang = lang;
-    assert.equal(page.human('LEGACY_NIGHT_X'), labels[lang]);
+    assert.match(page.renderScreen('detail', { fields: { '姓名': '王小明', '正式班別': 'LEGACY_NIGHT_X' } }), new RegExp(labels[lang]));
     const detail = page.renderScreen('detail', {
       fields: { '姓名': '王小明', '正式班別': 'LEGACY_NIGHT_X' },
       audit: [{ field: '正式班別', before: 'LEGACY_NIGHT_X', after: 'LEGACY_NIGHT_X', reason: '更正' }]
@@ -2686,6 +2686,172 @@ test('shifts without categories or sites stay in the suggested list', () => {
   assert.doesNotMatch(html, /目前值，不在建議清單/);
   assert.match(html, /ee-tag/);
 });
+
+test('routing group names stay routing names on detail, diff, and audit', () => {
+  const routes = {
+    ZH: '新店廠路線',
+    VI: 'Tuyến nhà máy Xindian',
+    TH: 'เส้นทางโรงงานซินเตี้ยน'
+  };
+  const other = { ZH: '其他班別', VI: 'Ca khác', TH: 'กะอื่น' };
+  const ctx = load({ currentLang: 'ZH' });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    page.reset({
+      active: true,
+      screen: 'detail',
+      routingGroups: [
+        { code: 'FACTORY_XINDIAN', label: '新店廠', site: '新店廠', legacy: false },
+        { code: 'FACTORY_CHANGBIN', label: '彰濱廠', site: '彰濱廠', legacy: false }
+      ],
+      shifts: SITE_SHIFTS,
+      shiftsLoaded: true
+    });
+    const detail = page.renderScreen('detail', {
+      fields: { '姓名': '王小明', '簽核路由群組': 'FACTORY_XINDIAN', '正式班別': 'FACTORY_XINDIAN_DAY' },
+      audit: [{ field: '簽核路由群組', before: 'FACTORY_CHANGBIN', after: 'FACTORY_XINDIAN', reason: '更正' }]
+    });
+    assert.match(detail, new RegExp(routes[lang]));
+    assert.doesNotMatch(detail, new RegExp(other[lang]));
+    assert.doesNotMatch(detail.replace(/<[^>]+>/g, ' '), /FACTORY_XINDIAN(?!_DAY)|FACTORY_CHANGBIN/);
+    const audit = page.auditRow({ field: '簽核路由群組', before: 'FACTORY_CHANGBIN', after: 'FACTORY_XINDIAN' });
+    assert.equal(audit.after, routes[lang]);
+    assert.notEqual(audit.after, other[lang]);
+    const diff = page.renderScreen('diff', {
+      operation: 'CREATE',
+      form: { '簽核路由群組': 'FACTORY_XINDIAN', '正式班別': 'FACTORY_XINDIAN_DAY' },
+      changes: { '簽核路由群組': 'FACTORY_XINDIAN', '正式班別': 'FACTORY_XINDIAN_DAY' },
+      diff: [
+        { field: '簽核路由群組', before: '', after: 'FACTORY_XINDIAN' },
+        { field: '正式班別', before: '', after: 'FACTORY_XINDIAN_DAY' }
+      ],
+      systemFilled: { '簽核路由群組': true, '正式班別': true },
+      reason: { code: 'NEW_HIRE', note: '' }
+    });
+    assert.match(diff, new RegExp(routes[lang]));
+    assert.doesNotMatch(diff, new RegExp(other[lang]));
+  });
+  ctx.currentLang = 'ZH';
+});
+
+test('changing the shift updates the full name and clears the legacy marker', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'edit',
+    operation: 'UPDATE',
+    shifts: SITE_SHIFTS.concat([
+      { code: 'FACTORY_NIGHT_2030_0830', label: 'FACTORY_NIGHT_2030_0830', categories: ['廠務'], sites: ['新店廠'], defaults: [] }
+    ]),
+    shiftsLoaded: true,
+    baseline: { '人員類別': '廠務', '工作地點': '辦公室', '正式班別': 'FACTORY_DAY' },
+    form: { '人員類別': '廠務', '工作地點': '辦公室', '正式班別': 'FACTORY_DAY' }
+  });
+  const full = { textContent: '彰濱廠務白班', parentNode: null };
+  const marker = { textContent: '（目前值，不在建議清單）', parentNode: null };
+  const root = {
+    querySelector: function (sel) {
+      if (sel === '.ee-shift-full') return full;
+      if (sel === '.ee-shift-current') return marker;
+      if (sel === '.ee-tag') return null;
+      return null;
+    },
+    removeChild: function (node) { node.parentNode = null; if (node === marker) marker.removed = true; }
+  };
+  full.parentNode = root;
+  marker.parentNode = root;
+  page.onInput({
+    target: {
+      value: 'FACTORY_NIGHT_2030_0830',
+      tagName: 'SELECT',
+      parentNode: root,
+      getAttribute: function (name) { return name === 'data-ee-field' ? '正式班別' : null; }
+    }
+  });
+  assert.equal(full.textContent, '新店廠務夜班（20:30–08:30）');
+  assert.equal(marker.removed, true);
+});
+
+test('unknown ascii shift codes show the other-shift label', () => {
+  const labels = { ZH: '其他班別', VI: 'Ca khác', TH: 'กะอื่น' };
+  const ctx = load({ currentLang: 'ZH' });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    ['nightshift', 'MixedShiftX', 'legacy_night_x'].forEach(function (code) {
+      const detail = page.renderScreen('detail', { fields: { '姓名': '王小明', '正式班別': code } });
+      assert.match(detail, new RegExp(labels[lang]));
+      assert.doesNotMatch(detail.replace(/<[^>]+>/g, ' '), new RegExp(code));
+      page.reset({
+        active: true,
+        screen: 'edit',
+        operation: 'UPDATE',
+        shifts: [],
+        shiftsLoaded: true,
+        baseline: { '正式班別': code, '人員類別': '廠務', '工作地點': '新店廠' },
+        form: { '正式班別': code, '人員類別': '廠務', '工作地點': '新店廠' }
+      });
+      const html = page.renderCurrent();
+      assert.match(html, new RegExp(labels[lang]));
+      assert.doesNotMatch(html.replace(/value="[^"]*"/g, ' ').replace(/<[^>]+>/g, ' '), new RegExp(code));
+    });
+    const named = page.renderScreen('detail', { fields: { '姓名': '王小明', '正式班別': '日班' } });
+    assert.match(named, /日班/);
+  });
+  ctx.currentLang = 'ZH';
+});
+
+test('create stays optional when the catalog has no day shift', async () => {
+  const page = ui();
+  const shifts = [{ code: 'FACTORY_NIGHT_2030_0830', label: 'FACTORY_NIGHT_2030_0830', categories: ['廠務'], sites: ['新店廠'], defaults: [] }];
+  page.reset({ active: true, screen: 'add', operation: 'CREATE', shifts: shifts, shiftsLoaded: true, form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '工作地點', '新店廠');
+  const html = page.renderCurrent();
+  assert.match(html, /未指定（由生管排班）/);
+  assert.doesNotMatch(html, /value="FACTORY_NIGHT_2030_0830" selected/);
+  const form = page.suggestDefaults({
+    'V2員工ID': 'B11501',
+    '姓名': '王小明',
+    '人員類別': '廠務',
+    '到職日': '2026-12-01',
+    '部門': '廠務部',
+    '直屬主管ID': 'A00001',
+    '工作地點': '新店廠',
+    '簽核路由群組': 'DEFAULT',
+    '打卡號': '11501',
+    '特休制度': '週年制',
+    '是否主管': 'N',
+    '簽核權限': 'NONE',
+    '組織設定確認': '待確認',
+    '出勤管理類型': 'NORMAL',
+    '免打卡': 'N',
+    '免請假': 'N',
+    '啟用出勤異常檢查': 'Y',
+    '最終需代理人': 'N',
+    '代理人指定方式': 'SUPERVISOR_ASSIGN',
+    '代理候選優先規則': 'N/A',
+    'PreferredLanguage': 'zh-TW'
+  });
+  form['正式班別'] = '';
+  form['班別確認'] = '待確認';
+  assert.equal(page.validateClient(form, 'CREATE', {}).some(function (item) { return item.field === '正式班別'; }), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(page.createChanges(form), '正式班別'), false);
+  assert.equal(page.createChanges(form)['班別確認'], '待確認');
+  page.reset({ active: true, mode: 'SHADOW', screen: 'add', operation: 'CREATE', shifts: shifts, shiftsLoaded: true, form: form, reason: { code: 'NEW_HIRE', note: '' } });
+  const sent = [];
+  const result = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      sent.push(payload);
+      return { ok: false, code: 'FIELD_REQUIRED', errors: [{ field: '正式班別', code: 'FIELD_REQUIRED' }], mode: 'SHADOW' };
+    }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(Object.prototype.hasOwnProperty.call(sent[0].changes, '正式班別'), false);
+});
+
 
 
 
