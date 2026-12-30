@@ -811,10 +811,10 @@
         var picked = labels[pickedLang] || labels[String(pickedLang).toLowerCase()] || labels.zh || labels.ZH;
         if (picked != null && String(picked).trim() && String(picked).trim() !== String(item.code || '')) return String(picked).trim();
       }
-      if (item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '') && !/^[A-Za-z0-9_-]+$/.test(String(item.label).trim())) return String(item.label).trim();
+      if (item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '')) return String(item.label).trim();
     }
-    if (/^[A-Za-z0-9_-]+$/.test(raw)) return textFor('shiftOther', lang);
-    return raw;
+    if (/[^A-Za-z0-9_-]/.test(raw)) return raw;
+    return textFor('shiftOther', lang);
   }
 
   function routingDisplayName(code, lang) {
@@ -832,7 +832,8 @@
         if (picked != null && String(picked).trim() && String(picked).trim() !== String(item.code || '')) shown = String(picked).trim();
       }
       if (!shown && item.code && VALUE_KEYS[item.code] && String(VALUE_KEYS[item.code]).indexOf('route') === 0) shown = textFor(VALUE_KEYS[item.code], lang);
-      if (!shown && item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '') && !/^[A-Za-z0-9_-]+$/.test(String(item.label).trim())) shown = String(item.label).trim();
+      if (!shown && item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '')) shown = String(item.label).trim();
+      if (!shown && /[^A-Za-z0-9_-]/.test(raw)) shown = raw;
       if (!shown) shown = textFor('routeOther', lang);
       if (item.legacy || raw === 'FACTORY') {
         var suffix = textFor('legacyRoute', lang).split('{code}').join(shown);
@@ -846,8 +847,8 @@
       if (raw === 'FACTORY') return textFor('legacyRoute', lang).split('{code}').join(named);
       return named;
     }
-    if (/^[A-Za-z0-9_-]+$/.test(raw)) return textFor('routeOther', lang);
-    return raw;
+    if (/[^A-Za-z0-9_-]/.test(raw)) return raw;
+    return textFor('routeOther', lang);
   }
 
   function routeDisplayName(code) {
@@ -901,6 +902,7 @@
       labels: item.labels && typeof item.labels === 'object' ? item.labels : null,
       categories: Array.isArray(item.categories) ? item.categories.map(function (value) { return String(value); }) : [],
       sites: Array.isArray(item.sites) ? item.sites.map(function (value) { return String(value); }) : [],
+      active: item.active == null || item.active === true || String(item.active).toUpperCase() === 'Y' || String(item.active) === '有效',
       defaults: Array.isArray(item.defaults) ? item.defaults : []
     };
   }
@@ -1015,13 +1017,13 @@
   }
 
   function shiftApplicable(item, category, location) {
-    if (!item) return false;
+    if (!item || item.active === false) return false;
     var categories = item.categories || [];
     var sites = item.sites || [];
     if (categories.length && categories.indexOf(String(category || '')) < 0) return false;
-    if (!sites.length) return true;
     var loc = String(location || '').trim();
-    if (!loc) return false;
+    var siteDetermined = String(category || '') === '廠務' && (loc === '新店廠' || loc === '彰濱廠');
+    if (!siteDetermined || !sites.length) return true;
     return sites.some(function (site) { return siteExact(loc, site) || siteMatches(loc, site); });
   }
 
@@ -1090,6 +1092,9 @@
       return { value: item.code, label: shiftDisplayName(item.code) };
     });
     var preferred = preferredShift(category, location);
+    if (preferred && !options.some(function (item) { return item.value === preferred; })) {
+      options.unshift({ value: preferred, label: shiftDisplayName(preferred) });
+    }
     if (preferred) {
       options.sort(function (a, b) {
         if (a.value === preferred) return -1;
