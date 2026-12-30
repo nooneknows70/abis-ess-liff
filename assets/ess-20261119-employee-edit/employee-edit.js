@@ -233,6 +233,7 @@
     ['routeXindian', '新店廠路線', 'Tuyến nhà máy Xindian', 'เส้นทางโรงงานซินเตี้ยน', 'Xindian factory route', true],
     ['routeNeedHr', '簽核路由群組需由 HR 選擇', 'Nhóm tuyến phê duyệt cần nhân sự chọn', 'กลุ่มเส้นทางอนุมัติต้องให้ฝ่ายบุคคลเลือก', 'HR needs to choose the approval routing group.', true],
     ['legacyRoute', '{code}（舊值，請 HR 改為對應廠區）', '{code} (giá trị cũ, nhân sự hãy đổi sang khu vực tương ứng)', '{code} (ค่าเดิม ฝ่ายบุคคลโปรดเปลี่ยนเป็นโรงงานที่ตรงกัน)', '{code} (old value, HR should change it to the matching site)', true],
+    ['routeOther', '其他路線', 'Tuyến khác', 'สายอื่น', 'Other route', true],
     ['valueNotAllowed', '這個選項不在允許清單', 'Giá trị này không nằm trong danh sách cho phép', 'ตัวเลือกนี้ไม่อยู่ในรายการที่อนุญาต', 'This value is not allowed', true],
     ['punchChanged', '建議打卡號已變更。請確認畫面上的新建議號碼，再按一次。', 'Mã chấm công đề xuất đã đổi. Hãy kiểm tra số mới trên màn hình rồi bấm lại.', 'รหัสลงเวลาที่แนะนำเปลี่ยนแล้ว โปรดตรวจเลขใหม่บนหน้าจอ แล้วกดอีกครั้ง', 'The suggested punch number changed. Check the new number on screen, then press again.', true],
     ['unknownResultEdit', '結果不明。請重新載入這位員工後再試。沒有看到「已儲存」前，不要假設已經儲存。', 'Chưa rõ kết quả. Hãy tải lại nhân viên này rồi thử lại. Chưa thấy "Đã lưu" thì đừng coi là đã lưu.', 'ยังไม่ทราบผล โปรดโหลดพนักงานคนนี้ใหม่แล้วลองอีกครั้ง หากยังไม่เห็น "บันทึกแล้ว" อย่าคิดว่าบันทึกแล้ว', 'The result is unknown. Reload this employee and try again. Until you see Saved, do not assume it was saved.', true],
@@ -816,24 +817,46 @@
     return raw;
   }
 
-  function routeDisplayName(code) {
+  function routingDisplayName(code, lang) {
     var raw = String(code == null ? '' : code).trim();
     if (!raw) return '';
     var rows = routeRows(null);
     for (var i = 0; i < rows.length; i += 1) {
       if (rows[i].code !== raw) continue;
       var item = rows[i];
-      var shown = catalogText(item);
-      return shown || raw;
+      var labels = item.labels;
+      var pickedLang = langKey(lang);
+      var shown = '';
+      if (labels && typeof labels === 'object') {
+        var picked = labels[pickedLang] || labels[String(pickedLang).toLowerCase()] || labels.zh || labels.ZH;
+        if (picked != null && String(picked).trim() && String(picked).trim() !== String(item.code || '')) shown = String(picked).trim();
+      }
+      if (!shown && item.code && VALUE_KEYS[item.code] && String(VALUE_KEYS[item.code]).indexOf('route') === 0) shown = textFor(VALUE_KEYS[item.code], lang);
+      if (!shown && item.label && String(item.label).trim() && String(item.label).trim() !== String(item.code || '') && !/^[A-Za-z0-9_-]+$/.test(String(item.label).trim())) shown = String(item.label).trim();
+      if (!shown) shown = textFor('routeOther', lang);
+      if (item.legacy || raw === 'FACTORY') {
+        var suffix = textFor('legacyRoute', lang).split('{code}').join(shown);
+        return suffix;
+      }
+      return shown;
     }
     var key = VALUE_KEYS[raw];
-    if (key && String(key).indexOf('route') === 0) return t(key);
+    if (key && String(key).indexOf('route') === 0) {
+      var named = textFor(key, lang);
+      if (raw === 'FACTORY') return textFor('legacyRoute', lang).split('{code}').join(named);
+      return named;
+    }
+    if (/^[A-Za-z0-9_-]+$/.test(raw)) return textFor('routeOther', lang);
     return raw;
+  }
+
+  function routeDisplayName(code) {
+    return routingDisplayName(code);
   }
 
   function fieldShown(field, value) {
     if (field === '正式班別') return shiftDisplayName(value);
-    if (field === '簽核路由群組') return routeDisplayName(value);
+    if (field === '簽核路由群組') return routingDisplayName(value);
     if (field === '手機') return maskPhone(value);
     return human(value);
   }
@@ -916,8 +939,10 @@
   function routeLabel(item) {
     var shown = catalogText(item);
     if (item.legacy) {
-      if (String(shown).indexOf('舊值') >= 0) return String(shown);
-      return fill('legacyRoute', { code: shown || item.code });
+      var base = shown || item.code;
+      var marked = fill('legacyRoute', { code: base });
+      if (String(shown).indexOf(marked) >= 0 || String(shown) === marked) return String(shown);
+      return marked;
     }
     return shown;
   }
@@ -989,13 +1014,26 @@
     return String(location || '').trim() === '新店廠' ? 'FACTORY_XINDIAN_DAY' : 'FACTORY_DAY';
   }
 
+  function shiftApplicable(item, category, location) {
+    if (!item) return false;
+    var categories = item.categories || [];
+    var sites = item.sites || [];
+    if (categories.length && categories.indexOf(String(category || '')) < 0) return false;
+    if (!sites.length) return true;
+    var loc = String(location || '').trim();
+    if (!loc) return false;
+    return sites.some(function (site) { return siteExact(loc, site) || siteMatches(loc, site); });
+  }
+
   function preferredShift(category, location) {
     if (String(category || '') === '外部顧問') return '';
     if (state.shiftsLoaded) {
       var rows = shiftRows(null);
       if (!rows.length) return '';
       var code = String(category || '') === '辦公室' ? 'OFFICE_DAY' : factoryDayCode(location);
-      if (catalogHasShift(code, rows)) return code;
+      for (var i = 0; i < rows.length; i += 1) {
+        if (rows[i].code === code && shiftApplicable(rows[i], category, location)) return code;
+      }
       return '';
     }
     return shiftList()[0] || '';

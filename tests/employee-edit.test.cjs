@@ -1734,7 +1734,7 @@ test('collapsed system defaults show a one-line summary', () => {
     reason: { code: 'NEW_HIRE', note: '' },
     rows: []
   });
-  assert.match(html, /<details class="ee-card ee-defaults"><summary><span class="ee-defaults-title">系統預設<\/span><span class="ee-defaults-line">廠務路線・新店廠・一般出勤・否<\/span><\/summary>/);
+  assert.match(html, /<details class="ee-card ee-defaults"><summary><span class="ee-defaults-title">系統預設<\/span><span class="ee-defaults-line">廠務路線（舊值，請 HR 改為對應廠區）・新店廠・一般出勤・否<\/span><\/summary>/);
   assert.doesNotMatch(html, /<details[^>]*\sopen/);
   const css = page.styles();
   assert.match(css, /\.ee-defaults-line\{[^}]*flex:1 1 0[^}]*min-width:0[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
@@ -2382,17 +2382,18 @@ test('mismatched category and site still show the shift list', () => {
   fieldInput(page, '工作地點', '新店廠');
   let html = page.renderCurrent();
   assert.match(html, /id="ee-正式班別"/);
-  assert.match(html, /value="OFFICE_DAY" selected/);
-  assert.match(html, /ee-tag/);
+  assert.match(html, /value="OFFICE_DAY"/);
+  assert.doesNotMatch(html, /value="OFFICE_DAY" selected/);
+  assert.match(html, /未指定（由生管排班）/);
   fieldInput(page, '工作地點', '彰濱廠');
   html = page.renderCurrent();
-  assert.match(html, /value="OFFICE_DAY" selected/);
-  assert.match(html, /ee-tag/);
+  assert.doesNotMatch(html, /value="OFFICE_DAY" selected/);
+  assert.match(html, /未指定（由生管排班）/);
   fieldInput(page, '人員類別', '廠務');
   fieldInput(page, '工作地點', '辦公室');
   html = page.renderCurrent();
-  assert.match(html, /value="FACTORY_DAY" selected/);
-  assert.match(html, /ee-tag/);
+  assert.doesNotMatch(html, /value="FACTORY_DAY" selected/);
+  assert.match(html, /未指定（由生管排班）/);
   fieldInput(page, '人員類別', '辦公室');
   fieldInput(page, '工作地點', '辦公室');
   html = page.renderCurrent();
@@ -2418,28 +2419,34 @@ test('shift dropdown follows category and site on create and edit', () => {
   ]);
   const combos = [
     ['辦公室', '辦公室', 'OFFICE_DAY', ['OFFICE_DAY', 'OFFICE_FLEX_HALF'], ['FACTORY_DAY', 'FACTORY_XINDIAN_DAY', 'FACTORY_GRAVE']],
-    ['辦公室', '新店廠', 'OFFICE_DAY', ['OFFICE_DAY', 'OFFICE_FLEX_HALF'], ['FACTORY_XINDIAN_DAY', 'FACTORY_NIGHT_2000_0400']],
-    ['辦公室', '彰濱廠', 'OFFICE_DAY', ['OFFICE_DAY'], ['FACTORY_DAY', 'FACTORY_GRAVE']],
-    ['廠務', '辦公室', 'FACTORY_DAY', ['FACTORY_DAY', 'FACTORY_XINDIAN_DAY', 'FACTORY_CHANGBIN_EARLY', 'FACTORY_NIGHT_2000_0400', 'FACTORY_GRAVE'], ['OFFICE_DAY']],
+    ['辦公室', '新店廠', '', ['OFFICE_DAY', 'OFFICE_FLEX_HALF'], ['FACTORY_XINDIAN_DAY', 'FACTORY_NIGHT_2000_0400']],
+    ['辦公室', '彰濱廠', '', ['OFFICE_DAY'], ['FACTORY_DAY', 'FACTORY_GRAVE']],
+    ['廠務', '辦公室', '', ['FACTORY_DAY', 'FACTORY_XINDIAN_DAY', 'FACTORY_CHANGBIN_EARLY', 'FACTORY_NIGHT_2000_0400', 'FACTORY_GRAVE'], ['OFFICE_DAY']],
     ['廠務', '新店廠', 'FACTORY_XINDIAN_DAY', ['FACTORY_XINDIAN_DAY', 'FACTORY_NIGHT_2000_0400'], ['FACTORY_DAY', 'OFFICE_DAY', 'FACTORY_GRAVE']],
     ['廠務', '彰濱廠', 'FACTORY_DAY', ['FACTORY_DAY', 'FACTORY_CHANGBIN_EARLY', 'FACTORY_GRAVE'], ['FACTORY_XINDIAN_DAY', 'OFFICE_DAY']],
-    ['廠務', '', 'FACTORY_DAY', ['FACTORY_DAY', 'FACTORY_XINDIAN_DAY'], ['OFFICE_DAY']]
+    ['廠務', '', '', ['FACTORY_DAY', 'FACTORY_XINDIAN_DAY'], ['OFFICE_DAY']]
   ];
   combos.forEach(function (combo) {
     const page = ui();
     page.reset({ active: true, screen: 'add', operation: 'CREATE', shifts: shifts, shiftsLoaded: true, form: {} });
     const form = page.suggestDefaults({ '人員類別': combo[0], '工作地點': combo[1] });
     form['工作地點'] = combo[1];
-    if (!combo[1]) form['正式班別'] = combo[2];
+    if (!combo[2]) form['正式班別'] = '';
     page.setForm(form);
     const html = page.renderCurrent();
-    assert.match(html, new RegExp('value="' + combo[2] + '" selected'));
+    if (combo[2]) assert.match(html, new RegExp('value="' + combo[2] + '" selected'));
+    else {
+      assert.match(html, /未指定（由生管排班）/);
+      assert.equal(page.createChanges({ '人員類別': combo[0], '工作地點': combo[1], '正式班別': '' }).shiftSource, undefined);
+    }
     combo[3].forEach(function (code) { assert.match(html, new RegExp('value="' + code + '"')); });
     combo[4].forEach(function (code) { assert.doesNotMatch(html, new RegExp('value="' + code + '"')); });
     const first = html.match(/<select id="ee-正式班別"[^>]*>([\s\S]*?)<\/select>/);
     assert.ok(first);
-    assert.match(first[1], new RegExp('value="' + combo[2] + '"'));
-    assert.equal(page.createChanges({ '人員類別': combo[0], '工作地點': combo[1], '正式班別': combo[2] })['正式班別'], combo[2]);
+    if (combo[2]) {
+      assert.match(first[1], new RegExp('value="' + combo[2] + '"'));
+      assert.equal(page.createChanges({ '人員類別': combo[0], '工作地點': combo[1], '正式班別': combo[2] })['正式班別'], combo[2]);
+    }
   });
   ['辦公室', '新店廠', '彰濱廠'].forEach(function (site) {
     const page = ui();
@@ -2686,6 +2693,78 @@ test('shifts without categories or sites stay in the suggested list', () => {
   assert.doesNotMatch(html, /目前值，不在建議清單/);
   assert.match(html, /ee-tag/);
 });
+
+test('unknown and legacy routing names follow the routing display rule', () => {
+  const other = { ZH: '其他路線', VI: 'Tuyến khác', TH: 'สายอื่น' };
+  const legacy = {
+    ZH: '廠務路線（舊值，請 HR 改為對應廠區）',
+    VI: 'Tuyến xưởng (giá trị cũ, nhân sự hãy đổi sang khu vực tương ứng)',
+    TH: 'เส้นทางโรงงาน (ค่าเดิม ฝ่ายบุคคลโปรดเปลี่ยนเป็นโรงงานที่ตรงกัน)'
+  };
+  const ctx = load({ currentLang: 'ZH' });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    page.reset({
+      active: true,
+      routingGroups: [
+        { code: 'FACTORY', label: 'FACTORY', site: '', legacy: true },
+        { code: 'FACTORY_XINDIAN', label: '新店廠', site: '新店廠', legacy: false }
+      ],
+      shifts: SITE_SHIFTS,
+      shiftsLoaded: true
+    });
+    const detail = page.renderScreen('detail', {
+      fields: { '姓名': '王小明', '簽核路由群組': 'UNKNOWN_ROUTE' },
+      audit: [{ field: '簽核路由群組', before: 'FACTORY', after: 'UNKNOWN_ROUTE', reason: '更正' }]
+    });
+    assert.match(detail, new RegExp(other[lang]));
+    assert.match(detail, new RegExp(legacy[lang].replace(/[()]/g, '\\$&')));
+    assert.doesNotMatch(detail.replace(/<[^>]+>/g, ' '), /UNKNOWN_ROUTE/);
+    const audit = page.auditRow({ field: '簽核路由群組', before: 'FACTORY', after: 'UNKNOWN_ROUTE' });
+    assert.equal(audit.before, legacy[lang]);
+    assert.equal(audit.after, other[lang]);
+    const named = page.renderScreen('detail', { fields: { '姓名': '王小明', '簽核路由群組': '舊路線' } });
+    assert.match(named, /舊路線/);
+    const diff = page.renderScreen('diff', {
+      operation: 'UPDATE',
+      baseline: { '簽核路由群組': 'FACTORY' },
+      changes: { '簽核路由群組': 'UNKNOWN_ROUTE' },
+      diff: [{ field: '簽核路由群組', before: 'FACTORY', after: 'UNKNOWN_ROUTE' }],
+      reason: { code: 'CORRECTION', note: '' },
+      rows: []
+    });
+    assert.match(diff, new RegExp(legacy[lang].replace(/[()]/g, '\\$&')));
+    assert.match(diff, new RegExp(other[lang]));
+  });
+  ctx.currentLang = 'ZH';
+});
+
+test('an inapplicable day shift is not prefilled', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: [
+      { code: 'FACTORY_XINDIAN_DAY', label: '新店日班', categories: ['廠務'], sites: ['彰濱廠'], defaults: [{ category: '廠務', site: '新店廠' }] },
+      { code: 'FACTORY_NIGHT_2030_0830', label: 'FACTORY_NIGHT_2030_0830', categories: ['廠務'], sites: ['新店廠'], defaults: [] }
+    ],
+    shiftsLoaded: true,
+    form: {}
+  });
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '工作地點', '新店廠');
+  const html = page.renderCurrent();
+  assert.doesNotMatch(html, /value="FACTORY_XINDIAN_DAY" selected/);
+  assert.match(html, /未指定（由生管排班）/);
+  assert.doesNotMatch(html, /ee-tag/);
+  const changes = page.createChanges({ '人員類別': '廠務', '工作地點': '新店廠', '正式班別': '' });
+  assert.equal(Object.prototype.hasOwnProperty.call(changes, '正式班別'), false);
+  assert.equal(changes.shiftSource, undefined);
+  assert.equal(changes['班別確認'], '待確認');
+});
+
 
 test('routing group names stay routing names on detail, diff, and audit', () => {
   const routes = {
