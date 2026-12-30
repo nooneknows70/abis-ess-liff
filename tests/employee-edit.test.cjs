@@ -1290,7 +1290,6 @@ test('screen changes scroll to the top and the missing-field hint follows typing
       '人員類別': '辦公室',
       '姓名': '王小明',
       '到職日': '2026-12-01',
-      '部門': '管理部',
       '直屬主管ID': 'A09700',
       'V2員工ID': 'A11521'
     })
@@ -1304,6 +1303,7 @@ test('screen changes scroll to the top and the missing-field hint follows typing
   });
   assert.ok(created);
   assert.doesNotMatch(created.textContent, /打卡號/);
+  assert.match(created.textContent, /部門/);
 });
 
 test('category defaults follow the backend lists and only replace system-filled fields', () => {
@@ -1316,7 +1316,7 @@ test('category defaults follow the backend lists and only replace system-filled 
   assert.equal(external['正式班別'] || '', '');
   const shown = fresh.renderScreen('add', { form: external, rows: [] });
   assert.match(shown, /data-ee-field="免打卡"/);
-  assert.doesNotMatch(source, /FACTORY_XINDIAN/);
+  assert.match(source, /FACTORY_XINDIAN/);
 
   const ctx = load({ SHIFT_RULES: ['夜班', '日班'] });
   const page = ctx.ABIS_EMPLOYEE_EDIT;
@@ -1495,7 +1495,7 @@ test('routing group dropdown follows the catalog and keeps an unchanged legacy v
     form: { '簽核路由群組': 'FACTORY', '人員類別': '廠務', '工作地點': '新店廠', '部門': '廠務部' }
   });
   html = page.renderCurrent();
-  assert.match(html, /<option value="FACTORY" selected>FACTORY（舊值，請 HR 改為對應廠區）<\/option>/);
+  assert.match(html, /<option value="FACTORY" selected>廠務路線（舊值，請 HR 改為對應廠區）<\/option>/);
   const changes = page.buildChanges(
     { '簽核路由群組': 'FACTORY', '部門': '廠務部' },
     { '簽核路由群組': 'FACTORY', '部門': '品保部' },
@@ -1566,10 +1566,20 @@ test('shift dropdown filters by category and site and keeps a stored value', () 
   });
   fieldInput(empty, '人員類別', '廠務');
   html = empty.renderCurrent();
-  assert.match(html, /<input id="ee-正式班別"/);
-  assert.doesNotMatch(html, /<select id="ee-正式班別"/);
-  assert.match(html, /目前沒有可選班別，請手動輸入/);
+  assert.doesNotMatch(html, /id="ee-正式班別"/);
+  assert.doesNotMatch(html, /請手動輸入|請先建立班別/);
   assert.doesNotMatch(html, /value="夜班"/);
+  assert.equal(empty.validateClient(empty.suggestDefaults({
+    'V2員工ID': 'B11501',
+    '姓名': '王小明',
+    '人員類別': '廠務',
+    '到職日': '2026-12-01',
+    '部門': '廠務部',
+    '直屬主管ID': 'A00001',
+    '工作地點': '新店廠',
+    '簽核路由群組': 'DEFAULT',
+    '打卡號': '11501'
+  }), 'CREATE', {}).some(function (item) { return item.field === '正式班別'; }), false);
 });
 
 test('suggest-id punch payload prefills, skips exempt people, and respects manual and frozen', async () => {
@@ -1984,5 +1994,145 @@ test('fallback routing hides FACTORY for new hires and matches exact site names'
   assert.doesNotMatch(html, /value="OFFICE" selected/);
   assert.match(html, /簽核路由群組需由 HR 選擇/);
 });
+
+test('blank formal shift is optional and shown as unspecified', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    form: page.suggestDefaults({ '人員類別': '廠務', '工作地點': '新店廠' })
+  });
+  let html = page.renderCurrent();
+  assert.match(html, /<select id="ee-正式班別"/);
+  assert.match(html, /未指定（由生管排班）/);
+  fieldInput(page, '正式班別', '');
+  html = page.renderCurrent();
+  assert.match(html, /value="" selected|未指定（由生管排班）/);
+  const changes = page.createChanges({ '正式班別': '', '班別確認': '已確認', '姓名': '王小明' });
+  assert.equal(changes['正式班別'], undefined);
+  assert.equal(changes['班別確認'], '待確認');
+
+  const diff = page.renderScreen('diff', {
+    operation: 'CREATE',
+    changes: { '姓名': '王小明', '班別確認': '待確認' },
+    diff: [{ field: '姓名', before: '', after: '王小明' }],
+    reason: { code: 'NEW_HIRE', note: '' },
+    rows: []
+  });
+  assert.match(diff, /正式班別/);
+  assert.match(diff, /未指定（由生管排班）/);
+
+  const detail = page.renderScreen('detail', {
+    employeeId: 'B11520',
+    fields: { '姓名': '王小明', '正式班別': '', '班別確認': '待確認' }
+  });
+  assert.match(detail, /未指定（由生管排班）/);
+
+  page.reset({
+    active: true,
+    screen: 'edit',
+    operation: 'UPDATE',
+    shifts: [],
+    shiftsLoaded: true,
+    employeeId: 'B11401',
+    baseline: { '正式班別': '日班', '部門': '廠務部' },
+    form: { '正式班別': '日班', '部門': '廠務部' },
+    reason: { code: 'CORRECTION', note: '' }
+  });
+  html = page.renderCurrent();
+  assert.match(html, /日班/);
+  assert.equal(page.buildChanges(
+    { '正式班別': '日班', '部門': '廠務部' },
+    { '正式班別': '日班', '部門': '廠務部' },
+    { mode: 'UPDATE', employeeId: 'B11401', actorId: 'A00001' }
+  )['正式班別'], undefined);
+  fieldInput(page, '正式班別', '');
+  const cleared = page.buildChanges(
+    { '正式班別': '日班' },
+    { '正式班別': '' },
+    { mode: 'UPDATE', employeeId: 'B11401', actorId: 'A00001' }
+  );
+  assert.equal(cleared['正式班別'], '');
+  const editDiff = page.renderScreen('diff', {
+    operation: 'UPDATE',
+    baseline: { '正式班別': '日班' },
+    changes: { '正式班別': '' },
+    diff: [{ field: '正式班別', before: '日班', after: '' }],
+    reason: { code: 'CORRECTION', note: '' },
+    rows: []
+  });
+  assert.match(editDiff, /未指定（由生管排班）/);
+});
+
+test('clearing punch for an exempt person also removes the suggested punch hint', async () => {
+  const page = ui();
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  await page.handleAction('letter', { value: 'B' }, {
+    sessionToken: 'sess',
+    call: async function () {
+      return { ok: true, data: { employeeId: 'B11501', punch: { suggestion: '11501', requiresManual: false, frozen: false } } };
+    }
+  });
+  assert.match(page.renderCurrent(), /建議打卡號 11501/);
+  fieldInput(page, '人員類別', '外部顧問');
+  let html = page.renderCurrent();
+  assert.doesNotMatch(html, /建議打卡號/);
+  assert.doesNotMatch(html, /id="ee-打卡號"[^>]*value="11501"/);
+
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', advancedOpen: true, form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  await page.handleAction('letter', { value: 'B' }, {
+    sessionToken: 'sess',
+    call: async function () {
+      return { ok: true, data: { employeeId: 'B11501', punch: { suggestion: '11501', requiresManual: false, frozen: false } } };
+    }
+  });
+  fieldInput(page, '免打卡', 'Y');
+  html = page.renderCurrent();
+  assert.doesNotMatch(html, /建議打卡號/);
+});
+
+test('routing and shift labels follow backend language labels then the code map', async () => {
+  const ctx = load({ rc2AccountPanelHtml_: function () { return ''; } });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  assert.equal(await page.install({
+    permission: 'HR',
+    call: async function () {
+      return {
+        ok: true,
+        mode: 'LIVE',
+        routingGroups: [
+          { code: 'DEFAULT', label: '預設路線', site: '', legacy: false, labels: { zh: '預設路線', vi: 'Tuyến mặc định VI', th: 'เส้นทางเริ่มต้น TH' } },
+          { code: 'FACTORY_XINDIAN', label: '新店廠', site: '新店廠', legacy: false },
+          { code: 'OFFICE', label: '辦公室', site: '辦公室', legacy: false }
+        ],
+        shifts: [
+          { code: 'FACTORY_XINDIAN_DAY', label: '新店日班', categories: ['廠務'], sites: ['新店廠'], defaults: [{ category: '廠務', site: '新店廠' }], labels: { zh: '新店日班', vi: 'Ca ngày Tân Điếm VI', th: 'กะกลางวันซินเตี้ยน TH' } },
+          { code: 'OFFICE_DAY', label: '辦公室日班', categories: ['辦公室'], sites: ['辦公室'], defaults: [{ category: '辦公室', site: '辦公室' }] }
+        ]
+      };
+    }
+  }), true);
+  await page.handleAction('add', {}, {});
+  fieldInput(page, '人員類別', '廠務');
+  ctx.currentLang = 'VI';
+  let html = page.renderCurrent();
+  assert.match(html, /Tuyến mặc định VI/);
+  assert.match(html, /Ca ngày Tân Điếm VI/);
+  assert.doesNotMatch(html, />新店日班</);
+  ctx.currentLang = 'TH';
+  html = page.renderCurrent();
+  assert.match(html, /เส้นทางเริ่มต้น TH/);
+  assert.match(html, /กะกลางวันซินเตี้ยน TH/);
+  fieldInput(page, '人員類別', '辦公室');
+  html = page.renderCurrent();
+  assert.match(html, /กะกลางวันสำนักงาน/);
+  ctx.currentLang = 'ZH';
+});
+
 
 

@@ -228,7 +228,13 @@
     ['managerSelf', '主管不可為本人', 'Quản lý không thể là chính mình', 'หัวหน้าต้องไม่ใช่ตัวเอง', 'The manager cannot be the same person', true],
     ['managerCycle', '主管設定會互相循環，請改選別人', 'Cách đặt quản lý bị vòng lặp, hãy chọn người khác', 'การตั้งหัวหน้าวนกัน โปรดเลือกคนอื่น', 'The manager setup loops. Choose someone else.', true],
     ['shiftInvalid', '正式班別須為有效且已確認的班別', 'Ca chính thức phải là ca hợp lệ và đã xác nhận', 'กะอย่างเป็นทางการต้องเป็นกะที่ใช้ได้และยืนยันแล้ว', 'The shift must be an active, confirmed shift', true],
-    ['shiftEmpty', '目前沒有可選班別，請手動輸入', 'Chưa có ca để chọn, hãy nhập tay', 'ยังไม่มีกะให้เลือก โปรดกรอกเอง', 'No shifts are available. Enter one manually.', true],
+    ['shiftUnspecified', '未指定（由生管排班）', 'Chưa chỉ định (bộ phận sản xuất xếp ca)', 'ยังไม่ระบุ (ฝ่ายผลิตจัดกะ)', 'Not specified (production schedules the shift)', true],
+    ['routeChangbin', '彰濱廠路線', 'Tuyến nhà máy Changbin', 'เส้นทางโรงงานฉางปิน', 'Changbin factory route', true],
+    ['routeXindian', '新店廠路線', 'Tuyến nhà máy Xindian', 'เส้นทางโรงงานซินเตี้ยน', 'Xindian factory route', true],
+    ['shiftOfficeDay', '辦公室日班', 'Ca ngày văn phòng', 'กะกลางวันสำนักงาน', 'Office day shift', true],
+    ['shiftFactoryDay', '廠務日班', 'Ca ngày nhà máy', 'กะกลางวันโรงงาน', 'Factory day shift', true],
+    ['shiftXindianDay', '新店日班', 'Ca ngày Tân Điếm', 'กะกลางวันซินเตี้ยน', 'Xindian day shift', true],
+    ['shiftChangbinEarly', '彰濱早班', 'Ca sớm Changbin', 'กะเช้าฉางปิน', 'Changbin early shift', true],
     ['routeNeedHr', '簽核路由群組需由 HR 選擇', 'Nhóm tuyến phê duyệt cần nhân sự chọn', 'กลุ่มเส้นทางอนุมัติต้องให้ฝ่ายบุคคลเลือก', 'HR needs to choose the approval routing group.', true],
     ['legacyRoute', '{code}（舊值，請 HR 改為對應廠區）', '{code} (giá trị cũ, nhân sự hãy đổi sang khu vực tương ứng)', '{code} (ค่าเดิม ฝ่ายบุคคลโปรดเปลี่ยนเป็นโรงงานที่ตรงกัน)', '{code} (old value, HR should change it to the matching site)', true],
     ['valueNotAllowed', '這個選項不在允許清單', 'Giá trị này không nằm trong danh sách cho phép', 'ตัวเลือกนี้ไม่อยู่ในรายการที่อนุญาต', 'This value is not allowed', true],
@@ -305,7 +311,7 @@
     { key: '是否主管', section: 'org', create: 'required', edit: 'edit' },
     { key: '簽核權限', section: 'org', create: 'required', edit: 'edit', reason: true, selfLock: true },
     { key: '組織設定確認', section: 'org', create: 'required', edit: 'edit' },
-    { key: '正式班別', section: 'attendance', create: 'required', edit: 'edit' },
+    { key: '正式班別', section: 'attendance', create: 'optional', edit: 'edit' },
     { key: '班別確認', section: 'attendance', create: 'required', edit: 'edit' },
     { key: '出勤管理類型', section: 'attendance', create: 'required', edit: 'edit', reason: true },
     { key: '打卡號', section: 'attendance', create: 'required', edit: 'once' },
@@ -358,6 +364,13 @@
     FACTORY: 'routeFactory',
     OFFICE: 'routeOffice',
     DEFAULT: 'routeDefault',
+    FACTORY_CHANGBIN: 'routeChangbin',
+    FACTORY_XINDIAN: 'routeXindian',
+    OFFICE_DAY: 'shiftOfficeDay',
+    FACTORY_DAY: 'shiftFactoryDay',
+    FACTORY_XINDIAN_DAY: 'shiftXindianDay',
+    FACTORY_CHANGBIN_EARLY: 'shiftChangbinEarly',
+    FACTORY_CHANGBIN_EARLY_0800_1600: 'shiftChangbinEarly',
     SUPERVISOR_ASSIGN: 'managerAssignProxy',
     EMPLOYEE_SELECT: 'proxyEmployee',
     EMPLOYEE_SELECT_FALLBACK: 'proxyFallback',
@@ -691,12 +704,13 @@
 
   function normalizeRoute(item) {
     if (!item) return null;
-    if (typeof item === 'string') return { code: item, label: item, site: '', legacy: item === 'FACTORY' };
+    if (typeof item === 'string') return { code: item, label: item, labels: null, site: '', legacy: item === 'FACTORY' };
     var code = item.code || item.value || '';
     if (!String(code).trim()) return null;
     return {
       code: String(code),
       label: item.label ? String(item.label) : String(code),
+      labels: item.labels && typeof item.labels === 'object' ? item.labels : null,
       site: item.site == null ? '' : String(item.site),
       legacy: item.legacy === true || String(code) === 'FACTORY'
     };
@@ -709,6 +723,7 @@
     return {
       code: String(code),
       label: item.label ? String(item.label) : String(code),
+      labels: item.labels && typeof item.labels === 'object' ? item.labels : null,
       categories: Array.isArray(item.categories) ? item.categories.map(function (value) { return String(value); }) : [],
       sites: Array.isArray(item.sites) ? item.sites.map(function (value) { return String(value); }) : [],
       defaults: Array.isArray(item.defaults) ? item.defaults : []
@@ -730,14 +745,31 @@
     ];
   }
 
-  function routeLabel(item) {
-    if (item.legacy) {
-      var shown = item.label && item.label !== item.code ? item.label : item.code;
-      if (String(shown).indexOf('舊值') >= 0) return String(shown);
-      return fill('legacyRoute', { code: shown });
+  function catalogText(item) {
+    if (!item) return '';
+    var lang = readLang();
+    var labels = item.labels;
+    if (labels && typeof labels === 'object') {
+      var picked = labels[lang] || labels[String(lang).toLowerCase()] || labels.zh || labels.ZH;
+      if (picked != null && String(picked).trim()) return String(picked).trim();
     }
-    if (item.label && item.label !== item.code && !VALUE_KEYS[item.label]) return item.label;
-    return human(item.code);
+    if (item.code && VALUE_KEYS[item.code]) return t(VALUE_KEYS[item.code]);
+    if (item.label && String(item.label).trim() && String(item.label) !== String(item.code || '')) return String(item.label);
+    return String(item.code || item.label || '');
+  }
+
+  function routeLabel(item) {
+    var shown = catalogText(item);
+    if (item.legacy) {
+      if (String(shown).indexOf('舊值') >= 0) return String(shown);
+      return fill('legacyRoute', { code: shown || item.code });
+    }
+    return shown;
+  }
+
+  function shiftsUnavailable(view) {
+    var loaded = view && view.shiftsLoaded != null ? !!view.shiftsLoaded : !!state.shiftsLoaded;
+    return loaded && !shiftRows(view).length;
   }
 
   function preferredRoute(person, location) {
@@ -832,7 +864,7 @@
       var siteOk = !item.sites.length || item.sites.some(function (site) { return siteMatches(location, site); });
       return catOk && siteOk;
     }).map(function (item) {
-      return { value: item.code, label: item.label || item.code };
+      return { value: item.code, label: catalogText(item) };
     });
     function addExtra(value) {
       if (!value) return;
@@ -841,7 +873,7 @@
       for (var i = 0; i < rows.length; i += 1) {
         if (rows[i].code === value || rows[i].label === value) known = rows[i];
       }
-      options.push({ value: value, label: known ? known.label : value });
+      options.push({ value: value, label: known ? catalogText(known) : value });
     }
     addExtra(String(baseline['正式班別'] || ''));
     var current = String(form['正式班別'] || '');
@@ -871,12 +903,11 @@
         if (!item || typeof item !== 'object') continue;
         var code = String(item.code || item.value || '');
         if (code !== raw) continue;
-        if (item.legacy === true) {
-          var shown = item.label && String(item.label) !== code ? String(item.label) : code;
-          if (shown.indexOf('舊值') >= 0) return shown;
-          return fill('legacyRoute', { code: shown });
+        if (item.legacy === true || code === 'FACTORY') {
+          return routeLabel(normalizeRoute(item) || { code: code, label: item.label, labels: item.labels, legacy: true });
         }
-        if (item.label && String(item.label) !== raw) return String(item.label);
+        var shown = catalogText(normalizeShift(item) || normalizeRoute(item) || item);
+        if (shown) return shown;
       }
     }
     return '';
@@ -921,6 +952,7 @@
       if (value == null || String(value).trim() === '') return;
       out[field.key] = field.key === 'V2員工ID' ? String(value).trim().toUpperCase() : value;
     });
+    if (!String(values['正式班別'] || '').trim()) out['班別確認'] = '待確認';
     return out;
   }
 
@@ -932,7 +964,7 @@
       if (!/^[ABC]\d{5}$/.test(String(data['V2員工ID'] || '').trim().toUpperCase())) miss('V2員工ID', 'idInvalid');
       var name = String(data['姓名'] || '').trim();
       if (!name || Array.from(name).length > 30) miss('姓名', 'nameInvalid');
-      ['人員類別', '特休制度', '工作地點', '簽核路由群組', '是否主管', '簽核權限', '組織設定確認', '正式班別', '班別確認', '出勤管理類型', '免打卡', '免請假', '啟用出勤異常檢查', '最終需代理人', '代理人指定方式', '代理候選優先規則', 'PreferredLanguage'].forEach(function (key) {
+      ['人員類別', '特休制度', '工作地點', '簽核路由群組', '是否主管', '簽核權限', '組織設定確認', '班別確認', '出勤管理類型', '免打卡', '免請假', '啟用出勤異常檢查', '最終需代理人', '代理人指定方式', '代理候選優先規則', 'PreferredLanguage'].forEach(function (key) {
         if (!String(data[key] || '').trim()) miss(key, 'required');
       });
       if (data['人員類別'] !== '外部顧問' && !String(data['部門'] || '').trim()) miss('部門', 'required');
@@ -1105,6 +1137,7 @@
     state.punchFrozen = punch.frozen === true;
     if (notRequired) {
       state.punchHint = '';
+      state.punchSuggestion = '';
       if (systemFilled['打卡號']) {
         state.form['打卡號'] = '';
         delete systemFilled['打卡號'];
@@ -1141,7 +1174,7 @@
       var keepSuggestion = state.punchSuggestion;
       applyPunch({ suggestion: keepSuggestion || '', reason: 'PUNCH_NOT_REQUIRED', requiresManual: false, frozen: false });
       state.punchSource = keepSource;
-      if (keepSuggestion) state.punchSuggestion = keepSuggestion;
+      state.punchSuggestion = '';
       return;
     }
     if (state.punchSource && state.punchSource.reason !== 'PUNCH_NOT_REQUIRED') {
@@ -1563,6 +1596,9 @@
     return groups.map(function (group) {
       var rows = group[1].map(function (key) {
         var value = fields[key];
+        if (key === '正式班別' && (value == null || String(value).trim() === '')) {
+          return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(t('shiftUnspecified')) + '</b></div>';
+        }
         if (value == null || String(value).trim() === '') return '';
         var shown = key === '手機' ? maskPhone(value) : human(value);
         return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(shown) + '</b></div>';
@@ -1648,6 +1684,13 @@
         html += '<input id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" disabled aria-disabled="true" value="' + esc(human(value)) + '" aria-describedby="' + described + '">';
       }
       html += '<p class="ee-hint" id="' + described + '">' + esc(t('fieldLocked')) + ' ' + esc(t(reason)) + '</p>';
+    } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode !== 'UPDATE') {
+      return '';
+    } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode === 'UPDATE') {
+      var storedShift = String((view.baseline && view.baseline['正式班別']) || value || '');
+      html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" aria-describedby="' + described + '"><option value="">' + esc(t('shiftUnspecified')) + '</option>';
+      if (storedShift) html += '<option value="' + esc(storedShift) + '"' + (String(value) === storedShift ? ' selected' : '') + '>' + esc(human(storedShift) || storedShift) + '</option>';
+      html += '</select><p class="ee-hint" id="' + described + '"></p>';
     } else if (field.key === 'V2員工ID' && view.formMode === 'CREATE') {
       var chosenLetter = view.form && view.form.idLetter || '';
       html += '<div class="ee-letters">' + ['A', 'B', 'C'].map(function (letter) {
@@ -1660,7 +1703,7 @@
       var list = choices(field, view);
       var disabled = '';
       if (list && field.key !== '部門') {
-        html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '"' + disabled + ' aria-describedby="' + described + '"><option value="">' + esc(t('selectPlaceholder')) + '</option>' +
+        html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '"' + disabled + ' aria-describedby="' + described + '"><option value="">' + esc(field.key === '正式班別' ? t('shiftUnspecified') : t('selectPlaceholder')) + '</option>' +
           list.map(function (item) {
             var selected = String(item.value) === String(value) ? ' selected' : '';
             return '<option value="' + esc(item.value) + '"' + selected + '>' + esc(item.label || human(item.value)) + '</option>';
@@ -1772,8 +1815,12 @@
     });
     if (creating) {
       rows = rows.filter(function (row) {
+        if (row && row.field === '正式班別') return true;
         return String(row.after == null ? '' : row.after).trim() !== '';
       });
+      if (!rows.some(function (row) { return row && row.field === '正式班別'; })) {
+        rows.push({ field: '正式班別', before: '', after: changes['正式班別'] || '' });
+      }
       var seen = {};
       rows.forEach(function (row) { if (row && row.field) seen[row.field] = true; });
       Object.keys(changes).forEach(function (key) {
@@ -1799,9 +1846,11 @@
         extra = '<p class="ee-warn"><strong>⚠ ' + esc(t('firstDayNote')) + '</strong></p>';
         if (!creating) extra += '<p class="ee-warn"><strong>⚠ ' + esc(t('hireRecalcNote')) + '</strong></p>';
       }
+      var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : human(row.after);
+      var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : human(row.before);
       var card = creating
-        ? '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div class="ee-diff-after">' + esc(human(row.after)) + '</div>' + extra + '</article>'
-        : '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div>' + esc(t('before')) + ' ' + esc(human(row.before)) + '</div><div class="ee-diff-after">' + esc(t('after')) + ' ' + esc(human(row.after)) + '</div>' + extra + '</article>';
+        ? '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div class="ee-diff-after">' + esc(afterShown) + '</div>' + extra + '</article>'
+        : '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div>' + esc(t('before')) + ' ' + esc(beforeShown) + '</div><div class="ee-diff-after">' + esc(t('after')) + ' ' + esc(afterShown) + '</div>' + extra + '</article>';
       if (creating && view.systemFilled && view.systemFilled[row.field]) {
         defaults.push(card);
         defaultRows.push(row);
@@ -1936,7 +1985,7 @@
       punchSuggestion: state.punchSuggestion,
       punchHint: state.punchHint ? t(state.punchHint) : '',
       punchFrozen: state.punchFrozen,
-      shiftHint: state.shiftsLoaded && !(state.shifts && state.shifts.length) ? t('shiftEmpty') : '',
+      shiftHint: '',
       routeHint: state.operation === 'CREATE' && !String((state.form && state.form['簽核路由群組']) || '').trim() ? t('routeNeedHr') : '',
       routingGroups: state.routingGroups,
       shifts: state.shifts,
@@ -2739,11 +2788,16 @@
       state.form[field] = node.value;
       if (field === 'V2員工ID') state.idTouched = true;
       if (field !== '人員類別') systemFilled[field] = false;
+      if (field === '正式班別' && !String(node.value || '').trim()) {
+        state.form['班別確認'] = '待確認';
+        systemFilled['班別確認'] = true;
+      }
     }
     if (node.getAttribute('data-ee-query') != null) state.query = node.value;
     if (node.getAttribute('data-ee-reason') === 'code') state.reason.code = node.value;
     if (node.getAttribute('data-ee-reason') === 'note') state.reason.note = node.value;
     if (field === '人員類別' || field === '工作地點') state.form = suggestDefaults(state.form, { refreshSystem: true });
+    if (!String((state.form && state.form['正式班別']) || '').trim()) state.form['班別確認'] = state.form['班別確認'] || '待確認';
     if (field === '人員類別' || field === '免打卡') refreshPunchForForm();
     if (node.getAttribute('data-ee-reason') === 'code' || node.getAttribute('data-ee-query') != null || field === '人員類別' || field === '工作地點' || field === '免打卡') {
       rerender(true);
