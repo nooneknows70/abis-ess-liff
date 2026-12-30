@@ -1448,7 +1448,8 @@ const SITE_ROUTES = [
 const SITE_SHIFTS = [
   { code: 'OFFICE_DAY', label: '辦公室日班', categories: ['辦公室'], sites: ['辦公室'], defaults: [{ category: '辦公室', site: '辦公室' }] },
   { code: 'FACTORY_XINDIAN_DAY', label: '新店日班', categories: ['廠務'], sites: ['新店廠'], defaults: [{ category: '廠務', site: '新店廠' }] },
-  { code: 'FACTORY_CHANGBIN_EARLY', label: '彰濱早班', categories: ['廠務'], sites: ['彰濱廠'], defaults: [{ category: '廠務', site: '彰濱廠' }] }
+  { code: 'FACTORY_DAY', label: '廠務日班', categories: ['廠務'], sites: ['彰濱廠'], defaults: [{ category: '廠務', site: '彰濱廠' }] },
+  { code: 'FACTORY_CHANGBIN_EARLY', label: '彰濱早班', categories: ['廠務'], sites: ['彰濱廠'], defaults: [] }
 ];
 
 test('routing group dropdown follows the catalog and keeps an unchanged legacy value', async () => {
@@ -1529,7 +1530,8 @@ test('shift dropdown filters by category and site and keeps a stored value', () 
   assert.doesNotMatch(html, /OFFICE_DAY|彰濱早班/);
   fieldInput(page, '工作地點', '彰濱廠');
   html = page.renderCurrent();
-  assert.match(html, /value="FACTORY_CHANGBIN_EARLY" selected/);
+  assert.match(html, /value="FACTORY_DAY" selected/);
+  assert.doesNotMatch(html, /未指定（由生管排班）/);
   assert.doesNotMatch(html, /新店日班/);
   fieldInput(page, '正式班別', 'FACTORY_XINDIAN_DAY');
   fieldInput(page, '工作地點', '彰濱廠');
@@ -2007,10 +2009,8 @@ test('blank formal shift is optional and shown as unspecified', () => {
   });
   let html = page.renderCurrent();
   assert.match(html, /<select id="ee-正式班別"/);
-  assert.match(html, /未指定（由生管排班）/);
-  fieldInput(page, '正式班別', '');
-  html = page.renderCurrent();
-  assert.match(html, /value="" selected|未指定（由生管排班）/);
+  assert.match(html, /value="FACTORY_XINDIAN_DAY" selected/);
+  assert.doesNotMatch(html, /未指定（由生管排班）/);
   const changes = page.createChanges({ '正式班別': '', '班別確認': '已確認', '姓名': '王小明' });
   assert.equal(changes['正式班別'], undefined);
   assert.equal(changes['班別確認'], '待確認');
@@ -2065,6 +2065,73 @@ test('blank formal shift is optional and shown as unspecified', () => {
     rows: []
   });
   assert.match(editDiff, /未指定（由生管排班）/);
+  page.reset({
+    active: true,
+    screen: 'edit',
+    operation: 'UPDATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    employeeId: 'B11401',
+    baseline: { '正式班別': 'FACTORY_XINDIAN_DAY', '人員類別': '廠務', '工作地點': '新店廠' },
+    form: { '正式班別': 'FACTORY_XINDIAN_DAY', '人員類別': '廠務', '工作地點': '新店廠' }
+  });
+  html = page.renderCurrent();
+  assert.match(html, /未指定（由生管排班）/);
+});
+
+test('new hires default to the site day shift and consultants stay blank', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    form: {}
+  });
+  fieldInput(page, '人員類別', '辦公室');
+  let html = page.renderCurrent();
+  assert.match(html, /value="OFFICE_DAY" selected/);
+  assert.doesNotMatch(html, /未指定（由生管排班）/);
+  fieldInput(page, '人員類別', '廠務');
+  html = page.renderCurrent();
+  assert.match(html, /value="FACTORY_XINDIAN_DAY" selected/);
+  fieldInput(page, '工作地點', '彰濱廠');
+  html = page.renderCurrent();
+  assert.match(html, /value="FACTORY_DAY" selected/);
+  fieldInput(page, '正式班別', 'FACTORY_CHANGBIN_EARLY');
+  fieldInput(page, '工作地點', '新店廠');
+  html = page.renderCurrent();
+  assert.match(html, /value="FACTORY_CHANGBIN_EARLY" selected/);
+  fieldInput(page, '人員類別', '外部顧問');
+  html = page.renderCurrent();
+  assert.doesNotMatch(html, /value="FACTORY_XINDIAN_DAY" selected|value="OFFICE_DAY" selected|value="FACTORY_DAY" selected/);
+  assert.equal(page.suggestDefaults({ '人員類別': '外部顧問', '工作地點': '新店廠' })['正式班別'] || '', '');
+
+  const noDefault = ui();
+  noDefault.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: [{ code: 'FACTORY_XINDIAN_DAY', label: '新店日班', categories: ['廠務'], sites: ['新店廠'], defaults: [] }],
+    shiftsLoaded: true,
+    form: {}
+  });
+  fieldInput(noDefault, '人員類別', '廠務');
+  html = noDefault.renderCurrent();
+  assert.doesNotMatch(html, /id="ee-正式班別"/);
+  assert.equal(noDefault.validateClient(noDefault.suggestDefaults({
+    'V2員工ID': 'B11501',
+    '姓名': '王小明',
+    '人員類別': '廠務',
+    '到職日': '2026-12-01',
+    '部門': '廠務部',
+    '直屬主管ID': 'A00001',
+    '工作地點': '新店廠',
+    '簽核路由群組': 'DEFAULT',
+    '打卡號': '11501'
+  }), 'CREATE', {}).some(function (item) { return item.field === '正式班別'; }), false);
+  assert.equal(noDefault.createChanges({ '正式班別': 'FACTORY_XINDIAN_DAY', '班別確認': '待確認' })['班別確認'], '待確認');
 });
 
 test('clearing punch for an exempt person also removes the suggested punch hint', async () => {

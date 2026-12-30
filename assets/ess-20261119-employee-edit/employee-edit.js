@@ -822,19 +822,42 @@
   }
 
   function preferredShift(category, location) {
+    if (String(category || '') === '外部顧問') return '';
     if (state.shiftsLoaded) {
       var rows = shiftRows(null);
       if (!rows.length) return '';
+      var exact = '';
+      var loose = '';
       for (var i = 0; i < rows.length; i += 1) {
         var defs = rows[i].defaults || [];
         for (var j = 0; j < defs.length; j += 1) {
           var def = defs[j] || {};
-          if (String(def.category || '') === String(category || '') && siteMatches(location, def.site)) return rows[i].code;
+          var cat = String(def.category || '');
+          if (cat && cat !== String(category || '')) continue;
+          if (siteExact(location, def.site)) {
+            if (!exact) exact = rows[i].code;
+          } else if (!loose && siteMatches(location, def.site)) {
+            loose = rows[i].code;
+          }
         }
       }
-      return '';
+      return exact || loose || '';
     }
     return shiftList()[0] || '';
+  }
+
+  function createShiftHidden(view) {
+    if (!view || view.formMode === 'UPDATE') return false;
+    var loaded = view.shiftsLoaded != null ? !!view.shiftsLoaded : !!state.shiftsLoaded;
+    if (!loaded) return false;
+    var rows = shiftRows(view);
+    if (!rows.length) return true;
+    var form = view.form || {};
+    var current = String(form['正式班別'] || '').trim();
+    if (current) return false;
+    var person = String(form['人員類別'] || '');
+    if (person === '外部顧問') return !(shiftChoices(view) || []).length;
+    return !preferredShift(person, form['工作地點']);
   }
 
   function routeChoices(view) {
@@ -1101,6 +1124,7 @@
     if (shifts) {
       state.shifts = shifts;
       state.shiftsLoaded = true;
+      applyCreateShiftDefault();
     }
   }
 
@@ -1684,7 +1708,7 @@
         html += '<input id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" disabled aria-disabled="true" value="' + esc(human(value)) + '" aria-describedby="' + described + '">';
       }
       html += '<p class="ee-hint" id="' + described + '">' + esc(t('fieldLocked')) + ' ' + esc(t(reason)) + '</p>';
-    } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode !== 'UPDATE') {
+    } else if (field.key === '正式班別' && createShiftHidden(view)) {
       return '';
     } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode === 'UPDATE') {
       var storedShift = String((view.baseline && view.baseline['正式班別']) || value || '');
@@ -1703,7 +1727,13 @@
       var list = choices(field, view);
       var disabled = '';
       if (list && field.key !== '部門') {
-        html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '"' + disabled + ' aria-describedby="' + described + '"><option value="">' + esc(field.key === '正式班別' ? t('shiftUnspecified') : t('selectPlaceholder')) + '</option>' +
+        var blankShift = field.key === '正式班別' && view.formMode === 'UPDATE';
+        var blankCreate = field.key === '正式班別' && view.formMode !== 'UPDATE' && !String(value || '').trim();
+        var blankOption = '';
+        if (field.key !== '正式班別' || blankShift || blankCreate) {
+          blankOption = '<option value="">' + esc(blankShift ? t('shiftUnspecified') : t('selectPlaceholder')) + '</option>';
+        }
+        html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '"' + disabled + ' aria-describedby="' + described + '">' + blankOption +
           list.map(function (item) {
             var selected = String(item.value) === String(value) ? ' selected' : '';
             return '<option value="' + esc(item.value) + '"' + selected + '>' + esc(item.label || human(item.value)) + '</option>';
@@ -2005,7 +2035,18 @@
     };
   }
 
+  function applyCreateShiftDefault() {
+    if (state.screen !== 'add' || !state.form) return;
+    if (String(state.form['人員類別'] || '') === '外部顧問') return;
+    if (String(state.form['正式班別'] || '').trim()) return;
+    var code = preferredShift(state.form['人員類別'], state.form['工作地點']);
+    if (!code) return;
+    state.form['正式班別'] = code;
+    systemFilled['正式班別'] = true;
+  }
+
   function renderCurrent() {
+    applyCreateShiftDefault();
     return renderModel(state.screen, viewFromState());
   }
 
