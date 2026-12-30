@@ -707,16 +707,34 @@ test('add form splits basic and collapsed advanced, and detail separates label f
   assert.doesNotMatch(detail, /NEW_EMPLOYEE|NEW_HIRE|CREDENTIAL_INSERT_FAILED|REORG|LINE false/);
 });
 
+function taipeiToday() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+}
+
+function taipeiDaysAgo(days) {
+  const today = taipeiToday();
+  const parts = today.split('-');
+  const date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
 test('search chips use real row fields and drop filters the rows do not carry', () => {
   const page = ui();
+  const today = taipeiToday();
   const real = [
     { employeeId: 'A09700', name: '甲一', company: 'ABIS', location: '新店廠', department: '廠務部', employmentStatus: '在職', personType: '廠務' },
-    { employeeId: 'B11520', name: '新人', company: 'ABIS', location: '新店廠', department: '廠務部', employmentStatus: '在職', personType: '廠務', hireDate: '2026-11-16' }
+    { employeeId: 'B11520', name: '新人', company: 'ABIS', location: '新店廠', department: '廠務部', employmentStatus: '在職', personType: '廠務', hireDate: taipeiDaysAgo(3) }
   ];
   const plain = page.renderScreen('list', { rows: real.slice(0, 1), chip: 'manager', limit: 20 });
   assert.doesNotMatch(plain, /新進人員|主管/);
   assert.match(plain, /甲一/);
-  const withHire = page.renderScreen('list', { rows: real, chip: 'new', limit: 20, today: '2026-11-19' });
+  const withHire = page.renderScreen('list', { rows: real, chip: 'new', limit: 20, today: today });
   assert.match(withHire, /新進人員/);
   assert.match(withHire, /新人/);
   assert.doesNotMatch(withHire, />主管</);
