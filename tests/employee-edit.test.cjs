@@ -2201,5 +2201,108 @@ test('routing and shift labels follow backend language labels then the code map'
   ctx.currentLang = 'ZH';
 });
 
+test('system day shift is sent as SYSTEM_DEFAULT and shown with a system tag', async () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    mode: 'LIVE',
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    punchConfirmed: true,
+    reason: { code: 'NEW_HIRE', note: '' },
+    form: {}
+  });
+  const form = page.suggestDefaults({
+    idLetter: 'B',
+    'V2員工ID': 'B11513',
+    '姓名': '王小明',
+    '人員類別': '廠務',
+    '到職日': '2026-12-01',
+    '部門': '廠務部',
+    '直屬主管ID': 'A00001',
+    '簽核路由群組': 'DEFAULT',
+    '打卡號': '31511'
+  });
+  page.setForm(form);
+  let html = page.renderCurrent();
+  assert.match(html, /value="FACTORY_XINDIAN_DAY" selected/);
+  assert.match(html, /ee-tag">系統預設/);
+  const changes = page.createChanges(form);
+  assert.equal(changes['正式班別'], 'FACTORY_XINDIAN_DAY');
+  assert.equal(changes['班別確認'], undefined);
+
+  const seen = [];
+  await page.submitCreate({
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      seen.push({ name: name, payload: payload });
+      if (name === 'hrEmployeeValidate') {
+        return {
+          ok: true,
+          confirmToken: 'create-tok',
+          mode: 'LIVE',
+          warnings: [{ code: 'SHIFT_SYSTEM_DEFAULT' }],
+          diff: [
+            { field: '正式班別', before: '', after: 'FACTORY_XINDIAN_DAY' },
+            { field: '班別確認', before: '', after: '已確認' }
+          ]
+        };
+      }
+      return { ok: true, employeeId: 'B11513', writesPerformed: 0, mode: 'SHADOW' };
+    }
+  });
+  assert.equal(seen[0].payload.shiftSource, 'SYSTEM_DEFAULT');
+  assert.equal(seen[0].payload.changes['班別確認'], undefined);
+  assert.equal(seen[1].payload.shiftSource, 'SYSTEM_DEFAULT');
+  html = page.renderScreen('diff', {
+    operation: 'CREATE',
+    form: form,
+    changes: changes,
+    warnings: ['正式班別採系統預設日班，之後可由生產排班調整'],
+    diff: [
+      { field: '正式班別', before: '', after: 'FACTORY_XINDIAN_DAY' },
+      { field: '班別確認', before: '', after: '已確認' }
+    ],
+    reason: { code: 'NEW_HIRE', note: '' }
+  });
+  assert.match(html, /ee-tag">系統預設/);
+  assert.match(html, /已確認（系統預設）/);
+  assert.match(html, /class="ee-hint">正式班別採系統預設日班/);
+  assert.doesNotMatch(html, /class="ee-warn">正式班別採系統預設日班/);
+
+  fieldInput(page, '正式班別', 'FACTORY_DAY');
+  const picked = [];
+  page.reset({
+    active: true,
+    mode: 'LIVE',
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    punchConfirmed: true,
+    reason: { code: 'NEW_HIRE', note: '' },
+    form: Object.assign({}, form, { '正式班別': 'FACTORY_DAY', '工作地點': '彰濱廠' })
+  });
+  await page.submitCreate({
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      picked.push({ name: name, payload: payload });
+      if (name === 'hrEmployeeValidate') return { ok: true, confirmToken: 'create-tok', mode: 'SHADOW', diff: [] };
+      return { ok: true, employeeId: 'B11513', writesPerformed: 0, mode: 'SHADOW' };
+    }
+  });
+  assert.equal(picked[0].payload.shiftSource, 'HR');
+
+  const detail = page.renderScreen('detail', {
+    employeeId: 'B11520',
+    fields: { '姓名': '王小明', '正式班別': 'FACTORY_XINDIAN_DAY', '班別確認': '已確認' },
+    audit: [{ action: 'EMPLOYEE_CREATE', field: '正式班別', after: 'FACTORY_XINDIAN_DAY', reason: 'SHIFT_SYSTEM_DEFAULT' }]
+  });
+  assert.match(detail, /ee-tag">系統預設/);
+});
+
+
 
 

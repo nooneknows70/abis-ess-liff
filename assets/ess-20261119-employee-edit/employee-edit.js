@@ -246,6 +246,8 @@
     ['advancedHint', '其餘欄位使用預設值，需要時再打開。', 'Các mục còn lại dùng giá trị mặc định. Mở ra khi cần.', 'ช่องที่เหลือใช้ค่าเริ่มต้น เปิดเมื่อต้องการ', 'The other fields use defaults. Open them when you need to change them.', true],
     ['missingFields', '還差', 'Còn thiếu', 'ยังขาด', 'Still needed', true],
     ['systemDefaults', '系統預設', 'Giá trị hệ thống', 'ค่าเริ่มต้นของระบบ', 'System defaults', true],
+    ['shiftConfirmedDefault', '已確認（系統預設）', 'Đã xác nhận (mặc định hệ thống)', 'ยืนยันแล้ว (ค่าเริ่มต้นของระบบ)', 'Confirmed (system default)', true],
+    ['shiftSystemDefaultHint', '正式班別採系統預設日班，之後可由生產排班調整', 'Ca chính thức dùng ca ngày mặc định của hệ thống. Bộ phận sản xuất có thể xếp lại sau.', 'กะอย่างเป็นทางการใช้กะกลางวันเริ่มต้นของระบบ ฝ่ายผลิตจัดใหม่ได้ภายหลัง', 'The formal shift uses the system day shift. Production can reschedule it later.', true],
     ['auditCredentialFailed', '帳號建立未完成', 'Chưa tạo được tài khoản', 'ยังสร้างบัญชีไม่สำเร็จ', 'The account was not created', true],
     ['auditNewEmployee', '新增員工', 'Thêm nhân viên', 'เพิ่มพนักงาน', 'New employee', true]
   ];
@@ -976,7 +978,22 @@
       out[field.key] = field.key === 'V2員工ID' ? String(value).trim().toUpperCase() : value;
     });
     if (!String(values['正式班別'] || '').trim()) out['班別確認'] = '待確認';
+    else if (systemDefaultShift(values)) delete out['班別確認'];
     return out;
+  }
+
+  function systemDefaultShift(values) {
+    var data = values || {};
+    var shift = String(data['正式班別'] || '').trim();
+    if (!shift || !systemFilled['正式班別']) return false;
+    if (String(data['人員類別'] || '') === '外部顧問') return false;
+    return shift === preferredShift(data['人員類別'], data['工作地點']);
+  }
+
+  function createShiftSource(values) {
+    var data = values || {};
+    if (!String(data['正式班別'] || '').trim()) return '';
+    return systemDefaultShift(data) ? 'SYSTEM_DEFAULT' : 'HR';
   }
 
   function validateClient(values, mode, ctx) {
@@ -1297,7 +1314,8 @@
       HIRE_DATE_BEFORE_TODAY: 'hireDatePast',
       HIRE_DATE_AFFECTS_ATTENDANCE: 'firstDayNote',
       NAME_PUNCH_REMAP: 'namePunchHint',
-      TEMP_PIN_EXPIRES_BEFORE_HIRE: 'pinBeforeHire'
+      TEMP_PIN_EXPIRES_BEFORE_HIRE: 'pinBeforeHire',
+      SHIFT_SYSTEM_DEFAULT: 'shiftSystemDefaultHint'
     };
     var hireChanged = !changes || Object.prototype.hasOwnProperty.call(changes, '到職日');
     var out = [];
@@ -1517,6 +1535,7 @@
       '.ee-req{color:var(--ee-red);margin-left:4px}',
       '.ee-hint,.ee-error{margin:6px 0 0;font-size:14px;line-height:1.5}',
       '.ee-hint{color:var(--ee-muted)}',
+      '.ee-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--ee-page);color:var(--ee-muted);font-size:12px;font-weight:700;vertical-align:middle}',
       '.ee-error{color:var(--ee-red)}',
       '.ee-lock{color:var(--ee-disabled)}',
       '.ee-warn{background:var(--ee-orange-bg);color:var(--ee-orange);border-radius:12px;padding:12px;margin:0 0 12px;line-height:1.5}',
@@ -1608,6 +1627,20 @@
       banner(view) + body + bar;
   }
 
+  function shiftSystemDefault(view) {
+    if (!view) return false;
+    if (view.shiftSystemDefault) return true;
+    var fields = view.fields || {};
+    if (fields.shiftSource === 'SYSTEM_DEFAULT' || fields['SHIFT_SYSTEM_DEFAULT']) return true;
+    var rows = view.audit || [];
+    for (var i = 0; i < rows.length; i += 1) {
+      var row = rows[i] || {};
+      var blob = [row.reason, row.action, row.code, row.field, row.after, row.note, row['原因']].join(' ');
+      if (blob.indexOf('SHIFT_SYSTEM_DEFAULT') >= 0) return true;
+    }
+    return false;
+  }
+
   function detailPairs(view) {
     var fields = view.fields || {};
     var groups = [
@@ -1625,7 +1658,8 @@
         }
         if (value == null || String(value).trim() === '') return '';
         var shown = key === '手機' ? maskPhone(value) : human(value);
-        return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(shown) + '</b></div>';
+        var tag = key === '正式班別' && shiftSystemDefault(view) ? ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>' : '';
+        return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(shown) + tag + '</b></div>';
       }).join('');
       if (!rows) return '';
       return '<section class="ee-card"><h2>' + esc(t(group[0])) + '</h2>' + rows + '</section>';
@@ -1752,6 +1786,7 @@
       if (!error && field.key === '打卡號' && view.punchHint) html += esc(view.punchHint);
       else if (!error && field.key === '打卡號' && view.punchSuggestion) html += esc(t('punchSuggested')) + ' ' + esc(view.punchSuggestion);
       if (!error && field.key === '正式班別' && view.shiftHint) html += esc(view.shiftHint);
+      if (!error && field.key === '正式班別' && view.formMode === 'CREATE' && systemDefaultShift(view.form)) html += ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>';
       if (!error && field.key === '簽核路由群組' && view.formMode === 'CREATE' && !String(value || '').trim()) html += esc(t('routeNeedHr'));
       if (!error && field.key === '部門' && view.newDept) html += esc(t('newDeptHint'));
       if (!error) html += '</p>';
@@ -1851,6 +1886,9 @@
       if (!rows.some(function (row) { return row && row.field === '正式班別'; })) {
         rows.push({ field: '正式班別', before: '', after: changes['正式班別'] || '' });
       }
+      if (systemDefaultShift(view.form || {}) && !rows.some(function (row) { return row && row.field === '班別確認'; })) {
+        rows.push({ field: '班別確認', before: '', after: '已確認' });
+      }
       var seen = {};
       rows.forEach(function (row) { if (row && row.field) seen[row.field] = true; });
       Object.keys(changes).forEach(function (key) {
@@ -1878,8 +1916,11 @@
       }
       var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : human(row.after);
       var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : human(row.before);
+      var systemShift = creating && systemDefaultShift(view.form || {});
+      if (systemShift && row.field === '班別確認') afterShown = t('shiftConfirmedDefault');
+      var shiftTag = systemShift && row.field === '正式班別' ? ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>' : '';
       var card = creating
-        ? '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div class="ee-diff-after">' + esc(afterShown) + '</div>' + extra + '</article>'
+        ? '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div class="ee-diff-after">' + esc(afterShown) + shiftTag + '</div>' + extra + '</article>'
         : '<article class="ee-card"><h2>' + esc(diffLabel(row)) + '</h2><div>' + esc(t('before')) + ' ' + esc(beforeShown) + '</div><div class="ee-diff-after">' + esc(t('after')) + ' ' + esc(afterShown) + '</div>' + extra + '</article>';
       if (creating && view.systemFilled && view.systemFilled[row.field]) {
         defaults.push(card);
@@ -1897,6 +1938,7 @@
       var text = typeof item === 'string' ? item : '';
       return text && !repeated[text];
     }).map(function (item) {
+      if (item === t('shiftSystemDefaultHint')) return '<p class="ee-hint">' + esc(item) + '</p>';
       return '<p class="ee-warn">' + esc(item) + '</p>';
     }).join('');
     var reason = view.reason || {};
@@ -2268,7 +2310,7 @@
   }
 
   function validateBody(operation, changes, deps, expected) {
-    return {
+    var body = {
       sessionToken: readSession(deps),
       mode: operation,
       employeeId: operation === 'CREATE' ? String(state.form['V2員工ID'] || '').toUpperCase() : state.employeeId,
@@ -2278,6 +2320,11 @@
       hrConfirmedPunch: !!state.punchConfirmed,
       hrConfirmedImpact: !!state.impactConfirmed
     };
+    if (operation === 'CREATE') {
+      var source = createShiftSource(state.form);
+      if (source) body.shiftSource = source;
+    }
+    return body;
   }
 
   async function submitCreate(deps) {
@@ -2316,7 +2363,7 @@
         return { ok: false };
       }
       var requestId = ensureRequest();
-      var res = await rpc('hrEmployeeCreate', {
+      var createPayload = {
         sessionToken: readSession(deps),
         requestId: requestId,
         employeeId: String(state.form['V2員工ID'] || '').toUpperCase(),
@@ -2325,7 +2372,10 @@
         hrConfirmedPunch: !!state.punchConfirmed,
         hrConfirmedImpact: !!state.impactConfirmed,
         confirmToken: validated.confirmToken || ''
-      }, deps);
+      };
+      var shiftSource = createShiftSource(state.form);
+      if (shiftSource) createPayload.shiftSource = shiftSource;
+      var res = await rpc('hrEmployeeCreate', createPayload, deps);
       if (!res || res.ok === false) {
         pinMemory = '';
         state.errorKey = errorKey(res, 'CREATE');
