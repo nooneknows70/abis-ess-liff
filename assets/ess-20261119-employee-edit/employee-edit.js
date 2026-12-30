@@ -1433,7 +1433,7 @@
   function reasonText(value) {
     var raw = String(value == null ? '' : value);
     if (!raw.trim()) return '';
-    var re = /[A-Z][A-Z0-9_]+/g;
+    var re = /[A-Z][A-Z0-9_]*/g;
     var out = '';
     var last = 0;
     var found = false;
@@ -1442,9 +1442,11 @@
       var before = match.index > 0 ? raw.charAt(match.index - 1) : '';
       var after = raw.charAt(match.index + match[0].length) || '';
       if ((before && /[A-Za-z0-9_]/.test(before)) || (after && /[A-Za-z0-9_]/.test(after))) continue;
+      var mapped = reasonCodeText(match[0]) || unknownReasonCode(match[0]);
+      if (!mapped) continue;
       found = true;
       out += raw.slice(last, match.index);
-      out += reasonCodeText(match[0]) || unknownReasonCode(match[0]);
+      out += mapped;
       last = match.index + match[0].length;
     }
     if (!found) return raw;
@@ -1453,7 +1455,7 @@
 
   function unknownReasonCode(value) {
     var raw = String(value || '').trim();
-    if (/^[A-Z][A-Z0-9_]+$/.test(raw)) return t('auditOtherChange');
+    if (/^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(raw)) return t('auditOtherChange');
     return '';
   }
 

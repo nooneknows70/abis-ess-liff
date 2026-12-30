@@ -2351,6 +2351,16 @@ test('audit reasons split concatenated codes in zh, vi, and th', () => {
   });
   assert.match(freeDetail, /新進建檔 系統預設白班/);
   assert.doesNotMatch(freeDetail, /SHIFT_SYSTEM_DEFAULT/);
+
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: '請 HR 確認 OK' }).reason, '請 HR 確認 OK');
+    assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: 'HR OK' }).reason, 'HR OK');
+  });
+  ctx.currentLang = 'ZH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: 'UNKNOWN_SHIFT_CODE' }).reason, '其他異動');
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: 'NEW_HIRE' }).reason, '新增員工');
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(freeKnown).reason, '新進建檔 系統預設白班');
 });
 
 test('mismatched category and site still show the shift list', () => {
