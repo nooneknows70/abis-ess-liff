@@ -231,10 +231,6 @@
     ['shiftUnspecified', '未指定（由生管排班）', 'Chưa chỉ định (bộ phận sản xuất xếp ca)', 'ยังไม่ระบุ (ฝ่ายผลิตจัดกะ)', 'Not specified (production schedules the shift)', true],
     ['routeChangbin', '彰濱廠路線', 'Tuyến nhà máy Changbin', 'เส้นทางโรงงานฉางปิน', 'Changbin factory route', true],
     ['routeXindian', '新店廠路線', 'Tuyến nhà máy Xindian', 'เส้นทางโรงงานซินเตี้ยน', 'Xindian factory route', true],
-    ['shiftOfficeDay', '辦公室日班', 'Ca ngày văn phòng', 'กะกลางวันสำนักงาน', 'Office day shift', true],
-    ['shiftFactoryDay', '廠務日班', 'Ca ngày nhà máy', 'กะกลางวันโรงงาน', 'Factory day shift', true],
-    ['shiftXindianDay', '新店日班', 'Ca ngày Tân Điếm', 'กะกลางวันซินเตี้ยน', 'Xindian day shift', true],
-    ['shiftChangbinEarly', '彰濱早班', 'Ca sớm Changbin', 'กะเช้าฉางปิน', 'Changbin early shift', true],
     ['routeNeedHr', '簽核路由群組需由 HR 選擇', 'Nhóm tuyến phê duyệt cần nhân sự chọn', 'กลุ่มเส้นทางอนุมัติต้องให้ฝ่ายบุคคลเลือก', 'HR needs to choose the approval routing group.', true],
     ['legacyRoute', '{code}（舊值，請 HR 改為對應廠區）', '{code} (giá trị cũ, nhân sự hãy đổi sang khu vực tương ứng)', '{code} (ค่าเดิม ฝ่ายบุคคลโปรดเปลี่ยนเป็นโรงงานที่ตรงกัน)', '{code} (old value, HR should change it to the matching site)', true],
     ['valueNotAllowed', '這個選項不在允許清單', 'Giá trị này không nằm trong danh sách cho phép', 'ตัวเลือกนี้ไม่อยู่ในรายการที่อนุญาต', 'This value is not allowed', true],
@@ -249,6 +245,22 @@
     ['shiftConfirmedDefault', '已確認（系統預設）', 'Đã xác nhận (mặc định hệ thống)', 'ยืนยันแล้ว (ค่าเริ่มต้นของระบบ)', 'Confirmed (system default)', true],
     ['shiftSystemDefaultHint', '正式班別採系統預設日班，之後可由生產排班調整', 'Ca chính thức dùng ca ngày mặc định của hệ thống. Bộ phận sản xuất có thể xếp lại sau.', 'กะอย่างเป็นทางการใช้กะกลางวันเริ่มต้นของระบบ ฝ่ายผลิตจัดใหม่ได้ภายหลัง', 'The formal shift uses the system day shift. Production can reschedule it later.', true],
     ['shiftSystemDefaultReason', '系統預設白班', 'Ca ngày mặc định của hệ thống', 'กะกลางวันเริ่มต้นของระบบ', 'System default day shift', true],
+    ['shiftCurrentOnly', '（目前值，不在建議清單）', '(giá trị hiện tại, không có trong danh sách đề xuất)', '(ค่าปัจจุบัน ไม่อยู่ในรายการแนะนำ)', '(current value, not in the suggested list)', true],
+    ['shiftOther', '其他班別', 'Ca khác', 'กะอื่น', 'Other shift', true],
+    ['shiftOfficeDay', '辦公室白班', 'Ca ngày văn phòng', 'กะกลางวันสำนักงาน', 'Office day shift', true],
+    ['shiftFactoryDay', '彰濱廠務白班', 'Ca ngày nhà máy Changbin', 'กะกลางวันโรงงานฉางปิน', 'Changbin factory day shift', true],
+    ['shiftXindianDay', '新店廠務白班', 'Ca ngày nhà máy Tân Điếm', 'กะกลางวันโรงงานซินเตี้ยน', 'Xindian factory day shift', true],
+    ['shiftChangbinEarly', '彰濱廠務早班', 'Ca sớm nhà máy Changbin', 'กะเช้าโรงงานฉางปิน', 'Changbin factory early shift', true],
+    ['shiftChangbinEarlyTimed', '彰濱廠務早班（08:00–16:00）', 'Ca sớm nhà máy Changbin (08:00–16:00)', 'กะเช้าโรงงานฉางปิน (08:00–16:00)', 'Changbin factory early shift (08:00-16:00)', true],
+    ['shiftChangbinMid', '彰濱廠務中班（16:00–00:00）', 'Ca giữa nhà máy Changbin (16:00–00:00)', 'กะกลางโรงงานฉางปิน (16:00–00:00)', 'Changbin factory mid shift (16:00-00:00)', true],
+    ['shiftChangbinNight', '彰濱廠務夜班（00:00–08:00）', 'Ca đêm nhà máy Changbin (00:00–08:00)', 'กะดึกโรงงานฉางปิน (00:00–08:00)', 'Changbin factory night shift (00:00-08:00)', true],
+    ['shiftGrave', '彰濱廠務大夜班', 'Ca đêm khuya nhà máy Changbin', 'กะดึกโรงงานฉางปิน', 'Changbin factory grave shift', true],
+    ['shiftNight2000', '新店廠務夜班（20:00–04:00）', 'Ca đêm nhà máy Tân Điếm (20:00–04:00)', 'กะดึกโรงงานซินเตี้ยน (20:00–04:00)', 'Xindian factory night shift (20:00-04:00)', true],
+    ['shiftNight2030', '新店廠務夜班（20:30–08:30）', 'Ca đêm nhà máy Tân Điếm (20:30–08:30)', 'กะดึกโรงงานซินเตี้ยน (20:30–08:30)', 'Xindian factory night shift (20:30-08:30)', true],
+    ['shiftRest', '廠務排休', 'Ngày nghỉ nhà máy', 'วันหยุดโรงงาน', 'Factory rest day', true],
+    ['shiftCustom', '廠務自訂班', 'Ca tùy chỉnh nhà máy', 'กะกำหนดเองของโรงงาน', 'Factory custom shift', true],
+    ['shiftOfficeFlex', '辦公室彈性半日', 'Nửa ngày linh hoạt văn phòng', 'ครึ่งวันยืดหยุ่นสำนักงาน', 'Office flexible half day', true],
+    ['shiftHourlyFlex', '彈性工時', 'Giờ làm linh hoạt', 'ชั่วโมงทำงานยืดหยุ่น', 'Flexible hours', true],
     ['auditOtherChange', '其他異動', 'Thay đổi khác', 'การเปลี่ยนแปลงอื่น', 'Other change', true],
     ['auditCredentialFailed', '帳號建立未完成', 'Chưa tạo được tài khoản', 'ยังสร้างบัญชีไม่สำเร็จ', 'The account was not created', true],
     ['auditNewEmployee', '新增員工', 'Thêm nhân viên', 'เพิ่มพนักงาน', 'New employee', true]
@@ -374,7 +386,16 @@
     FACTORY_DAY: 'shiftFactoryDay',
     FACTORY_XINDIAN_DAY: 'shiftXindianDay',
     FACTORY_CHANGBIN_EARLY: 'shiftChangbinEarly',
-    FACTORY_CHANGBIN_EARLY_0800_1600: 'shiftChangbinEarly',
+    FACTORY_CHANGBIN_EARLY_0800_1600: 'shiftChangbinEarlyTimed',
+    FACTORY_CHANGBIN_MID_1600_0000: 'shiftChangbinMid',
+    FACTORY_CHANGBIN_NIGHT_0000_0800: 'shiftChangbinNight',
+    FACTORY_GRAVE: 'shiftGrave',
+    FACTORY_NIGHT_2000_0400: 'shiftNight2000',
+    FACTORY_NIGHT_2030_0830: 'shiftNight2030',
+    FACTORY_REST: 'shiftRest',
+    FACTORY_CUSTOM: 'shiftCustom',
+    OFFICE_FLEX_HALF: 'shiftOfficeFlex',
+    HOURLY_FLEX: 'shiftHourlyFlex',
     SUPERVISOR_ASSIGN: 'managerAssignProxy',
     EMPLOYEE_SELECT: 'proxyEmployee',
     EMPLOYEE_SELECT_FALLBACK: 'proxyFallback',
@@ -686,8 +707,16 @@
     if (VALUE_KEYS[raw.toUpperCase()] && raw.toUpperCase() === raw) return t(VALUE_KEYS[raw.toUpperCase()]);
     if (/^[ABC]\d{5}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d+$/.test(raw)) return raw;
+    if (shiftDisplayName(raw)) return shiftDisplayName(raw);
+    if (/^(OFFICE|FACTORY|HOURLY)_/.test(raw)) return t('shiftOther');
     if (/^[A-Z][A-Z0-9_]{2,}$/.test(raw)) return t('configured');
     return raw;
+  }
+
+  function shiftDisplayName(code) {
+    var key = VALUE_KEYS[String(code || '')];
+    if (key && String(key).indexOf('shift') === 0) return t(key);
+    return '';
   }
 
   function siteExact(location, site) {
@@ -751,15 +780,18 @@
 
   function catalogText(item) {
     if (!item) return '';
+    var mapped = shiftDisplayName(item.code);
+    if (mapped) return mapped;
     var lang = readLang();
     var labels = item.labels;
     if (labels && typeof labels === 'object') {
       var picked = labels[lang] || labels[String(lang).toLowerCase()] || labels.zh || labels.ZH;
-      if (picked != null && String(picked).trim()) return String(picked).trim();
+      if (picked != null && String(picked).trim() && String(picked).trim() !== String(item.code || '')) return String(picked).trim();
     }
     if (item.code && VALUE_KEYS[item.code]) return t(VALUE_KEYS[item.code]);
-    if (item.label && String(item.label).trim() && String(item.label) !== String(item.code || '')) return String(item.label);
-    return String(item.code || item.label || '');
+    if (item.label && String(item.label).trim() && String(item.label) !== String(item.code || '') && !/^[A-Z][A-Z0-9_]{2,}$/.test(String(item.label).trim())) return String(item.label);
+    if (item.code && /^(OFFICE|FACTORY|HOURLY)_/.test(String(item.code))) return t('shiftOther');
+    return String(item.label || item.code || '');
   }
 
   function routeLabel(item) {
@@ -852,13 +884,17 @@
   }
 
   function createShiftHidden(view) {
-    if (!view || view.formMode === 'UPDATE') return false;
+    if (!view) return false;
     var loaded = view.shiftsLoaded != null ? !!view.shiftsLoaded : !!state.shiftsLoaded;
     if (!loaded) return false;
-    var rows = shiftRows(view);
-    if (!rows.length) return true;
     var person = String(((view.form || {})['人員類別']) || '');
-    return person === '外部顧問';
+    if (person === '外部顧問') return true;
+    var rows = shiftRows(view);
+    if (!rows.length) return view.formMode !== 'UPDATE' || !String(((view.baseline || {})['正式班別']) || ((view.form || {})['正式班別']) || '').trim();
+    var options = shiftChoices(view) || [];
+    if (options.length) return false;
+    var stored = String(((view.baseline || {})['正式班別']) || ((view.form || {})['正式班別']) || '').trim();
+    return !stored;
   }
 
   function routeChoices(view) {
@@ -883,16 +919,24 @@
     var baseline = (view && view.baseline) || {};
     var category = String(form['人員類別'] || '');
     var location = String(form['工作地點'] || '');
+    var siteBound = location === '新店廠' || location === '彰濱廠';
     var options = rows.filter(function (item) {
-      var catOk = !item.categories.length || !category || item.categories.indexOf(category) >= 0;
-      var siteOk = !item.sites.length || !location || item.sites.some(function (site) { return siteMatches(location, site); });
-      return catOk && siteOk;
+      if (category === '辦公室') return item.categories.indexOf('辦公室') >= 0;
+      if (category === '廠務') {
+        if (item.categories.indexOf('廠務') < 0) return false;
+        if (!siteBound) return true;
+        return item.sites.some(function (site) { return siteExact(location, site) || siteMatches(location, site); });
+      }
+      return false;
     }).map(function (item) {
       return { value: item.code, label: catalogText(item) };
     });
-    if (!options.length) {
-      options = rows.map(function (item) {
-        return { value: item.code, label: catalogText(item) };
+    var preferred = preferredShift(category, location);
+    if (preferred) {
+      options.sort(function (a, b) {
+        if (a.value === preferred) return -1;
+        if (b.value === preferred) return 1;
+        return 0;
       });
     }
     function addExtra(value) {
@@ -902,7 +946,8 @@
       for (var i = 0; i < rows.length; i += 1) {
         if (rows[i].code === value || rows[i].label === value) known = rows[i];
       }
-      options.push({ value: value, label: known ? catalogText(known) : value });
+      var shown = known ? catalogText(known) : (shiftDisplayName(value) || (/^[A-Z][A-Z0-9_]{2,}$/.test(value) ? t('shiftOther') : value));
+      options.push({ value: value, label: shown + t('shiftCurrentOnly') });
     }
     addExtra(String(baseline['正式班別'] || ''));
     var current = String(form['正式班別'] || '');
@@ -1782,7 +1827,7 @@
     } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode === 'UPDATE') {
       var storedShift = String((view.baseline && view.baseline['正式班別']) || value || '');
       html += '<select id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" aria-describedby="' + described + '"><option value="">' + esc(t('shiftUnspecified')) + '</option>';
-      if (storedShift) html += '<option value="' + esc(storedShift) + '"' + (String(value) === storedShift ? ' selected' : '') + '>' + esc(human(storedShift) || storedShift) + '</option>';
+      if (storedShift) html += '<option value="' + esc(storedShift) + '"' + (String(value) === storedShift ? ' selected' : '') + '>' + esc((human(storedShift) || t('shiftOther')) + t('shiftCurrentOnly')) + '</option>';
       html += '</select><p class="ee-hint" id="' + described + '"></p>';
     } else if (field.key === 'V2員工ID' && view.formMode === 'CREATE') {
       var chosenLetter = view.form && view.form.idLetter || '';
