@@ -1,0 +1,33 @@
+name: ABIS ESS leave draft submit (synthetic only)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/leave-draft-submit-ci.yml'
+      - 'assets/ess-20261214-leave-draft-submit/**'
+      - 'tests/leave-draft-submit.test.cjs'
+  push:
+    branches:
+      - 'cursor/leave-draft-submit-4d9a'
+    paths:
+      - '.github/workflows/leave-draft-submit-ci.yml'
+      - 'assets/ess-20261214-leave-draft-submit/**'
+      - 'tests/leave-draft-submit.test.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    name: leave draft and durable submit
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout candidate without persisting credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Parse the leave draft script
+        run: node --check assets/ess-20261214-leave-draft-submit/leave-draft-submit.js
+      - name: Run the synthetic leave draft tests
+        run: node --test tests/leave-draft-submit.test.cjs
