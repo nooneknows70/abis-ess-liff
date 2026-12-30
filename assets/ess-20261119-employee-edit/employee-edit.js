@@ -248,6 +248,7 @@
     ['systemDefaults', '系統預設', 'Giá trị hệ thống', 'ค่าเริ่มต้นของระบบ', 'System defaults', true],
     ['shiftConfirmedDefault', '已確認（系統預設）', 'Đã xác nhận (mặc định hệ thống)', 'ยืนยันแล้ว (ค่าเริ่มต้นของระบบ)', 'Confirmed (system default)', true],
     ['shiftSystemDefaultHint', '正式班別採系統預設日班，之後可由生產排班調整', 'Ca chính thức dùng ca ngày mặc định của hệ thống. Bộ phận sản xuất có thể xếp lại sau.', 'กะอย่างเป็นทางการใช้กะกลางวันเริ่มต้นของระบบ ฝ่ายผลิตจัดใหม่ได้ภายหลัง', 'The formal shift uses the system day shift. Production can reschedule it later.', true],
+    ['shiftSystemDefaultReason', '系統預設白班', 'Ca ngày mặc định của hệ thống', 'กะกลางวันเริ่มต้นของระบบ', 'System default day shift', true],
     ['auditCredentialFailed', '帳號建立未完成', 'Chưa tạo được tài khoản', 'ยังสร้างบัญชีไม่สำเร็จ', 'The account was not created', true],
     ['auditNewEmployee', '新增員工', 'Thêm nhân viên', 'เพิ่มพนักงาน', 'New employee', true]
   ];
@@ -854,12 +855,8 @@
     if (!loaded) return false;
     var rows = shiftRows(view);
     if (!rows.length) return true;
-    var form = view.form || {};
-    var current = String(form['正式班別'] || '').trim();
-    if (current) return false;
-    var person = String(form['人員類別'] || '');
-    if (person === '外部顧問') return !(shiftChoices(view) || []).length;
-    return !preferredShift(person, form['工作地點']);
+    var person = String(((view.form || {})['人員類別']) || '');
+    return person === '外部顧問';
   }
 
   function routeChoices(view) {
@@ -885,12 +882,17 @@
     var category = String(form['人員類別'] || '');
     var location = String(form['工作地點'] || '');
     var options = rows.filter(function (item) {
-      var catOk = !item.categories.length || item.categories.indexOf(category) >= 0;
-      var siteOk = !item.sites.length || item.sites.some(function (site) { return siteMatches(location, site); });
+      var catOk = !item.categories.length || !category || item.categories.indexOf(category) >= 0;
+      var siteOk = !item.sites.length || !location || item.sites.some(function (site) { return siteMatches(location, site); });
       return catOk && siteOk;
     }).map(function (item) {
       return { value: item.code, label: catalogText(item) };
     });
+    if (!options.length) {
+      options = rows.map(function (item) {
+        return { value: item.code, label: catalogText(item) };
+      });
+    }
     function addExtra(value) {
       if (!value) return;
       if (options.some(function (item) { return item.value === value; })) return;
@@ -1402,7 +1404,7 @@
     return /pin|hash|token|pepper|secret|密碼/i.test(String(name || ''));
   }
 
-  function reasonText(value) {
+  function reasonCodeText(value) {
     var raw = String(value == null ? '' : value).trim();
     if (!raw) return '';
     var mapped = {
@@ -1413,15 +1415,29 @@
       CORRECTION: 'reasonCorrection',
       HIRE_DATE_CORRECTION: 'reasonHire',
       PERMISSION_CHANGE: 'reasonPermission',
-      OTHER: 'reasonOther'
+      OTHER: 'reasonOther',
+      SHIFT_SYSTEM_DEFAULT: 'shiftSystemDefaultReason'
     }[raw] || {
       NEW_EMPLOYEE: 'auditNewEmployee',
       NEW_HIRE: 'reasonNewHire',
       CREDENTIAL_INSERT_FAILED: 'auditCredentialFailed',
-      REORG: 'reasonReorg'
+      REORG: 'reasonReorg',
+      SHIFT_SYSTEM_DEFAULT: 'shiftSystemDefaultReason'
     }[raw.toUpperCase()];
     if (mapped) return t(mapped);
-    return human(raw);
+    return '';
+  }
+
+  function reasonText(value) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    var parts = raw.split(/[\s,|]+/).filter(function (part) { return !!part; });
+    if (parts.length > 1) {
+      return parts.map(function (part) {
+        return reasonCodeText(part) || part;
+      }).join(' ');
+    }
+    return reasonCodeText(raw) || human(raw);
   }
 
   function auditRow(row) {
@@ -2869,6 +2885,13 @@
     } else if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
   }
 
+  function clearShiftDefaultTag(node) {
+    var root = node && node.parentNode;
+    if (!root || !root.querySelector) return;
+    var tag = root.querySelector('.ee-tag');
+    if (tag && tag.parentNode) tag.parentNode.removeChild(tag);
+  }
+
   function onInput(event) {
     var node = event.target;
     if (!node || !node.getAttribute || !state.active) return;
@@ -2879,6 +2902,7 @@
       state.form[field] = node.value;
       if (field === 'V2員工ID') state.idTouched = true;
       if (field !== '人員類別') systemFilled[field] = false;
+      if (field === '正式班別') clearShiftDefaultTag(node);
       if (field === '正式班別' && !String(node.value || '').trim()) {
         state.form['班別確認'] = '待確認';
         systemFilled['班別確認'] = true;

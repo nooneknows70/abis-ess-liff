@@ -2119,7 +2119,8 @@ test('new hires default to the site day shift and consultants stay blank', () =>
   });
   fieldInput(noDefault, '人員類別', '廠務');
   html = noDefault.renderCurrent();
-  assert.doesNotMatch(html, /id="ee-正式班別"/);
+  assert.match(html, /id="ee-正式班別"/);
+  assert.match(html, /FACTORY_XINDIAN_DAY/);
   assert.equal(noDefault.validateClient(noDefault.suggestDefaults({
     'V2員工ID': 'B11501',
     '姓名': '王小明',
@@ -2302,6 +2303,82 @@ test('system day shift is sent as SYSTEM_DEFAULT and shown with a system tag', a
   });
   assert.match(detail, /ee-tag">系統預設/);
 });
+
+test('audit reasons split concatenated codes in zh, vi, and th', () => {
+  const page = ui();
+  const row = { field: '正式班別', before: '', after: 'FACTORY_XINDIAN_DAY', reason: 'NEW_HIRE SHIFT_SYSTEM_DEFAULT' };
+  const ctx = load({ currentLang: 'ZH' });
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(row).reason, '新增員工 系統預設白班');
+  ctx.currentLang = 'VI';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(row).reason, 'Thêm nhân viên Ca ngày mặc định của hệ thống');
+  ctx.currentLang = 'TH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(row).reason, 'เพิ่มพนักงาน กะกลางวันเริ่มต้นของระบบ');
+  ctx.currentLang = 'ZH';
+  const mixed = ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: 'NEW_HIRE UNKNOWN_SHIFT_CODE' });
+  assert.equal(mixed.reason, '新增員工 UNKNOWN_SHIFT_CODE');
+  const detail = page.renderScreen('detail', {
+    employeeId: 'B11520',
+    fields: { '姓名': '王小明', '正式班別': 'FACTORY_XINDIAN_DAY' },
+    audit: [row]
+  });
+  assert.match(detail, /新增員工 系統預設白班/);
+  assert.doesNotMatch(detail, /NEW_HIRE SHIFT_SYSTEM_DEFAULT/);
+});
+
+test('mismatched category and site still show the shift list', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    form: {}
+  });
+  fieldInput(page, '人員類別', '辦公室');
+  fieldInput(page, '工作地點', '新店廠');
+  let html = page.renderCurrent();
+  assert.match(html, /id="ee-正式班別"/);
+  assert.match(html, /FACTORY_XINDIAN_DAY|OFFICE_DAY/);
+  fieldInput(page, '工作地點', '彰濱廠');
+  html = page.renderCurrent();
+  assert.match(html, /id="ee-正式班別"/);
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '工作地點', '辦公室');
+  html = page.renderCurrent();
+  assert.match(html, /id="ee-正式班別"/);
+  fieldInput(page, '人員類別', '外部顧問');
+  html = page.renderCurrent();
+  assert.doesNotMatch(html, /id="ee-正式班別"/);
+});
+
+test('changing the shift removes the system default tag immediately', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    form: {}
+  });
+  const form = page.suggestDefaults({ '人員類別': '廠務', '工作地點': '彰濱廠' });
+  page.setForm(form);
+  assert.match(page.renderCurrent(), /ee-tag/);
+  let removed = false;
+  const tag = { parentNode: { removeChild: function () { removed = true; } } };
+  page.onInput({
+    target: {
+      value: 'FACTORY_CHANGBIN_EARLY',
+      tagName: 'SELECT',
+      parentNode: { querySelector: function () { return tag; } },
+      getAttribute: function (name) { return name === 'data-ee-field' ? '正式班別' : null; }
+    }
+  });
+  assert.equal(removed, true);
+  assert.equal(page.createChanges(Object.assign({}, form, { '正式班別': 'FACTORY_CHANGBIN_EARLY' }))['正式班別'], 'FACTORY_CHANGBIN_EARLY');
+});
+
 
 
 
