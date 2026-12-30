@@ -1431,20 +1431,29 @@
   }
 
   function reasonText(value) {
-    var raw = String(value == null ? '' : value).trim();
-    if (!raw) return '';
-    var parts = raw.split(/[\s,|]+/).filter(function (part) { return !!part; });
-    if (parts.length > 1) {
-      return parts.map(function (part) {
-        return reasonCodeText(part) || unknownReasonCode(part);
-      }).join(' ');
+    var raw = String(value == null ? '' : value);
+    if (!raw.trim()) return '';
+    var re = /[A-Z][A-Z0-9_]+/g;
+    var out = '';
+    var last = 0;
+    var found = false;
+    var match;
+    while ((match = re.exec(raw))) {
+      var before = match.index > 0 ? raw.charAt(match.index - 1) : '';
+      var after = raw.charAt(match.index + match[0].length) || '';
+      if ((before && /[A-Za-z0-9_]/.test(before)) || (after && /[A-Za-z0-9_]/.test(after))) continue;
+      found = true;
+      out += raw.slice(last, match.index);
+      out += reasonCodeText(match[0]) || unknownReasonCode(match[0]);
+      last = match.index + match[0].length;
     }
-    return reasonCodeText(raw) || unknownReasonCode(raw) || human(raw);
+    if (!found) return raw;
+    return out + raw.slice(last);
   }
 
   function unknownReasonCode(value) {
     var raw = String(value || '').trim();
-    if (/^[A-Z][A-Z0-9_]*$/.test(raw)) return t('auditOtherChange');
+    if (/^[A-Z][A-Z0-9_]+$/.test(raw)) return t('auditOtherChange');
     return '';
   }
 

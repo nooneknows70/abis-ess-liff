@@ -2328,6 +2328,29 @@ test('audit reasons split concatenated codes in zh, vi, and th', () => {
   });
   assert.match(detail, /新增員工 系統預設白班/);
   assert.doesNotMatch(detail, /NEW_HIRE SHIFT_SYSTEM_DEFAULT/);
+
+  const freeKnown = { field: '正式班別', reason: '新進建檔 SHIFT_SYSTEM_DEFAULT' };
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(freeKnown).reason, '新進建檔 系統預設白班');
+  ctx.currentLang = 'VI';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(freeKnown).reason, '新進建檔 Ca ngày mặc định của hệ thống');
+  ctx.currentLang = 'TH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow(freeKnown).reason, '新進建檔 กะกลางวันเริ่มต้นของระบบ');
+  ctx.currentLang = 'ZH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: '新進 建檔' }).reason, '新進 建檔');
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: '新進建檔 UNKNOWN_SHIFT_CODE' }).reason, '新進建檔 其他異動');
+  ctx.currentLang = 'VI';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: '新進建檔 UNKNOWN_SHIFT_CODE' }).reason, '新進建檔 Thay đổi khác');
+  ctx.currentLang = 'TH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: '新進建檔 UNKNOWN_SHIFT_CODE' }).reason, '新進建檔 การเปลี่ยนแปลงอื่น');
+  ctx.currentLang = 'ZH';
+  assert.equal(ctx.ABIS_EMPLOYEE_EDIT.auditRow({ field: '正式班別', reason: 'NEW_HIRE SHIFT_SYSTEM_DEFAULT REORG' }).reason, '新增員工 系統預設白班 組織調整');
+  const freeDetail = page.renderScreen('detail', {
+    employeeId: 'B11520',
+    fields: { '姓名': '王小明', '正式班別': 'FACTORY_XINDIAN_DAY' },
+    audit: [freeKnown]
+  });
+  assert.match(freeDetail, /新進建檔 系統預設白班/);
+  assert.doesNotMatch(freeDetail, /SHIFT_SYSTEM_DEFAULT/);
 });
 
 test('mismatched category and site still show the shift list', () => {
