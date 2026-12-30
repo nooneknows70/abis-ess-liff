@@ -249,6 +249,7 @@
     ['shiftConfirmedDefault', '已確認（系統預設）', 'Đã xác nhận (mặc định hệ thống)', 'ยืนยันแล้ว (ค่าเริ่มต้นของระบบ)', 'Confirmed (system default)', true],
     ['shiftSystemDefaultHint', '正式班別採系統預設日班，之後可由生產排班調整', 'Ca chính thức dùng ca ngày mặc định của hệ thống. Bộ phận sản xuất có thể xếp lại sau.', 'กะอย่างเป็นทางการใช้กะกลางวันเริ่มต้นของระบบ ฝ่ายผลิตจัดใหม่ได้ภายหลัง', 'The formal shift uses the system day shift. Production can reschedule it later.', true],
     ['shiftSystemDefaultReason', '系統預設白班', 'Ca ngày mặc định của hệ thống', 'กะกลางวันเริ่มต้นของระบบ', 'System default day shift', true],
+    ['auditOtherChange', '其他異動', 'Thay đổi khác', 'การเปลี่ยนแปลงอื่น', 'Other change', true],
     ['auditCredentialFailed', '帳號建立未完成', 'Chưa tạo được tài khoản', 'ยังสร้างบัญชีไม่สำเร็จ', 'The account was not created', true],
     ['auditNewEmployee', '新增員工', 'Thêm nhân viên', 'เพิ่มพนักงาน', 'New employee', true]
   ];
@@ -824,27 +825,28 @@
     return list;
   }
 
+  function catalogHasShift(code, rows) {
+    var want = String(code || '');
+    if (!want) return false;
+    for (var i = 0; i < rows.length; i += 1) {
+      if (rows[i].code === want) return true;
+    }
+    return false;
+  }
+
+  function factoryDayCode(location) {
+    return String(location || '').trim() === '新店廠' ? 'FACTORY_XINDIAN_DAY' : 'FACTORY_DAY';
+  }
+
   function preferredShift(category, location) {
     if (String(category || '') === '外部顧問') return '';
     if (state.shiftsLoaded) {
       var rows = shiftRows(null);
       if (!rows.length) return '';
-      var exact = '';
-      var loose = '';
-      for (var i = 0; i < rows.length; i += 1) {
-        var defs = rows[i].defaults || [];
-        for (var j = 0; j < defs.length; j += 1) {
-          var def = defs[j] || {};
-          var cat = String(def.category || '');
-          if (cat && cat !== String(category || '')) continue;
-          if (siteExact(location, def.site)) {
-            if (!exact) exact = rows[i].code;
-          } else if (!loose && siteMatches(location, def.site)) {
-            loose = rows[i].code;
-          }
-        }
-      }
-      return exact || loose || '';
+      var code = String(category || '') === '辦公室' ? 'OFFICE_DAY' : factoryDayCode(location);
+      if (catalogHasShift(code, rows)) return code;
+      if (catalogHasShift('FACTORY_DAY', rows)) return 'FACTORY_DAY';
+      return '';
     }
     return shiftList()[0] || '';
   }
@@ -1434,10 +1436,16 @@
     var parts = raw.split(/[\s,|]+/).filter(function (part) { return !!part; });
     if (parts.length > 1) {
       return parts.map(function (part) {
-        return reasonCodeText(part) || part;
+        return reasonCodeText(part) || unknownReasonCode(part);
       }).join(' ');
     }
-    return reasonCodeText(raw) || human(raw);
+    return reasonCodeText(raw) || unknownReasonCode(raw) || human(raw);
+  }
+
+  function unknownReasonCode(value) {
+    var raw = String(value || '').trim();
+    if (/^[A-Z][A-Z0-9_]*$/.test(raw)) return t('auditOtherChange');
+    return '';
   }
 
   function auditRow(row) {
