@@ -1551,7 +1551,9 @@ test('shift dropdown filters by category and site and keeps a stored value', () 
   });
   html = page.renderCurrent();
   assert.match(html, /value="日班" selected/);
+  assert.match(html, /ee-shift-current/);
   assert.match(html, /目前值，不在建議清單/);
+  assert.doesNotMatch(html, /日班（目前值，不在建議清單）/);
   assert.match(html, /value="FACTORY_XINDIAN_DAY"/);
   assert.equal(page.buildChanges(
     { '正式班別': '日班' },
@@ -2456,7 +2458,10 @@ test('shift dropdown follows category and site on create and edit', () => {
   });
   let html = edit.renderCurrent();
   assert.match(html, /value="FACTORY_DAY" selected/);
-  assert.match(html, /彰濱廠務白班（目前值，不在建議清單）/);
+  assert.match(html, /ee-shift-full">彰濱廠務白班</);
+  assert.match(html, /ee-shift-current/);
+  assert.match(html, /目前值，不在建議清單/);
+  assert.doesNotMatch(html, /彰濱廠務白班（目前值，不在建議清單）/);
   assert.equal(edit.buildChanges(
     { '正式班別': 'FACTORY_DAY' },
     { '正式班別': 'FACTORY_DAY' },
@@ -2502,6 +2507,11 @@ test('shift names stay localized and never show raw codes', () => {
     assert.ok(shown && shown !== code);
     assert.doesNotMatch(shown, /OFFICE_|FACTORY_|HOURLY_/);
   });
+  assert.match(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_GRAVE'), /กะดึก/);
+  assert.doesNotMatch(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_GRAVE'), /กะกลางคืน/);
+  assert.match(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_NIGHT_2030_0830'), /กะกลางคืน/);
+  assert.doesNotMatch(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_NIGHT_2030_0830'), /กะดึก/);
+  assert.notEqual(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_GRAVE'), ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_CHANGBIN_NIGHT_0000_0800'));
   ctx.currentLang = 'ZH';
   assert.equal(ctx.ABIS_EMPLOYEE_EDIT.human('FACTORY_UNKNOWN_SHIFT'), '其他班別');
   const page = ctx.ABIS_EMPLOYEE_EDIT;
@@ -2561,6 +2571,122 @@ test('changing the shift removes the system default tag immediately', () => {
   assert.equal(removed, true);
   assert.equal(page.createChanges(Object.assign({}, form, { '正式班別': 'FACTORY_CHANGBIN_EARLY' }))['正式班別'], 'FACTORY_CHANGBIN_EARLY');
 });
+
+test('unknown shift codes use the same other-shift name everywhere', () => {
+  const labels = { ZH: '其他班別', VI: 'Ca khác', TH: 'กะอื่น' };
+  const configured = { ZH: '已設定', VI: 'Đã thiết lập', TH: 'ตั้งค่าแล้ว' };
+  const ctx = load({ currentLang: 'ZH' });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    assert.equal(page.human('LEGACY_NIGHT_X'), labels[lang]);
+    const detail = page.renderScreen('detail', {
+      fields: { '姓名': '王小明', '正式班別': 'LEGACY_NIGHT_X' },
+      audit: [{ field: '正式班別', before: 'LEGACY_NIGHT_X', after: 'LEGACY_NIGHT_X', reason: '更正' }]
+    });
+    assert.match(detail, new RegExp(labels[lang]));
+    assert.doesNotMatch(detail, new RegExp(configured[lang]));
+    assert.doesNotMatch(detail.replace(/<[^>]+>/g, ' '), /LEGACY_NIGHT_X/);
+    const audit = page.auditRow({ field: '正式班別', before: 'LEGACY_NIGHT_X', after: 'OFFICE_DAY' });
+    assert.equal(audit.before, labels[lang]);
+    assert.notEqual(audit.after, 'OFFICE_DAY');
+    page.reset({
+      active: true,
+      screen: 'edit',
+      operation: 'UPDATE',
+      shifts: [],
+      shiftsLoaded: true,
+      employeeId: 'B11401',
+      baseline: { '正式班別': 'LEGACY_NIGHT_X', '人員類別': '廠務', '工作地點': '新店廠' },
+      form: { '正式班別': 'LEGACY_NIGHT_X', '人員類別': '廠務', '工作地點': '新店廠' }
+    });
+    const html = page.renderCurrent();
+    assert.match(html, new RegExp(labels[lang]));
+    assert.doesNotMatch(html, new RegExp(configured[lang]));
+    assert.match(html, /ee-shift-full/);
+    page.reset({
+      active: true,
+      screen: 'edit',
+      operation: 'UPDATE',
+      shifts: SITE_SHIFTS,
+      shiftsLoaded: true,
+      baseline: { '正式班別': 'LEGACY_NIGHT_X', '人員類別': '廠務', '工作地點': '新店廠' },
+      form: { '正式班別': 'LEGACY_NIGHT_X', '人員類別': '廠務', '工作地點': '新店廠' }
+    });
+    const dropdown = page.renderCurrent();
+    assert.match(dropdown, new RegExp('>' + labels[lang] + '<'));
+    assert.doesNotMatch(dropdown, new RegExp(labels[lang] + '（目前值'));
+    assert.match(dropdown, /ee-shift-current/);
+  });
+  ctx.currentLang = 'ZH';
+  assert.match(page.renderScreen('detail', { fields: { '姓名': '王小明', '正式班別': '' } }), /未指定（由生管排班）/);
+});
+
+test('selected shift name and legacy marker stay fully visible under the select', () => {
+  const page = ui();
+  const css = page.styles();
+  assert.match(css, /\.ee-shift-full,.ee-shift-current\{[^}]*white-space:normal/);
+  assert.match(css, /\.ee-shift-full,.ee-shift-current\{[^}]*overflow-wrap:anywhere/);
+  assert.match(css, /\.ee-shift-full,.ee-shift-current\{[^}]*max-width:100%/);
+  assert.match(css, /@media \(max-width:390px\)/);
+  assert.match(css, /@media \(max-width:360px\)/);
+  const ctx = load({ currentLang: 'VI' });
+  ctx.ABIS_EMPLOYEE_EDIT.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: SITE_SHIFTS.concat([
+      { code: 'FACTORY_NIGHT_2030_0830', label: 'FACTORY_NIGHT_2030_0830', categories: ['廠務'], sites: ['新店廠'], defaults: [] }
+    ]),
+    shiftsLoaded: true,
+    form: { '人員類別': '廠務', '工作地點': '新店廠', '正式班別': 'FACTORY_NIGHT_2030_0830' }
+  });
+  let html = ctx.ABIS_EMPLOYEE_EDIT.renderCurrent();
+  assert.match(html, /ee-shift-full">Ca đêm nhà máy Tân Điếm \(20:30–08:30\)</);
+  ctx.currentLang = 'TH';
+  html = ctx.ABIS_EMPLOYEE_EDIT.renderCurrent();
+  assert.match(html, /ee-shift-full">กะกลางคืนโรงงานซินเตี้ยน \(20:30–08:30\)</);
+  ctx.currentLang = 'ZH';
+  ctx.ABIS_EMPLOYEE_EDIT.reset({
+    active: true,
+    screen: 'edit',
+    operation: 'UPDATE',
+    shifts: SITE_SHIFTS,
+    shiftsLoaded: true,
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', '正式班別': 'FACTORY_DAY' },
+    form: { '人員類別': '廠務', '工作地點': '新店廠', '正式班別': 'FACTORY_DAY' }
+  });
+  html = ctx.ABIS_EMPLOYEE_EDIT.renderCurrent();
+  assert.match(html, /<option value="FACTORY_DAY" selected>彰濱廠務白班<\/option>/);
+  assert.match(html, /ee-shift-full">彰濱廠務白班</);
+  assert.match(html, /ee-shift-current">（目前值，不在建議清單）</);
+});
+
+test('shifts without categories or sites stay in the suggested list', () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    shifts: [
+      { code: 'OFFICE_DAY', label: '辦公室日班', defaults: [{ category: '辦公室', site: '辦公室' }] },
+      { code: 'FACTORY_XINDIAN_DAY', label: '新店日班', defaults: [{ category: '廠務', site: '新店廠' }] },
+      { code: 'FACTORY_DAY', label: '廠務日班', defaults: [{ category: '廠務', site: '彰濱廠' }] }
+    ],
+    shiftsLoaded: true,
+    form: {}
+  });
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '工作地點', '新店廠');
+  const html = page.renderCurrent();
+  assert.match(html, /value="FACTORY_XINDIAN_DAY" selected/);
+  assert.match(html, /value="OFFICE_DAY"/);
+  assert.match(html, /value="FACTORY_DAY"/);
+  assert.doesNotMatch(html, /ee-shift-current/);
+  assert.doesNotMatch(html, /目前值，不在建議清單/);
+  assert.match(html, /ee-tag/);
+});
+
 
 
 
