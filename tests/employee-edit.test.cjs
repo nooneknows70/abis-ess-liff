@@ -45,6 +45,7 @@ function filledForm(over) {
     '工作地點': '新店廠',
     '直屬主管ID': 'A00001',
     '正式班別': '日班',
+    '簽核路由群組': 'DEFAULT',
     '打卡號': '31511'
   }, over || {}));
 }
@@ -605,7 +606,7 @@ test('create defaults do not wipe typed values and hire-date warnings stay human
   const typed = page.suggestDefaults({ '姓名': '阮氏清梅', '人員類別': '廠務', '工作地點': '新店廠', '部門': '已填部門' });
   assert.equal(typed['姓名'], '阮氏清梅');
   assert.equal(typed['部門'], '已填部門');
-  assert.equal(typed['簽核路由群組'], 'FACTORY');
+  assert.equal(typed['簽核路由群組'] || '', '');
   assert.equal(typed['組織設定確認'], '待確認');
   assert.equal(typed['簽核權限'], 'NONE');
   assert.equal(page.pinExpiresBeforeHire('2026-12-20', 7, '2026-11-19'), true);
@@ -1343,7 +1344,9 @@ test('category defaults follow the backend lists and only replace system-filled 
   });
   const html = page.renderCurrent();
   assert.match(html, /value="彰濱廠" selected/);
-  assert.match(html, /value="FACTORY" selected/);
+  assert.doesNotMatch(html, /value="FACTORY" selected/);
+  assert.doesNotMatch(html, /<option value="FACTORY"/);
+  assert.match(html, /簽核路由群組需由 HR 選擇/);
   assert.match(html, /value="夜班"/);
   assert.doesNotMatch(html, /value="日班" selected|value="日班">/);
   page.onInput({
@@ -1718,6 +1721,268 @@ test('collapsed system defaults show a one-line summary', () => {
   assert.match(html, /<details class="ee-card ee-defaults"><summary><span class="ee-defaults-title">系統預設<\/span><span class="ee-defaults-line">廠務路線・新店廠・一般出勤・否<\/span><\/summary>/);
   assert.doesNotMatch(html, /<details[^>]*\sopen/);
   const css = page.styles();
-  assert.match(css, /\.ee-defaults-line\{[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
+  assert.match(css, /\.ee-defaults-line\{[^}]*flex:1 1 0[^}]*min-width:0[^}]*overflow:hidden[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
+  assert.match(css, /\.ee-defaults\{[^}]*contain:inline-size/);
   assert.match(css, /@media \(max-width:360px\)/);
 });
+
+function completeCreateForm(page, over) {
+  const form = page.suggestDefaults(Object.assign({
+    '人員類別': '廠務',
+    '姓名': '王小明',
+    '到職日': '2026-12-01',
+    '部門': '廠務部',
+    '直屬主管ID': 'A00001',
+    '工作地點': '新店廠',
+    'V2員工ID': 'B11501',
+    '正式班別': '日班',
+    '簽核路由群組': 'DEFAULT'
+  }, over || {}));
+  delete form['打卡號'];
+  return form;
+}
+
+async function prefillPunch(page, punch) {
+  await page.handleAction('letter', { value: 'B' }, {
+    sessionToken: 'sess',
+    call: async function () {
+      return {
+        ok: true,
+        data: {
+          employeeId: 'B11501',
+          punch: punch || { suggestion: '11501', reason: 'DEFAULT_ID_DIGITS', requiresManual: false, frozen: false }
+        }
+      };
+    }
+  });
+}
+
+test('a system-filled punch stays filled through create review and submit', async () => {
+  const ctx = load({ SHIFT_RULES: ['日班'] });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  page.reset({
+    active: true,
+    mode: 'LIVE',
+    screen: 'add',
+    operation: 'CREATE',
+    form: completeCreateForm(page)
+  });
+  await prefillPunch(page);
+  assert.match(page.renderCurrent(), /id="ee-打卡號"[^>]*value="11501"/);
+  const seen = [];
+  const review = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      seen.push({ name: name, punch: payload.changes && payload.changes['打卡號'] });
+      return {
+        ok: true,
+        mode: 'LIVE',
+        confirmToken: 'tok',
+        punch: {},
+        diff: [{ field: '姓名', before: '', after: '王小明' }],
+        writesPerformed: 0
+      };
+    }
+  });
+  assert.equal(review.ok, true);
+  assert.equal(seen[0].punch, '11501');
+  const diff = page.renderCurrent();
+  assert.match(diff, /確認新增/);
+  assert.match(diff, /11501/);
+  assert.doesNotMatch(diff, /這是必填欄位/);
+  const save = await page.handleAction('save', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      seen.push({ name: name, punch: payload.changes && payload.changes['打卡號'] });
+      if (name === 'hrEmployeeValidate') {
+        return { ok: true, mode: 'LIVE', confirmToken: 'tok', punch: { suggestion: null }, diff: [] };
+      }
+      return {
+        ok: true,
+        employeeId: 'B11501',
+        credential: { tempPin: PIN, displayOnce: true, tempPinEventId: 'TPIN-9F2C41A7B3D0', expiresAt: '2026-12-08T00:00:00.000Z' }
+      };
+    }
+  });
+  assert.equal(save.ok, true);
+  assert.equal(seen[1].punch, '11501');
+  assert.equal(seen[2].punch, '11501');
+  assert.equal(page.snapshot().errorKey, '');
+});
+
+test('changing category or punch exemption clears a system-filled punch on the form and diff', async () => {
+  const ctx = load({ SHIFT_RULES: ['日班'] });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '姓名', '王小明');
+  fieldInput(page, '到職日', '2026-12-01');
+  fieldInput(page, '部門', '廠務部');
+  fieldInput(page, '直屬主管ID', 'A00001');
+  fieldInput(page, '簽核路由群組', 'DEFAULT');
+  await prefillPunch(page);
+  fieldInput(page, '人員類別', '外部顧問');
+  let html = page.renderCurrent();
+  assert.doesNotMatch(html, /id="ee-打卡號"[^>]*value="11501"/);
+  const review = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      assert.equal(payload.changes['打卡號'], undefined);
+      return { ok: true, mode: 'LIVE', confirmToken: 'tok', diff: [], writesPerformed: 0 };
+    }
+  });
+  if (review.ok) assert.doesNotMatch(page.renderCurrent(), /11501/);
+
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', advancedOpen: true, form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  await prefillPunch(page);
+  fieldInput(page, '免打卡', 'Y');
+  html = page.renderCurrent();
+  assert.doesNotMatch(html, /id="ee-打卡號"[^>]*value="11501"/);
+
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  await prefillPunch(page);
+  fieldInput(page, '打卡號', '31511');
+  fieldInput(page, '人員類別', '外部顧問');
+  html = page.renderCurrent();
+  assert.match(html, /id="ee-打卡號"[^>]*value="31511"/);
+
+  page.reset({ active: true, mode: 'LIVE', screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '外部顧問');
+  await page.handleAction('letter', { value: 'C' }, {
+    sessionToken: 'sess',
+    call: async function () {
+      return { ok: true, data: { employeeId: 'C11501', punch: { suggestion: '11501', requiresManual: false, frozen: false } } };
+    }
+  });
+  fieldInput(page, '人員類別', '廠務');
+  html = page.renderCurrent();
+  assert.match(html, /id="ee-打卡號"[^>]*value="11501"/);
+});
+
+test('create diff summary does not overflow a 360px or 390px card', () => {
+  const page = ui();
+  const css = page.styles();
+  assert.match(css, /\.ee-defaults-line\{[^}]*flex:1 1 0[^}]*min-width:0[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
+  assert.match(css, /\.ee-defaults\{[^}]*max-width:100%[^}]*min-width:0[^}]*overflow:hidden[^}]*contain:inline-size/);
+  assert.match(css, /\.ee-defaults > summary\{[^}]*min-width:0[^}]*max-width:100%[^}]*overflow:hidden/);
+  assert.match(css, /@media \(max-width:390px\)/);
+  assert.match(css, /@media \(max-width:360px\)/);
+  assert.match(css, /overflow-x:hidden/);
+  const html = page.renderScreen('diff', {
+    operation: 'CREATE',
+    name: 'Nguyễn Thị Minh Châu',
+    employeeId: 'B11521',
+    systemFilled: { '簽核路由群組': true, '正式班別': true, '打卡號': true, '工作地點': true, '出勤管理類型': true },
+    diff: [
+      { field: '姓名', before: '', after: 'Nguyễn Thị Minh Châu' },
+      { field: '簽核路由群組', before: '', after: 'DEFAULT' },
+      { field: '正式班別', before: '', after: 'Ca ngày Tân Điếm rất dài' },
+      { field: '打卡號', before: '', after: '11521' },
+      { field: '工作地點', before: '', after: '新店廠' },
+      { field: '出勤管理類型', before: '', after: 'NORMAL' }
+    ],
+    reason: { code: 'NEW_HIRE', note: '' },
+    rows: []
+  });
+  assert.match(html, /ee-defaults-line/);
+  assert.match(html, /Ca ngày Tân Điếm rất dài/);
+});
+
+test('ID_DUPLICATE on create keeps the punch number and does not ask for manual entry', async () => {
+  const ctx = load({ SHIFT_RULES: ['日班'] });
+  const page = ctx.ABIS_EMPLOYEE_EDIT;
+  page.reset({
+    active: true,
+    mode: 'LIVE',
+    screen: 'add',
+    operation: 'CREATE',
+    form: completeCreateForm(page)
+  });
+  await prefillPunch(page);
+  const review = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function () {
+      return {
+        ok: false,
+        code: 'ID_DUPLICATE',
+        mode: 'LIVE',
+        punch: { suggestion: null, requiresManual: true },
+        errors: [{ field: 'V2員工ID', code: 'ID_DUPLICATE' }]
+      };
+    }
+  });
+  assert.equal(review.ok, false);
+  const html = page.renderCurrent();
+  assert.match(html, /id="ee-打卡號"[^>]*value="11501"/);
+  assert.match(html, /此員工編號已有人使用/);
+  assert.doesNotMatch(html, /請手動輸入尚未使用的打卡號/);
+});
+
+test('fallback routing hides FACTORY for new hires and matches exact site names', async () => {
+  const page = ui();
+  page.reset({ active: true, screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  let html = page.renderCurrent();
+  assert.doesNotMatch(html, /<option value="FACTORY"/);
+  assert.match(html, /<option value="DEFAULT"/);
+  assert.match(html, /<option value="OFFICE"/);
+  assert.match(html, /簽核路由群組需由 HR 選擇/);
+
+  page.reset({
+    active: true,
+    screen: 'edit',
+    operation: 'UPDATE',
+    employeeId: 'B11401',
+    baseline: { '簽核路由群組': 'FACTORY', '人員類別': '廠務', '工作地點': '新店廠' },
+    form: { '簽核路由群組': 'FACTORY', '人員類別': '廠務', '工作地點': '新店廠' }
+  });
+  html = page.renderCurrent();
+  assert.match(html, /<option value="FACTORY" selected>/);
+
+  const ctx = load({ rc2AccountPanelHtml_: function () { return ''; } });
+  const catalog = ctx.ABIS_EMPLOYEE_EDIT;
+  const exactRoutes = [
+    { code: 'DEFAULT', label: '預設', site: '', legacy: false },
+    { code: 'OFFICE', label: '辦公室', site: '辦公室', legacy: false },
+    { code: 'FACTORY_XINDIAN', label: '新店廠', site: '新店廠', legacy: false },
+    { code: 'FACTORY_CHANGBIN', label: '彰濱廠', site: '彰濱廠', legacy: false },
+    { code: 'FACTORY', label: 'FACTORY', site: '', legacy: true }
+  ];
+  assert.equal(await catalog.install({
+    permission: 'HR',
+    call: async function () {
+      return { ok: true, mode: 'LIVE', routingGroups: exactRoutes, fields: [] };
+    }
+  }), true);
+  await catalog.handleAction('add', {}, {});
+  fieldInput(catalog, '人員類別', '辦公室');
+  html = catalog.renderCurrent();
+  assert.match(html, /value="OFFICE" selected/);
+  fieldInput(catalog, '人員類別', '廠務');
+  html = catalog.renderCurrent();
+  assert.match(html, /value="FACTORY_XINDIAN" selected/);
+  fieldInput(catalog, '工作地點', '彰濱廠');
+  html = catalog.renderCurrent();
+  assert.match(html, /value="FACTORY_CHANGBIN" selected/);
+  assert.doesNotMatch(html, /<option value="FACTORY"/);
+
+  const missingOffice = ui();
+  missingOffice.reset({
+    active: true,
+    screen: 'add',
+    operation: 'CREATE',
+    routingGroups: [
+      { code: 'DEFAULT', label: '預設', site: '', legacy: false },
+      { code: 'FACTORY_XINDIAN', label: '新店廠', site: '新店廠', legacy: false }
+    ],
+    form: {}
+  });
+  fieldInput(missingOffice, '人員類別', '辦公室');
+  html = missingOffice.renderCurrent();
+  assert.doesNotMatch(html, /value="OFFICE" selected/);
+  assert.match(html, /簽核路由群組需由 HR 選擇/);
+});
+
+

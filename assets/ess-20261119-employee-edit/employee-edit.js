@@ -229,6 +229,7 @@
     ['managerCycle', '主管設定會互相循環，請改選別人', 'Cách đặt quản lý bị vòng lặp, hãy chọn người khác', 'การตั้งหัวหน้าวนกัน โปรดเลือกคนอื่น', 'The manager setup loops. Choose someone else.', true],
     ['shiftInvalid', '正式班別須為有效且已確認的班別', 'Ca chính thức phải là ca hợp lệ và đã xác nhận', 'กะอย่างเป็นทางการต้องเป็นกะที่ใช้ได้และยืนยันแล้ว', 'The shift must be an active, confirmed shift', true],
     ['shiftEmpty', '目前沒有可選班別，請手動輸入', 'Chưa có ca để chọn, hãy nhập tay', 'ยังไม่มีกะให้เลือก โปรดกรอกเอง', 'No shifts are available. Enter one manually.', true],
+    ['routeNeedHr', '簽核路由群組需由 HR 選擇', 'Nhóm tuyến phê duyệt cần nhân sự chọn', 'กลุ่มเส้นทางอนุมัติต้องให้ฝ่ายบุคคลเลือก', 'HR needs to choose the approval routing group.', true],
     ['legacyRoute', '{code}（舊值，請 HR 改為對應廠區）', '{code} (giá trị cũ, nhân sự hãy đổi sang khu vực tương ứng)', '{code} (ค่าเดิม ฝ่ายบุคคลโปรดเปลี่ยนเป็นโรงงานที่ตรงกัน)', '{code} (old value, HR should change it to the matching site)', true],
     ['valueNotAllowed', '這個選項不在允許清單', 'Giá trị này không nằm trong danh sách cho phép', 'ตัวเลือกนี้ไม่อยู่ในรายการที่อนุญาต', 'This value is not allowed', true],
     ['punchChanged', '建議打卡號已變更。請確認畫面上的新建議號碼，再按一次。', 'Mã chấm công đề xuất đã đổi. Hãy kiểm tra số mới trên màn hình rồi bấm lại.', 'รหัสลงเวลาที่แนะนำเปลี่ยนแล้ว โปรดตรวจเลขใหม่บนหน้าจอ แล้วกดอีกครั้ง', 'The suggested punch number changed. Check the new number on screen, then press again.', true],
@@ -506,6 +507,7 @@
       punchHint: '',
       punchFrozen: false,
       punchConfirmed: false,
+      punchSource: null,
       idTouched: false,
       catalog: {},
       conflict: false,
@@ -671,11 +673,17 @@
     return raw;
   }
 
+  function siteExact(location, site) {
+    var loc = String(location || '').trim();
+    var token = String(site || '').trim();
+    return !!(loc && token && loc === token);
+  }
+
   function siteMatches(location, site) {
     var loc = String(location || '').trim();
     var token = String(site || '').trim();
     if (!loc || !token) return false;
-    if (loc === token) return true;
+    if (siteExact(loc, token)) return true;
     if (loc.indexOf(token) >= 0) return true;
     if (token.indexOf(loc) >= 0) return true;
     return false;
@@ -683,14 +691,14 @@
 
   function normalizeRoute(item) {
     if (!item) return null;
-    if (typeof item === 'string') return { code: item, label: item, site: '', legacy: false };
+    if (typeof item === 'string') return { code: item, label: item, site: '', legacy: item === 'FACTORY' };
     var code = item.code || item.value || '';
     if (!String(code).trim()) return null;
     return {
       code: String(code),
       label: item.label ? String(item.label) : String(code),
       site: item.site == null ? '' : String(item.site),
-      legacy: item.legacy === true
+      legacy: item.legacy === true || String(code) === 'FACTORY'
     };
   }
 
@@ -718,7 +726,7 @@
     return [
       { code: 'DEFAULT', label: 'DEFAULT', site: '', legacy: false },
       { code: 'OFFICE', label: 'OFFICE', site: '', legacy: false },
-      { code: 'FACTORY', label: 'FACTORY', site: '', legacy: false }
+      { code: 'FACTORY', label: 'FACTORY', site: '', legacy: true }
     ];
   }
 
@@ -741,19 +749,29 @@
       if (!String(item.site || '').trim()) return;
       hasSite = true;
       if (person === '外部顧問') return;
-      if (!siteMatches(location, item.site)) return;
+      if (!siteExact(location, item.site)) return;
       if (String(item.site).length > matchLen) {
         match = item;
         matchLen = String(item.site).length;
       }
     });
+    if (!match) {
+      rows.forEach(function (item) {
+        if (!String(item.site || '').trim()) return;
+        if (person === '外部顧問') return;
+        if (!siteMatches(location, item.site)) return;
+        if (String(item.site).length > matchLen) {
+          match = item;
+          matchLen = String(item.site).length;
+        }
+      });
+    }
     if (match) return match.code;
     var byCode = {};
     rows.forEach(function (item) { byCode[item.code] = item; });
     if (!hasSite) {
-      if (person === '外部顧問') return 'DEFAULT';
-      if (person === '廠務') return 'FACTORY';
-      if (person === '辦公室' || location === '辦公室') return 'OFFICE';
+      if (person === '外部顧問' && byCode.DEFAULT) return 'DEFAULT';
+      if ((person === '辦公室' || location === '辦公室') && byCode.OFFICE) return 'OFFICE';
       return '';
     }
     if (person === '外部顧問' && byCode.DEFAULT) return 'DEFAULT';
@@ -1057,7 +1075,12 @@
   function punchPayload(source) {
     if (!source || typeof source !== 'object') return null;
     var punch = source.punch;
-    if (punch && typeof punch === 'object') return punch;
+    if (punch && typeof punch === 'object') {
+      var suggestion = punch.suggestion == null ? '' : String(punch.suggestion).trim();
+      var reason = punch.reason == null ? '' : String(punch.reason).trim();
+      if (!suggestion && !reason && punch.requiresManual !== true && punch.frozen !== true) return null;
+      return punch;
+    }
     if (typeof punch === 'string' || typeof punch === 'number') {
       return { suggestion: String(punch), reason: '', requiresManual: false, frozen: false };
     }
@@ -1067,14 +1090,20 @@
     return null;
   }
 
+  function filledPunch() {
+    var current = state.form && state.form['打卡號'];
+    return current == null ? '' : String(current).trim();
+  }
+
   function applyPunch(punch) {
     if (!punch) return;
+    state.punchSource = punch;
     var suggestion = punch.suggestion == null ? '' : String(punch.suggestion).trim();
+    if (suggestion) state.punchSuggestion = suggestion;
     var notRequired = punch.reason === 'PUNCH_NOT_REQUIRED' || !allowPunchAutofill();
     var manual = !notRequired && (punch.requiresManual === true || !suggestion);
     state.punchFrozen = punch.frozen === true;
     if (notRequired) {
-      state.punchSuggestion = '';
       state.punchHint = '';
       if (systemFilled['打卡號']) {
         state.form['打卡號'] = '';
@@ -1083,6 +1112,10 @@
       return;
     }
     if (manual) {
+      if (filledPunch()) {
+        state.punchHint = '';
+        return;
+      }
       state.punchSuggestion = '';
       state.punchHint = 'punchManual';
       if (systemFilled['打卡號']) {
@@ -1099,6 +1132,24 @@
     if (empty || systemFilled['打卡號']) {
       state.form['打卡號'] = suggestion;
       systemFilled['打卡號'] = true;
+    }
+  }
+
+  function refreshPunchForForm() {
+    if (!allowPunchAutofill()) {
+      var keepSource = state.punchSource;
+      var keepSuggestion = state.punchSuggestion;
+      applyPunch({ suggestion: keepSuggestion || '', reason: 'PUNCH_NOT_REQUIRED', requiresManual: false, frozen: false });
+      state.punchSource = keepSource;
+      if (keepSuggestion) state.punchSuggestion = keepSuggestion;
+      return;
+    }
+    if (state.punchSource && state.punchSource.reason !== 'PUNCH_NOT_REQUIRED') {
+      applyPunch(state.punchSource);
+      return;
+    }
+    if (state.punchSuggestion) {
+      applyPunch({ suggestion: state.punchSuggestion, reason: '', requiresManual: false, frozen: state.punchFrozen === true });
     }
   }
 
@@ -1395,13 +1446,14 @@
       '.ee-id{grid-column:1;color:var(--ee-muted);font-size:15px}',
       '.ee-meta{grid-column:1;color:var(--ee-muted);white-space:normal;word-break:break-word}',
       '.ee-chevron{grid-column:2;grid-row:1 / span 3;align-self:center;color:var(--ee-muted);font-size:22px}',
-      '.ee-card{background:var(--ee-card);border:1px solid var(--ee-border);border-radius:16px;padding:16px;margin:0 0 12px}',
-      '.ee-defaults > summary{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;font-size:16px;font-weight:800;cursor:pointer}',
+      '.ee-card{background:var(--ee-card);border:1px solid var(--ee-border);border-radius:16px;padding:16px;margin:0 0 12px;max-width:100%;min-width:0}',
+      '.ee-defaults{max-width:100%;min-width:0;overflow:hidden;contain:inline-size}',
+      '.ee-defaults > summary{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;overflow:hidden;font-size:16px;font-weight:800;cursor:pointer}',
       '.ee-defaults > summary::-webkit-details-marker{display:none}',
       '.ee-defaults > summary::before{content:"▸";flex:0 0 auto;color:var(--ee-muted);font-weight:400}',
       '.ee-defaults[open] > summary::before{content:"▾"}',
       '.ee-defaults-title{flex:0 0 auto}',
-      '.ee-defaults-line{flex:1 1 auto;min-width:0;overflow:hidden;color:var(--ee-muted);font-weight:400;white-space:nowrap;text-overflow:ellipsis}',
+      '.ee-defaults-line{flex:1 1 0;min-width:0;overflow:hidden;color:var(--ee-muted);font-weight:400;white-space:nowrap;text-overflow:ellipsis}',
       '.ee-section{margin:20px 0 8px;font-size:16px;font-weight:800}',
       '.ee-field{margin:0 0 14px}',
       '.ee-field label{display:block;margin-bottom:6px;font-weight:700}',
@@ -1433,7 +1485,8 @@
       '.ee-spin{width:18px;height:18px;margin-right:8px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;display:inline-block;animation:ee-spin .8s linear infinite}',
       '@keyframes ee-spin{to{transform:rotate(360deg)}}',
       '.ee [hidden]{display:none !important}',
-      '@media (max-width:767px){.ee{width:100%;max-width:100%;min-width:0}.ee-fields{display:block}.ee-side{display:none}.ee[data-ee-screen="list"] .ee-side{display:block}.ee-main{width:100%;min-width:0;max-width:100%}}',
+      '@media (max-width:767px){.ee{width:100%;max-width:100%;min-width:0;overflow-x:hidden}.ee-fields{display:block}.ee-side{display:none}.ee[data-ee-screen="list"] .ee-side{display:block}.ee-main{width:100%;min-width:0;max-width:100%}}',
+      '@media (max-width:390px){.ee,.ee-main,.ee-card,.ee-defaults,.ee-defaults > summary,.ee-defaults-line{max-width:100%;min-width:0}.ee-defaults-line{flex:1 1 0;overflow:hidden}}',
       '@media (max-width:360px){.ee-pin{font-size:clamp(16px,4.8vw,22px);letter-spacing:.08em}.ee-modal{padding:8px}.ee-dialog,.ee-card,.ee-main{max-width:100%;min-width:0}}',
       '@media (min-width:768px){.ee[data-ee-screen="detail"],.ee[data-ee-screen="edit"],.ee[data-ee-screen="add"]{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);column-gap:16px;align-items:start}.ee-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.ee-wide{grid-column:1 / -1}.ee-modal{align-items:center}}',
       '@media (prefers-reduced-motion:reduce){.ee-spin{animation:none}}'
@@ -1626,6 +1679,7 @@
       if (!error && field.key === '打卡號' && view.punchHint) html += esc(view.punchHint);
       else if (!error && field.key === '打卡號' && view.punchSuggestion) html += esc(t('punchSuggested')) + ' ' + esc(view.punchSuggestion);
       if (!error && field.key === '正式班別' && view.shiftHint) html += esc(view.shiftHint);
+      if (!error && field.key === '簽核路由群組' && view.formMode === 'CREATE' && !String(value || '').trim()) html += esc(t('routeNeedHr'));
       if (!error && field.key === '部門' && view.newDept) html += esc(t('newDeptHint'));
       if (!error) html += '</p>';
     }
@@ -1719,6 +1773,13 @@
     if (creating) {
       rows = rows.filter(function (row) {
         return String(row.after == null ? '' : row.after).trim() !== '';
+      });
+      var seen = {};
+      rows.forEach(function (row) { if (row && row.field) seen[row.field] = true; });
+      Object.keys(changes).forEach(function (key) {
+        if (seen[key]) return;
+        if (String(changes[key] == null ? '' : changes[key]).trim() === '') return;
+        rows.push({ field: key, before: '', after: changes[key] });
       });
     }
     var required = Object.keys(changes).length > 0 || rows.length > 0 || creating;
@@ -1876,6 +1937,7 @@
       punchHint: state.punchHint ? t(state.punchHint) : '',
       punchFrozen: state.punchFrozen,
       shiftHint: state.shiftsLoaded && !(state.shifts && state.shifts.length) ? t('shiftEmpty') : '',
+      routeHint: state.operation === 'CREATE' && !String((state.form && state.form['簽核路由群組']) || '').trim() ? t('routeNeedHr') : '',
       routingGroups: state.routingGroups,
       shifts: state.shifts,
       shiftsLoaded: state.shiftsLoaded,
@@ -2254,7 +2316,9 @@
       state.diff = res && res.diff || [];
       state.warnings = mapWarnings(res && res.warnings, changes);
       state.requires = res && res.requires || {};
-      if (state.operation === 'CREATE') applyPunch(punchPayload(res));
+      if (state.operation === 'CREATE' && res && res.ok !== false && res.code !== 'ID_DUPLICATE') {
+        applyPunch(punchPayload(res));
+      }
       if (res && (res.mode === 'SHADOW' || res.mode === 'LIVE')) state.mode = res.mode;
       if (res && res.fields) state.fieldCatalog = res.fields;
       if (!res || res.code === 'FEATURE_OFF') {
@@ -2487,6 +2551,7 @@
       state.punchConfirmed = false;
       state.punchSuggestion = '';
       state.punchHint = '';
+      state.punchSource = null;
       state.punchFrozen = false;
       state.impactConfirmed = false;
       state.idTouched = false;
@@ -2679,7 +2744,8 @@
     if (node.getAttribute('data-ee-reason') === 'code') state.reason.code = node.value;
     if (node.getAttribute('data-ee-reason') === 'note') state.reason.note = node.value;
     if (field === '人員類別' || field === '工作地點') state.form = suggestDefaults(state.form, { refreshSystem: true });
-    if (node.getAttribute('data-ee-reason') === 'code' || node.getAttribute('data-ee-query') != null || field === '人員類別' || field === '工作地點') {
+    if (field === '人員類別' || field === '免打卡') refreshPunchForForm();
+    if (node.getAttribute('data-ee-reason') === 'code' || node.getAttribute('data-ee-query') != null || field === '人員類別' || field === '工作地點' || field === '免打卡') {
       rerender(true);
       return;
     }
