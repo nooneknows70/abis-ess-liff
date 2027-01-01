@@ -46,7 +46,8 @@ function filledForm(over) {
     '直屬主管ID': 'A00001',
     '正式班別': '日班',
     '簽核路由群組': 'DEFAULT',
-    '打卡號': '31511'
+    '打卡號': '31511',
+    scheduleAliases: '別名甲\n別名乙'
   }, over || {}));
 }
 
@@ -1752,7 +1753,8 @@ function completeCreateForm(page, over) {
     '工作地點': '新店廠',
     'V2員工ID': 'B11501',
     '正式班別': '日班',
-    '簽核路由群組': 'DEFAULT'
+    '簽核路由群組': 'DEFAULT',
+    scheduleAliases: '別名甲'
   }, over || {}));
   delete form['打卡號'];
   return form;
@@ -2229,7 +2231,8 @@ test('system day shift is sent as SYSTEM_DEFAULT and shown with a system tag', a
     '部門': '廠務部',
     '直屬主管ID': 'A00001',
     '簽核路由群組': 'DEFAULT',
-    '打卡號': '31511'
+    '打卡號': '31511',
+    scheduleAliases: '別名甲'
   });
   page.setForm(form);
   let html = page.renderCurrent();
@@ -2952,7 +2955,8 @@ test('create stays optional when the catalog has no day shift', async () => {
     '最終需代理人': 'N',
     '代理人指定方式': 'SUPERVISOR_ASSIGN',
     '代理候選優先規則': 'N/A',
-    'PreferredLanguage': 'zh-TW'
+    'PreferredLanguage': 'zh-TW',
+    scheduleAliases: '別名甲'
   });
   form['正式班別'] = '';
   form['班別確認'] = '待確認';
@@ -2971,6 +2975,87 @@ test('create stays optional when the catalog has no day shift', async () => {
   assert.equal(result.ok, true);
   assert.equal(Object.prototype.hasOwnProperty.call(sent[0].changes, '正式班別'), false);
 });
+
+test('factory schedule aliases are required and office staff do not see them', () => {
+  const page = ui();
+  page.reset({ active: true, screen: 'add', operation: 'CREATE', form: {} });
+  fieldInput(page, '人員類別', '廠務');
+  fieldInput(page, '工作地點', '新店廠');
+  let html = page.renderCurrent();
+  assert.match(html, /排班來源別名/);
+  assert.match(html, /id="ee-scheduleAliases"/);
+  const missing = page.validateClient(filledForm({ scheduleAliases: '' }), 'CREATE', {});
+  assert.equal(missing.some(function (item) { return item.field === 'scheduleAliases'; }), true);
+  fieldInput(page, '工作地點', '彰濱廠');
+  assert.match(page.renderCurrent(), /排班來源別名/);
+  fieldInput(page, '人員類別', '辦公室');
+  fieldInput(page, '工作地點', '辦公室');
+  html = page.renderCurrent();
+  assert.doesNotMatch(html, /排班來源別名/);
+  assert.equal(page.validateClient(filledForm({ '人員類別': '辦公室', '工作地點': '辦公室', scheduleAliases: '' }), 'CREATE', {}).some(function (item) { return item.field === 'scheduleAliases'; }), false);
+  assert.equal(page.validateClient(filledForm({ scheduleAliases: '這是一個超過四十個字的排班來源別名這是一個超過四十個字的排班來源別名這是一個超過四十個字' }), 'CREATE', {}).some(function (item) { return item.key === 'scheduleAliasLong'; }), true);
+});
+
+test('create sends every schedule alias and shows a backend conflict', async () => {
+  const page = ui();
+  const form = filledForm({ scheduleAliases: '別名甲\n別名乙' });
+  assert.equal(Object.prototype.hasOwnProperty.call(page.createChanges(form), 'scheduleAliases'), false);
+  page.reset({ active: true, mode: 'SHADOW', screen: 'add', operation: 'CREATE', form: form, reason: { code: 'NEW_HIRE', note: '' } });
+  const sent = [];
+  const result = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      sent.push(payload);
+      return { ok: false, code: 'SCHEDULE_ALIAS_CONFLICT', errors: [{ field: 'scheduleAliases', code: 'SCHEDULE_ALIAS_CONFLICT', message: '此別名已對到其他員工，無法儲存' }], mode: 'SHADOW' };
+    }
+  });
+  assert.equal(Array.from(sent[0].scheduleAliases).join(','), '別名甲,別名乙');
+  assert.equal(Object.prototype.hasOwnProperty.call(sent[0].changes, 'scheduleAliases'), false);
+  assert.equal(result.ok, false);
+  const html = page.renderCurrent();
+  assert.match(html, /此別名已對到其他員工，無法儲存/);
+});
+
+test('edit can add schedule aliases without removing existing ones', async () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    mode: 'SHADOW',
+    screen: 'edit',
+    operation: 'UPDATE',
+    employeeId: 'B11401',
+    rowVersion: '1',
+    reason: { code: 'CORRECTION', note: '' },
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: ['別名甲'] },
+    form: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '別名甲\n別名丙' }
+  });
+  assert.match(page.renderCurrent(), /別名甲/);
+  assert.doesNotMatch(page.renderCurrent(), /data-ee-action="review" disabled/);
+  const sent = [];
+  await page.submitUpdate({
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      sent.push({ name: name, payload: payload });
+      if (name === 'hrEmployeeValidate') return { ok: true, confirmToken: 'alias-tok', mode: 'SHADOW', diff: [{ field: 'scheduleAliases', before: '別名甲', after: '別名甲、別名丙' }] };
+      return { ok: true, mode: 'SHADOW', writesPerformed: 0 };
+    }
+  });
+  const validate = sent.find(function (item) { return item.name === 'hrEmployeeValidate'; });
+  assert.equal(Array.from(validate.payload.scheduleAliases).join(','), '別名丙');
+  assert.equal(Object.prototype.hasOwnProperty.call(validate.payload.changes, 'scheduleAliases'), false);
+});
+
+test('schedule alias labels are shown in zh, vi, and th', () => {
+  const labels = { ZH: '排班來源別名', VI: 'Bí danh nguồn lịch làm việc', TH: 'ชื่อเรียกในตารางกะ' };
+  const ctx = load({ currentLang: 'ZH' });
+  ['ZH', 'VI', 'TH'].forEach(function (lang) {
+    ctx.currentLang = lang;
+    ctx.ABIS_EMPLOYEE_EDIT.reset({ active: true, screen: 'add', operation: 'CREATE', form: { '人員類別': '廠務', '工作地點': '新店廠' } });
+    assert.match(ctx.ABIS_EMPLOYEE_EDIT.renderCurrent(), new RegExp(labels[lang]));
+  });
+  ctx.currentLang = 'ZH';
+});
+
 
 
 

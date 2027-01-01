@@ -245,6 +245,10 @@
     ['systemDefaults', '系統預設', 'Giá trị hệ thống', 'ค่าเริ่มต้นของระบบ', 'System defaults', true],
     ['shiftConfirmedDefault', '已確認（系統預設）', 'Đã xác nhận (mặc định hệ thống)', 'ยืนยันแล้ว (ค่าเริ่มต้นของระบบ)', 'Confirmed (system default)', true],
     ['shiftSystemDefaultHint', '正式班別採系統預設日班，之後可由生產排班調整', 'Ca chính thức dùng ca ngày mặc định của hệ thống. Bộ phận sản xuất có thể xếp lại sau.', 'กะอย่างเป็นทางการใช้กะกลางวันเริ่มต้นของระบบ ฝ่ายผลิตจัดใหม่ได้ภายหลัง', 'The formal shift uses the system day shift. Production can reschedule it later.', true],
+    ['scheduleAliases', '排班來源別名', 'Bí danh nguồn lịch làm việc', 'ชื่อเรียกในตารางกะ', 'Schedule source aliases', true],
+    ['scheduleAliasesHint', '請填班表上的稱呼，可填多個，一行一個', 'Nhập tên gọi trên bảng xếp ca, có thể nhập nhiều tên, mỗi dòng một tên', 'กรอกชื่อที่ใช้ในตารางกะ กรอกได้หลายชื่อ บรรทัดละหนึ่งชื่อ', 'Enter the names used on the schedule. More than one is allowed, one per line.', true],
+    ['scheduleAliasConflict', '此別名已對到其他員工，無法儲存', 'Bí danh này đã gắn với nhân viên khác, không thể lưu', 'ชื่อนี้ถูกผูกกับพนักงานคนอื่นแล้ว ไม่สามารถบันทึกได้', 'This alias is already mapped to another employee and cannot be saved', true],
+    ['scheduleAliasLong', '排班來源別名不可超過 40 字', 'Bí danh không được quá 40 ký tự', 'ชื่อเรียกต้องไม่เกิน 40 ตัวอักษร', 'A schedule alias cannot be longer than 40 characters', true],
     ['shiftSystemDefaultReason', '系統預設白班', 'Ca ngày mặc định của hệ thống', 'กะกลางวันเริ่มต้นของระบบ', 'System default day shift', true],
     ['shiftCurrentOnly', '（目前值，不在建議清單）', '(giá trị hiện tại, không có trong danh sách đề xuất)', '(ค่าปัจจุบัน ไม่อยู่ในรายการแนะนำ)', '(current value, not in the suggested list)', true],
     ['shiftOther', '其他班別', 'Ca khác', 'กะอื่น', 'Other shift', true],
@@ -293,6 +297,7 @@
     '是否主管': 'isManager',
     '簽核權限': 'approvalPermission',
     '正式班別': 'formalShift',
+    scheduleAliases: 'scheduleAliases',
     '班別確認': 'shiftConfirm',
     '出勤管理類型': 'attendanceType',
     '打卡號': 'punchNumber',
@@ -329,6 +334,7 @@
     { key: '簽核權限', section: 'org', create: 'required', edit: 'edit', reason: true, selfLock: true },
     { key: '組織設定確認', section: 'org', create: 'required', edit: 'edit' },
     { key: '正式班別', section: 'attendance', create: 'optional', edit: 'edit' },
+    { key: 'scheduleAliases', section: 'attendance', create: 'optional', edit: 'edit' },
     { key: '班別確認', section: 'attendance', create: 'required', edit: 'edit' },
     { key: '出勤管理類型', section: 'attendance', create: 'required', edit: 'edit', reason: true },
     { key: '打卡號', section: 'attendance', create: 'required', edit: 'once' },
@@ -470,6 +476,8 @@
     DATE_ORDER: 'dateInvalid',
     VALUE_NOT_ALLOWED: 'valueNotAllowed',
     SHIFT_INVALID: 'shiftInvalid',
+    SCHEDULE_ALIAS_CONFLICT: 'scheduleAliasConflict',
+    SCHEDULE_ALIAS_REQUIRED: 'required',
     DEPT_UNKNOWN: 'newDeptHint',
     HIRE_DATE_LOCKED_PERIOD: 'hireRecalcNote',
     ATTENDANCE_FLAGS_INCONSISTENT: 'flagMismatch',
@@ -533,6 +541,7 @@
       reason: { code: '', note: '' },
       fieldErrors: {},
       errorKey: '',
+      errorText: '',
       notice: '',
       busy: false,
       requestId: '',
@@ -858,6 +867,7 @@
   function fieldShown(field, value) {
     if (field === '正式班別') return shiftDisplayName(value);
     if (field === '簽核路由群組') return routingDisplayName(value);
+    if (field === 'scheduleAliases') return parseScheduleAliases(value).join('、');
     if (field === '手機') return maskPhone(value);
     return human(value);
   }
@@ -1173,6 +1183,7 @@
       if (FORBIDDEN[field.key]) return;
       if (field.edit === 'immutable') return;
       if (lockedReason(field, ctx, baseline)) return;
+      if (field.key === 'scheduleAliases') return;
       var before = baseline[field.key] == null ? '' : String(baseline[field.key]).trim();
       var after = values[field.key] == null ? '' : String(values[field.key]).trim();
       if (before !== after) out[field.key] = values[field.key] == null ? '' : values[field.key];
@@ -1186,6 +1197,7 @@
     FIELDS.forEach(function (field) {
       if (FORBIDDEN[field.key]) return;
       var value = values[field.key];
+      if (field.key === 'scheduleAliases') return;
       if (value == null || String(value).trim() === '') return;
       out[field.key] = field.key === 'V2員工ID' ? String(value).trim().toUpperCase() : value;
     });
@@ -1208,6 +1220,59 @@
     return systemDefaultShift(data) ? 'SYSTEM_DEFAULT' : 'HR';
   }
 
+  function scheduleAliasNeeded(values) {
+    var data = values || {};
+    var location = String(data['工作地點'] || '').trim();
+    return String(data['人員類別'] || '') === '廠務' && (location === '新店廠' || location === '彰濱廠');
+  }
+
+  function parseScheduleAliases(value) {
+    var raw = Array.isArray(value) ? value : String(value == null ? '' : value).split(/[\n,，]/);
+    var out = [];
+    raw.forEach(function (item) {
+      var text = String(item == null ? '' : item).replace(/\s+/g, '');
+      if (text && out.indexOf(text) < 0) out.push(text);
+    });
+    return out;
+  }
+
+  function scheduleAliasText(value) {
+    return parseScheduleAliases(value).join('\n');
+  }
+
+  function newScheduleAliases(baseline, values) {
+    var before = parseScheduleAliases(baseline && baseline.scheduleAliases);
+    return parseScheduleAliases(values && values.scheduleAliases).filter(function (item) {
+      return before.indexOf(item) < 0;
+    });
+  }
+
+  function fieldErrorText(error) {
+    if (!error) return '';
+    var pack = packs[readLang()] || packs.ZH;
+    if (pack[error]) return pack[error];
+    return String(error);
+  }
+
+  function rememberBackendError(res, operation) {
+    state.errorKey = errorKey(res, operation);
+    state.errorText = backendConflictText(res);
+  }
+
+  function backendConflictText(res) {
+    var list = res && res.errors || [];
+    for (var i = 0; i < list.length; i += 1) {
+      var item = list[i];
+      if (!item) continue;
+      if (item.field === 'scheduleAliases' || item.code === 'SCHEDULE_ALIAS_CONFLICT') {
+        var message = String(item.message || res.message || '').trim();
+        if (message) return message;
+        return t('scheduleAliasConflict');
+      }
+    }
+    return '';
+  }
+
   function validateClient(values, mode, ctx) {
     var errors = [];
     var data = values || {};
@@ -1226,8 +1291,11 @@
       if (!punchOptional && !String(data['打卡號'] || '').trim()) miss('打卡號', 'required');
       if (String(data['打卡號'] || '').trim() && !/^\d+$/.test(String(data['打卡號']).trim())) miss('打卡號', 'punchTaken');
       if (data['免打卡'] === 'Y' && data['出勤管理類型'] === 'NORMAL') miss('免打卡', 'flagMismatch');
+      if (scheduleAliasNeeded(data) && !parseScheduleAliases(data.scheduleAliases).length) miss('scheduleAliases', 'required');
+      if (scheduleAliasNeeded(data) && parseScheduleAliases(data.scheduleAliases).some(function (item) { return item.length > 40; })) miss('scheduleAliases', 'scheduleAliasLong');
     }
     if (mode === 'UPDATE') {
+      if (scheduleAliasNeeded(data) && parseScheduleAliases(data.scheduleAliases).some(function (item) { return item.length > 40; })) miss('scheduleAliases', 'scheduleAliasLong');
       var base = (ctx && ctx.baseline) || {};
       if (String(base['打卡號'] || '').trim() && String(data['打卡號'] || '').trim() !== String(base['打卡號']).trim()) {
         miss('打卡號', 'lockedPunch');
@@ -1511,6 +1579,10 @@
     var list = res && res.errors || [];
     list.forEach(function (item) {
       if (!item || !item.field) return;
+      if ((item.field === 'scheduleAliases' || item.code === 'SCHEDULE_ALIAS_CONFLICT') && String(item.message || '').trim()) {
+        out[item.field || 'scheduleAliases'] = String(item.message).trim();
+        return;
+      }
       out[item.field] = ERROR_KEYS[item.code] || 'genericFail';
     });
     return out;
@@ -1896,7 +1968,7 @@
       ['basic', ['V2員工ID', '姓名', '手機', 'PreferredLanguage']],
       ['employment', ['人員類別', '到職日', '在職狀態', '離職日', '特休制度']],
       ['organization', ['部門', '工作地點', '直屬主管ID', '第二主管ID', '是否主管', '簽核權限', '簽核路由群組', '組織設定確認']],
-      ['work', ['正式班別', '班別確認', '出勤管理類型', '打卡號', '免打卡', '免請假', '啟用出勤異常檢查']],
+      ['work', ['正式班別', 'scheduleAliases', '班別確認', '出勤管理類型', '打卡號', '免打卡', '免請假', '啟用出勤異常檢查']],
       ['system', ['系統啟用', '登入帳號狀態', 'LINE綁定狀態', 'HR確認']]
     ];
     return groups.map(function (group) {
@@ -1904,6 +1976,10 @@
         var value = fields[key];
         if (key === '正式班別' && (value == null || String(value).trim() === '')) {
           return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(t('shiftUnspecified')) + '</b></div>';
+        }
+        if (key === 'scheduleAliases') {
+          if (!parseScheduleAliases(value).length) return '';
+          return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(fieldShown(key, value)) + '</b></div>';
         }
         if (value == null || String(value).trim() === '') return '';
         var shown = fieldShown(key, value);
@@ -1973,7 +2049,7 @@
     if (value == null) value = '';
     var described = 'ee-note-' + field.key;
     var error = view.fieldErrors && view.fieldErrors[field.key];
-    var required = view.formMode === 'CREATE' && field.create === 'required';
+    var required = view.formMode === 'CREATE' && (field.create === 'required' || (field.key === 'scheduleAliases' && scheduleAliasNeeded(view.form || {})));
     var html = '<div class="ee-field' + (field.key === '姓名' || field.type === 'date' ? ' ee-wide' : '') + '"><label for="ee-' + esc(field.key) + '">' + esc(label(field.key));
     if (required) html += '<span class="ee-req" aria-label="' + esc(t('requiredMark')) + '">*</span>';
     html += '</label>';
@@ -1991,6 +2067,8 @@
         html += '<input id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" disabled aria-disabled="true" value="' + esc(human(value)) + '" aria-describedby="' + described + '">';
       }
       html += '<p class="ee-hint" id="' + described + '">' + esc(t('fieldLocked')) + ' ' + esc(t(reason)) + '</p>';
+    } else if (field.key === 'scheduleAliases' && !scheduleAliasNeeded(view.form || {})) {
+      return '';
     } else if (field.key === '正式班別' && createShiftHidden(view)) {
       return '';
     } else if (field.key === '正式班別' && shiftsUnavailable(view) && view.formMode === 'UPDATE') {
@@ -2024,14 +2102,15 @@
         if (field.key === '正式班別') html += shiftSelectNote(value, list.some(function (item) { return item.currentOnly && String(item.value) === String(value); }));
       } else {
         var type = field.type === 'date' ? 'date' : 'text';
-        if (field.key === '姓名' || field.key === '部門') {
-          html += '<textarea class="ee-grow" id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" rows="1" autocomplete="off" aria-describedby="' + described + '">' + esc(value) + '</textarea>';
+        if (field.key === '姓名' || field.key === '部門' || field.key === 'scheduleAliases') {
+          html += '<textarea class="ee-grow" id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" rows="1" autocomplete="off" aria-describedby="' + described + '">' + esc(field.key === 'scheduleAliases' ? scheduleAliasText(value) : value) + '</textarea>';
         } else {
           html += '<input id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" type="' + type + '" autocomplete="off" value="' + esc(value) + '" aria-describedby="' + described + '">';
         }
       }
-      if (error) html += '<p class="ee-error" id="' + described + '">' + esc(t(error)) + '</p>';
+      if (error) html += '<p class="ee-error" id="' + described + '">' + esc(fieldErrorText(error)) + '</p>';
       else html += '<p class="ee-hint" id="' + described + '">';
+      if (!error && field.key === 'scheduleAliases') html += esc(t('scheduleAliasesHint'));
       if (!error && field.key === '到職日') html += esc(t('firstDayNote'));
       if (!error && field.key === '打卡號' && view.punchHint) html += esc(view.punchHint);
       else if (!error && field.key === '打卡號' && view.punchSuggestion) html += esc(t('punchSuggested')) + ' ' + esc(view.punchSuggestion);
@@ -2053,7 +2132,7 @@
     var action = 'review';
     var errors = validateClient(view.form, mode, { actorId: view.actorId, employeeId: view.employeeId, baseline: view.baseline });
     var changes = mode === 'UPDATE' ? buildChanges(view.baseline, view.form, { actorId: view.actorId, employeeId: view.employeeId, mode: 'UPDATE' }) : {};
-    var disabled = view.busy || errors.length > 0 || (mode === 'UPDATE' && !Object.keys(changes).length);
+    var disabled = view.busy || errors.length > 0 || (mode === 'UPDATE' && !Object.keys(changes).length && !newScheduleAliases(view.baseline, view.form).length);
     var notes = '';
     if (mode === 'CREATE') {
       if (!view.error) notes += '<p class="ee-warn">' + esc(view.mode === 'SHADOW' ? t('shadowNote') : t('createPinNote')) + '</p>';
@@ -2063,7 +2142,7 @@
       }
       if (createNeedsReason(view.form, view.today || todayTaipei())) notes += '<p class="ee-hint">' + esc(t('hireDatePast')) + '</p>';
     }
-    var basicCreate = { 'V2員工ID': 1, '姓名': 1, '人員類別': 1, '到職日': 1, '部門': 1, '直屬主管ID': 1, '打卡號': 1, '工作地點': 1, '簽核路由群組': 1, '正式班別': 1, '出勤管理類型': 1, '代理人指定方式': 1 };
+    var basicCreate = { 'V2員工ID': 1, '姓名': 1, '人員類別': 1, '到職日': 1, '部門': 1, '直屬主管ID': 1, '打卡號': 1, '工作地點': 1, '簽核路由群組': 1, '正式班別': 1, scheduleAliases: 1, '出勤管理類型': 1, '代理人指定方式': 1 };
     var fields = '';
     if (mode === 'CREATE') {
       var basic = '';
@@ -2148,6 +2227,13 @@
         rows.push({ field: key, before: '', after: changes[key] });
       });
     }
+    var aliasBefore = parseScheduleAliases((view.baseline || {}).scheduleAliases);
+    var aliasAfter = creating ? parseScheduleAliases((view.form || {}).scheduleAliases) : aliasBefore.concat(newScheduleAliases(view.baseline, view.form));
+    if ((creating && aliasAfter.length) || (!creating && newScheduleAliases(view.baseline, view.form).length)) {
+      if (!rows.some(function (row) { return row && row.field === 'scheduleAliases'; })) {
+        rows.push({ field: 'scheduleAliases', before: aliasBefore.join('、'), after: aliasAfter.join('、') });
+      }
+    }
     var required = Object.keys(changes).length > 0 || rows.length > 0 || creating;
     var needsImpact = !!(view.requires && view.requires.hrConfirmStep);
     var ready = reasonOk(view.reason, required) && !view.busy;
@@ -2165,8 +2251,8 @@
         extra = '<p class="ee-warn"><strong>⚠ ' + esc(t('firstDayNote')) + '</strong></p>';
         if (!creating) extra += '<p class="ee-warn"><strong>⚠ ' + esc(t('hireRecalcNote')) + '</strong></p>';
       }
-      var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組') ? fieldShown(row.field, row.after) : human(row.after));
-      var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組') ? fieldShown(row.field, row.before) : human(row.before));
+      var afterShown = row.field === '正式班別' && !String(row.after == null ? '' : row.after).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組' || row.field === 'scheduleAliases') ? fieldShown(row.field, row.after) : human(row.after));
+      var beforeShown = row.field === '正式班別' && !String(row.before == null ? '' : row.before).trim() ? t('shiftUnspecified') : ((row.field === '正式班別' || row.field === '簽核路由群組' || row.field === 'scheduleAliases') ? fieldShown(row.field, row.before) : human(row.before));
       var systemShift = creating && systemDefaultShift(view.form || {});
       if (systemShift && row.field === '班別確認') afterShown = t('shiftConfirmedDefault');
       var shiftTag = systemShift && row.field === '正式班別' ? ' <span class="ee-tag">' + esc(t('systemDefaults')) + '</span>' : '';
@@ -2294,7 +2380,7 @@
       changes: changes,
       reason: state.reason,
       warnings: state.warnings.length ? state.warnings : localWarnings(changes),
-      error: state.errorKey ? t(state.errorKey) : (state.listError ? t(state.listError) : ''),
+      error: state.errorText || (state.errorKey ? t(state.errorKey) : (state.listError ? t(state.listError) : '')),
       notice: state.notice ? t(state.notice) : '',
       fieldErrors: state.fieldErrors,
       busy: state.busy || state.acking,
@@ -2442,6 +2528,8 @@
     put('組織設定確認', organization.organizationConfirmed || organization.orgConfirmed || workflow.organizationConfirmed || workflow.orgConfirmed);
     put('特休制度', employment.annualPolicy || work.annualPolicy || employment['特休制度']);
     put('簽核路由群組', organization.routeGroup || workflow.routeGroup || work.routeGroup);
+    var aliases = res.scheduleAliases || employee.scheduleAliases || work.scheduleAliases;
+    if (aliases) fields.scheduleAliases = parseScheduleAliases(aliases);
     put('最終需代理人', organization.needsProxy != null ? organization.needsProxy : workflow.needsProxy);
     put('代理候選優先規則', organization.proxyPriority || workflow.proxyPriority);
     put('代理人指定方式', organization.proxyMode || workflow.proxyMode);
@@ -2523,6 +2611,7 @@
     state.screen = 'detail';
     state.loading = true;
     state.errorKey = '';
+      state.errorText = '';
     var res = null;
     try {
       res = await rpc('hrEmployeeDetail', { sessionToken: readSession(deps), employeeId: id }, deps);
@@ -2575,7 +2664,27 @@
       var source = createShiftSource(state.form);
       if (source) body.shiftSource = source;
     }
-    return body;
+    return attachScheduleAliases(body, operation);
+  }
+
+  function aliasesToSend(operation) {
+    if (operation === 'CREATE') {
+      if (!scheduleAliasNeeded(state.form)) return null;
+      return parseScheduleAliases(state.form && state.form.scheduleAliases);
+    }
+    var added = newScheduleAliases(state.baseline, state.form);
+    return added.length ? added : null;
+  }
+
+  function attachScheduleAliases(body, operation) {
+    var next = Object.assign({}, body);
+    if (next.changes && Object.prototype.hasOwnProperty.call(next.changes, 'scheduleAliases')) {
+      next.changes = Object.assign({}, next.changes);
+      delete next.changes.scheduleAliases;
+    }
+    var aliases = aliasesToSend(operation);
+    if (aliases) next.scheduleAliases = aliases;
+    return next;
   }
 
   async function submitCreate(deps) {
@@ -2611,7 +2720,7 @@
       });
       if (!validated || (validated.ok === false && !shiftOnly)) {
         pinMemory = '';
-        state.errorKey = errorKey(validated, 'CREATE');
+        rememberBackendError(validated, 'CREATE');
         state.fieldErrors = mapFieldErrors(validated);
         state.screen = 'add';
         return { ok: false };
@@ -2629,10 +2738,11 @@
       };
       var shiftSource = createShiftSource(state.form);
       if (shiftSource) createPayload.shiftSource = shiftSource;
+      createPayload = attachScheduleAliases(createPayload, 'CREATE');
       var res = await rpc('hrEmployeeCreate', createPayload, deps);
       if (!res || res.ok === false) {
         pinMemory = '';
-        state.errorKey = errorKey(res, 'CREATE');
+        rememberBackendError(res, 'CREATE');
         state.fieldErrors = mapFieldErrors(res);
         state.screen = 'add';
         state.keepRequest = !!(res && (res.code === 'SYSTEM_BUSY' || res.code === 'CREDENTIAL_INSERT_FAILED'));
@@ -2697,7 +2807,7 @@
       return { ok: false };
     }
     var changes = changesFor(operation);
-    if (operation === 'UPDATE' && !Object.keys(changes).length) {
+    if (operation === 'UPDATE' && !Object.keys(changes).length && !newScheduleAliases(state.baseline, state.form).length) {
       state.errorKey = 'noChanges';
       return { ok: false };
     }
@@ -2726,13 +2836,14 @@
       });
       var softOnly = res.ok !== true && (res.errors || []).length > 0 && !blocking.length;
       if (res.ok !== true && !softOnly) {
-        state.errorKey = errorKey(blocking.length ? { code: blocking[0].code } : res, operation);
+        rememberBackendError(blocking.length ? { code: blocking[0].code, errors: blocking, message: res && res.message } : res, operation);
         state.fieldErrors = mapFieldErrors(res);
         return { ok: false };
       }
       state.confirmToken = res.ok ? (res.confirmToken || '') : '';
       state.screen = 'diff';
       state.errorKey = '';
+      state.errorText = '';
       state.fieldErrors = {};
       return { ok: true };
     } catch (ignore) {
@@ -2747,7 +2858,7 @@
     if (state.busy) return { ok: false, pending: true };
     var ctx = { actorId: state.actorId || readActor(), employeeId: state.employeeId, mode: 'UPDATE', baseline: state.baseline };
     var changes = buildChanges(state.baseline, state.form, ctx);
-    if (!Object.keys(changes).length) {
+    if (!Object.keys(changes).length && !newScheduleAliases(state.baseline, state.form).length) {
       state.errorKey = 'noChanges';
       return { ok: false, empty: true };
     }
@@ -2768,13 +2879,13 @@
       state.warnings = mapWarnings(validated && validated.warnings, changes);
       state.requires = validated && validated.requires || state.requires;
       if (!validated || validated.ok === false) {
-        state.errorKey = errorKey(validated, 'UPDATE');
+        rememberBackendError(validated, 'UPDATE');
         state.fieldErrors = mapFieldErrors(validated);
         state.conflict = !!(validated && (validated.code === 'ROW_VERSION_MISMATCH' || (validated.errors && validated.errors[0] && validated.errors[0].code === 'ROW_VERSION_MISMATCH')));
         return { ok: false };
       }
       var requestId = ensureRequest();
-      var res = await rpc('hrEmployeeUpdate', {
+      var res = await rpc('hrEmployeeUpdate', attachScheduleAliases({
         sessionToken: readSession(deps),
         requestId: requestId,
         employeeId: state.employeeId,
@@ -2784,9 +2895,9 @@
         hrConfirmedPunch: !!state.punchConfirmed,
         hrConfirmedImpact: !!state.impactConfirmed,
         confirmToken: validated.confirmToken || ''
-      }, deps);
+      }, 'UPDATE'), deps);
       if (!res || res.ok === false) {
-        state.errorKey = errorKey(res, 'UPDATE');
+        rememberBackendError(res, 'UPDATE');
         state.conflict = !!(res && res.code === 'ROW_VERSION_MISMATCH');
         state.keepRequest = !!(res && (res.code === 'SYSTEM_BUSY' || res.code === 'CREDENTIAL_INSERT_FAILED'));
         if (!state.keepRequest) state.requestId = '';
@@ -2797,6 +2908,7 @@
       state.detail = Object.assign({}, state.detail || {}, changes);
       state.notice = 'saved';
       state.errorKey = '';
+      state.errorText = '';
       state.screen = 'detail';
       state.requestId = '';
       state.keepRequest = false;
@@ -2936,6 +3048,7 @@
       state.catalog = {};
       state.fieldErrors = {};
       state.errorKey = '';
+      state.errorText = '';
       state.notice = '';
       state.diff = [];
       state.warnings = [];
@@ -2966,6 +3079,7 @@
       state.form = Object.assign({}, state.baseline);
       state.reason = { code: '', note: '' };
       state.errorKey = '';
+      state.errorText = '';
       return { ok: true };
     }
     if (action === 'open' && dataset.id) return openDetail(dataset.id, deps);
@@ -3093,10 +3207,10 @@
       var mode = state.screen === 'add' ? 'CREATE' : 'UPDATE';
       var errors = validateClient(state.form, mode, { actorId: view.actorId, employeeId: state.employeeId, baseline: state.baseline });
       var changes = mode === 'UPDATE' ? buildChanges(state.baseline, state.form, { actorId: view.actorId, employeeId: state.employeeId, mode: 'UPDATE' }) : {};
-      disabled = !!(state.busy || state.acking || errors.length || (mode === 'UPDATE' && !Object.keys(changes).length));
+      disabled = !!(state.busy || state.acking || errors.length || (mode === 'UPDATE' && !Object.keys(changes).length && !newScheduleAliases(state.baseline, state.form).length));
     } else if (state.screen === 'diff') {
       var diffChanges = state.operation === 'CREATE' ? createChanges(state.form) : buildChanges(state.baseline, state.form, { actorId: view.actorId, employeeId: state.employeeId, mode: 'UPDATE' });
-      var required = Object.keys(diffChanges).length > 0 || (state.diff && state.diff.length) || state.operation === 'CREATE';
+      var required = Object.keys(diffChanges).length > 0 || (state.diff && state.diff.length) || state.operation === 'CREATE' || newScheduleAliases(state.baseline, state.form).length > 0;
       disabled = !(reasonOk(state.reason, required) && !state.busy && !state.acking);
     }
     node.disabled = disabled;
@@ -3154,7 +3268,10 @@
     if (node.getAttribute('data-ee-query') != null) state.query = node.value;
     if (node.getAttribute('data-ee-reason') === 'code') state.reason.code = node.value;
     if (node.getAttribute('data-ee-reason') === 'note') state.reason.note = node.value;
-    if (field === '人員類別' || field === '工作地點') state.form = suggestDefaults(state.form, { refreshSystem: true });
+    if (field === '人員類別' || field === '工作地點') {
+      state.form = suggestDefaults(state.form, { refreshSystem: true });
+      if (!scheduleAliasNeeded(state.form)) state.form.scheduleAliases = '';
+    }
     if (!String((state.form && state.form['正式班別']) || '').trim()) state.form['班別確認'] = state.form['班別確認'] || '待確認';
     if (field === '人員類別' || field === '免打卡') refreshPunchForForm();
     if (node.getAttribute('data-ee-reason') === 'code' || node.getAttribute('data-ee-query') != null || field === '人員類別' || field === '工作地點' || field === '免打卡') {
