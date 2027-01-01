@@ -3026,10 +3026,13 @@ test('edit can add schedule aliases without removing existing ones', async () =>
     employeeId: 'B11401',
     rowVersion: '1',
     reason: { code: 'CORRECTION', note: '' },
-    baseline: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: ['別名甲'] },
-    form: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '別名甲\n別名丙' }
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', existingScheduleAliasesKnown: true, existingScheduleAliases: [{ alias: '別名甲', source: 'XINDIAN_PRODUCTION_CONTROL' }] },
+    form: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '別名丙' }
   });
-  assert.match(page.renderCurrent(), /別名甲/);
+  const editHtml = page.renderCurrent();
+  assert.match(editHtml, /別名甲/);
+  assert.match(editHtml, /ee-alias-existing/);
+  assert.doesNotMatch(editHtml, /<textarea[^>]*id="ee-scheduleAliases"[^>]*>別名甲/);
   assert.doesNotMatch(page.renderCurrent(), /data-ee-action="review" disabled/);
   const sent = [];
   await page.submitUpdate({
@@ -3055,6 +3058,93 @@ test('schedule alias labels are shown in zh, vi, and th', () => {
   });
   ctx.currentLang = 'ZH';
 });
+
+test('edit blocks a factory save when known aliases stay empty', async () => {
+  const page = ui();
+  const baseline = { '人員類別': '辦公室', '工作地點': '辦公室', existingScheduleAliasesKnown: true, existingScheduleAliases: [] };
+  page.reset({
+    active: true,
+    mode: 'SHADOW',
+    screen: 'edit',
+    operation: 'UPDATE',
+    employeeId: 'A11520',
+    rowVersion: '1',
+    reason: { code: 'CORRECTION', note: '' },
+    baseline: baseline,
+    form: { '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '' }
+  });
+  assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '' }, 'UPDATE', { baseline: baseline }).some(function (item) { return item.key === 'scheduleAliasRequired'; }), true);
+  const sent = [];
+  const review = await page.handleAction('review', {}, {
+    sessionToken: 'sess',
+    call: async function (name, payload) {
+      sent.push({ name: name, payload: payload });
+      return { ok: true };
+    }
+  });
+  assert.equal(review.ok, false);
+  assert.equal(sent.length, 0);
+  assert.match(page.renderCurrent(), /請填排班來源別名/);
+
+  assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '彰濱廠', scheduleAliases: '' }, 'UPDATE', {
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', existingScheduleAliasesKnown: true, existingScheduleAliases: [] }
+  }).some(function (item) { return item.key === 'scheduleAliasRequired'; }), true);
+
+  assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '' }, 'UPDATE', {
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠' }
+  }).some(function (item) { return item.field === 'scheduleAliases'; }), false);
+});
+
+test('edit shows the Chinese required message when the backend returns SCHEDULE_ALIAS_REQUIRED', async () => {
+  const page = ui();
+  page.reset({
+    active: true,
+    mode: 'SHADOW',
+    screen: 'edit',
+    operation: 'UPDATE',
+    employeeId: 'B11401',
+    rowVersion: '1',
+    reason: { code: 'CORRECTION', note: '' },
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', '姓名': '王小明' },
+    form: { '人員類別': '廠務', '工作地點': '新店廠', '姓名': '王小明改', scheduleAliases: '' }
+  });
+  const result = await page.submitUpdate({
+    sessionToken: 'sess',
+    call: async function () {
+      return { ok: false, code: 'SCHEDULE_ALIAS_REQUIRED', errors: [{ field: 'scheduleAliases', code: 'SCHEDULE_ALIAS_REQUIRED', message: 'schedule alias required' }] };
+    }
+  });
+  assert.equal(result.ok, false);
+  assert.match(page.renderCurrent(), /請填排班來源別名/);
+  assert.doesNotMatch(page.renderCurrent(), /schedule alias required/);
+});
+
+test('detail existingScheduleAliases are read from the employee detail response', async () => {
+  const page = ui();
+  page.reset({ active: true, mode: 'LIVE', screen: 'list' });
+  await page.handleAction('open', { id: 'B11520' }, {
+    sessionToken: 'sess',
+    call: async function (name) {
+      if (name === 'hrEmployeeDetail') {
+        return {
+          ok: true,
+          employee: { employeeId: 'B11520', name: '新人', work: { location: '新店廠', personType: '廠務' } },
+          existingScheduleAliases: [{ alias: '別名甲', source: 'XINDIAN_PRODUCTION_CONTROL' }]
+        };
+      }
+      if (name === 'hrEmployeeAuditList') return { ok: true, rows: [] };
+      if (name === 'hrEmployeeValidate') return { ok: true, mode: 'LIVE', fields: [], rowVersion: 'rv' };
+      return { ok: true };
+    }
+  });
+  assert.match(page.renderCurrent(), /別名甲/);
+  await page.handleAction('edit', {}, {});
+  const html = page.renderCurrent();
+  assert.match(html, /ee-alias-existing/);
+  assert.match(html, /別名甲/);
+  assert.doesNotMatch(html, /id="ee-scheduleAliases"[^>]*>別名甲/);
+});
+
 
 
 

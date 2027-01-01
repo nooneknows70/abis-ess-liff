@@ -249,6 +249,9 @@
     ['scheduleAliasesHint', '請填班表上的稱呼，可填多個，一行一個', 'Nhập tên gọi trên bảng xếp ca, có thể nhập nhiều tên, mỗi dòng một tên', 'กรอกชื่อที่ใช้ในตารางกะ กรอกได้หลายชื่อ บรรทัดละหนึ่งชื่อ', 'Enter the names used on the schedule. More than one is allowed, one per line.', true],
     ['scheduleAliasConflict', '此別名已對到其他員工，無法儲存', 'Bí danh này đã gắn với nhân viên khác, không thể lưu', 'ชื่อนี้ถูกผูกกับพนักงานคนอื่นแล้ว ไม่สามารถบันทึกได้', 'This alias is already mapped to another employee and cannot be saved', true],
     ['scheduleAliasLong', '排班來源別名不可超過 40 字', 'Bí danh không được quá 40 ký tự', 'ชื่อเรียกต้องไม่เกิน 40 ตัวอักษร', 'A schedule alias cannot be longer than 40 characters', true],
+    ['scheduleAliasRequired', '請填排班來源別名', 'Vui lòng nhập bí danh nguồn lịch làm việc', 'กรุณากรอกชื่อเรียกในตารางกะ', 'Enter a schedule source alias', true],
+    ['scheduleAliasExisting', '既有別名，不可修改或刪除', 'Bí danh hiện có, không sửa hoặc xóa', 'ชื่อที่มีอยู่แล้ว แก้ไขหรือลบไม่ได้', 'Existing aliases cannot be changed or removed', true],
+    ['scheduleAliasAdd', '新增別名', 'Thêm bí danh', 'เพิ่มชื่อเรียก', 'Add aliases', true],
     ['shiftSystemDefaultReason', '系統預設白班', 'Ca ngày mặc định của hệ thống', 'กะกลางวันเริ่มต้นของระบบ', 'System default day shift', true],
     ['shiftCurrentOnly', '（目前值，不在建議清單）', '(giá trị hiện tại, không có trong danh sách đề xuất)', '(ค่าปัจจุบัน ไม่อยู่ในรายการแนะนำ)', '(current value, not in the suggested list)', true],
     ['shiftOther', '其他班別', 'Ca khác', 'กะอื่น', 'Other shift', true],
@@ -477,7 +480,7 @@
     VALUE_NOT_ALLOWED: 'valueNotAllowed',
     SHIFT_INVALID: 'shiftInvalid',
     SCHEDULE_ALIAS_CONFLICT: 'scheduleAliasConflict',
-    SCHEDULE_ALIAS_REQUIRED: 'required',
+    SCHEDULE_ALIAS_REQUIRED: 'scheduleAliasRequired',
     DEPT_UNKNOWN: 'newDeptHint',
     HIRE_DATE_LOCKED_PERIOD: 'hireRecalcNote',
     ATTENDANCE_FLAGS_INCONSISTENT: 'flagMismatch',
@@ -1240,11 +1243,43 @@
     return parseScheduleAliases(value).join('\n');
   }
 
+  function existingAliasRows(source) {
+    var raw = source && source.existingScheduleAliases;
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    raw.forEach(function (item) {
+      var alias = '';
+      if (item && typeof item === 'object') alias = String(item.alias == null ? '' : item.alias).replace(/\s+/g, '');
+      else alias = String(item == null ? '' : item).replace(/\s+/g, '');
+      if (!alias) return;
+      if (out.some(function (row) { return row.alias === alias; })) return;
+      out.push({ alias: alias, source: item && typeof item === 'object' ? String(item.source || '') : '' });
+    });
+    return out;
+  }
+
+  function existingAliasesKnown(source) {
+    return !!(source && source.existingScheduleAliasesKnown);
+  }
+
+  function existingAliasNames(source) {
+    if (existingAliasesKnown(source)) return existingAliasRows(source).map(function (row) { return row.alias; });
+    return parseScheduleAliases(source && source.scheduleAliases);
+  }
+
   function newScheduleAliases(baseline, values) {
-    var before = parseScheduleAliases(baseline && baseline.scheduleAliases);
+    var before = existingAliasNames(baseline);
     return parseScheduleAliases(values && values.scheduleAliases).filter(function (item) {
       return before.indexOf(item) < 0;
     });
+  }
+
+  function scheduleAliasCount(baseline, values) {
+    return existingAliasNames(baseline).length + newScheduleAliases(baseline, values).length;
+  }
+
+  function editAliasRequired(values, baseline) {
+    return scheduleAliasNeeded(values) && existingAliasesKnown(baseline) && scheduleAliasCount(baseline, values) === 0;
   }
 
   function fieldErrorText(error) {
@@ -1264,6 +1299,7 @@
     for (var i = 0; i < list.length; i += 1) {
       var item = list[i];
       if (!item) continue;
+      if (item.code === 'SCHEDULE_ALIAS_REQUIRED') return t('scheduleAliasRequired');
       if (item.field === 'scheduleAliases' || item.code === 'SCHEDULE_ALIAS_CONFLICT') {
         var message = String(item.message || res.message || '').trim();
         if (message) return message;
@@ -1297,6 +1333,7 @@
     if (mode === 'UPDATE') {
       if (scheduleAliasNeeded(data) && parseScheduleAliases(data.scheduleAliases).some(function (item) { return item.length > 40; })) miss('scheduleAliases', 'scheduleAliasLong');
       var base = (ctx && ctx.baseline) || {};
+      if (editAliasRequired(data, base)) miss('scheduleAliases', 'scheduleAliasRequired');
       if (String(base['打卡號'] || '').trim() && String(data['打卡號'] || '').trim() !== String(base['打卡號']).trim()) {
         miss('打卡號', 'lockedPunch');
       }
@@ -1565,6 +1602,7 @@
 
   function errorKey(res, operation) {
     var code = '';
+    if (res && res.code === 'SCHEDULE_ALIAS_REQUIRED') return 'scheduleAliasRequired';
     if (res && res.code) code = res.code;
     else if (res && res.errors && res.errors[0]) code = res.errors[0].code || '';
     var key = ERROR_KEYS[code] || 'genericFail';
@@ -1579,6 +1617,10 @@
     var list = res && res.errors || [];
     list.forEach(function (item) {
       if (!item || !item.field) return;
+      if (item.code === 'SCHEDULE_ALIAS_REQUIRED') {
+        out[item.field || 'scheduleAliases'] = 'scheduleAliasRequired';
+        return;
+      }
       if ((item.field === 'scheduleAliases' || item.code === 'SCHEDULE_ALIAS_CONFLICT') && String(item.message || '').trim()) {
         out[item.field || 'scheduleAliases'] = String(item.message).trim();
         return;
@@ -1829,6 +1871,8 @@
       '.ee-back{width:48px;background:transparent;color:var(--ee-ink);border:0;font-size:28px}',
       '.ee-search input,.ee input,.ee select,.ee textarea{width:100%;max-width:100%;min-width:0;min-height:48px;padding:12px 14px;border:1px solid var(--ee-border);border-radius:12px;background:#fff;color:var(--ee-text);font-size:16px}',
       '.ee textarea{min-height:48px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}',
+      '.ee-alias-existing{margin:0 0 8px;padding:0;list-style:none;max-width:100%}',
+      '.ee-alias-existing li{margin:0 0 6px;padding:10px 12px;border:1px solid var(--ee-border);border-radius:12px;background:#f7f8fa;white-space:normal;overflow-wrap:anywhere;word-break:break-word}',
       '.ee textarea.ee-note{min-height:96px}',
       '.ee-chips,.ee-letters{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;max-width:100%;min-width:0;position:sticky;top:0;z-index:2;padding:8px 0;background:var(--ee-page)}',
       '.ee-letters{position:static}',
@@ -1978,8 +2022,9 @@
           return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(t('shiftUnspecified')) + '</b></div>';
         }
         if (key === 'scheduleAliases') {
-          if (!parseScheduleAliases(value).length) return '';
-          return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(fieldShown(key, value)) + '</b></div>';
+          var detailAliases = existingAliasesKnown(fields) ? existingAliasNames(fields) : parseScheduleAliases(value);
+          if (!detailAliases.length) return '';
+          return '<div class="ee-pair"><span class="ee-label">' + esc(label(key)) + '</span><b class="ee-value">' + esc(detailAliases.join('、')) + '</b></div>';
         }
         if (value == null || String(value).trim() === '') return '';
         var shown = fieldShown(key, value);
@@ -2049,7 +2094,8 @@
     if (value == null) value = '';
     var described = 'ee-note-' + field.key;
     var error = view.fieldErrors && view.fieldErrors[field.key];
-    var required = view.formMode === 'CREATE' && (field.create === 'required' || (field.key === 'scheduleAliases' && scheduleAliasNeeded(view.form || {})));
+    var required = (view.formMode === 'CREATE' && (field.create === 'required' || (field.key === 'scheduleAliases' && scheduleAliasNeeded(view.form || {})))) ||
+      (view.formMode === 'UPDATE' && field.key === 'scheduleAliases' && editAliasRequired(view.form || {}, view.baseline || {}));
     var html = '<div class="ee-field' + (field.key === '姓名' || field.type === 'date' ? ' ee-wide' : '') + '"><label for="ee-' + esc(field.key) + '">' + esc(label(field.key));
     if (required) html += '<span class="ee-req" aria-label="' + esc(t('requiredMark')) + '">*</span>';
     html += '</label>';
@@ -2102,7 +2148,17 @@
         if (field.key === '正式班別') html += shiftSelectNote(value, list.some(function (item) { return item.currentOnly && String(item.value) === String(value); }));
       } else {
         var type = field.type === 'date' ? 'date' : 'text';
-        if (field.key === '姓名' || field.key === '部門' || field.key === 'scheduleAliases') {
+        if (field.key === 'scheduleAliases' && view.formMode === 'UPDATE') {
+          var existingRows = existingAliasesKnown(view.baseline) ? existingAliasRows(view.baseline) : [];
+          if (existingRows.length) {
+            html += '<ul class="ee-alias-existing">';
+            existingRows.forEach(function (row) {
+              html += '<li>' + esc(row.alias) + '</li>';
+            });
+            html += '</ul><p class="ee-hint">' + esc(t('scheduleAliasExisting')) + '</p>';
+          }
+          html += '<textarea class="ee-grow" id="ee-scheduleAliases" data-ee-field="scheduleAliases" rows="1" autocomplete="off" aria-label="' + esc(t('scheduleAliasAdd')) + '" aria-describedby="' + described + '">' + esc(scheduleAliasText(value)) + '</textarea>';
+        } else if (field.key === '姓名' || field.key === '部門' || field.key === 'scheduleAliases') {
           html += '<textarea class="ee-grow" id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" rows="1" autocomplete="off" aria-describedby="' + described + '">' + esc(field.key === 'scheduleAliases' ? scheduleAliasText(value) : value) + '</textarea>';
         } else {
           html += '<input id="ee-' + esc(field.key) + '" data-ee-field="' + esc(field.key) + '" type="' + type + '" autocomplete="off" value="' + esc(value) + '" aria-describedby="' + described + '">';
@@ -2227,7 +2283,7 @@
         rows.push({ field: key, before: '', after: changes[key] });
       });
     }
-    var aliasBefore = parseScheduleAliases((view.baseline || {}).scheduleAliases);
+    var aliasBefore = creating ? [] : existingAliasNames(view.baseline);
     var aliasAfter = creating ? parseScheduleAliases((view.form || {}).scheduleAliases) : aliasBefore.concat(newScheduleAliases(view.baseline, view.form));
     if ((creating && aliasAfter.length) || (!creating && newScheduleAliases(view.baseline, view.form).length)) {
       if (!rows.some(function (row) { return row && row.field === 'scheduleAliases'; })) {
@@ -2478,10 +2534,21 @@
     return state.requestId;
   }
 
+  function rememberExistingAliases(fields, res, employee) {
+    var holder = null;
+    if (res && Object.prototype.hasOwnProperty.call(res, 'existingScheduleAliases')) holder = res;
+    else if (employee && Object.prototype.hasOwnProperty.call(employee, 'existingScheduleAliases')) holder = employee;
+    else if (fields && Object.prototype.hasOwnProperty.call(fields, 'existingScheduleAliases')) holder = fields;
+    if (!holder) return fields;
+    fields.existingScheduleAliasesKnown = true;
+    fields.existingScheduleAliases = existingAliasRows({ existingScheduleAliases: holder.existingScheduleAliases });
+    return fields;
+  }
+
   function flatDetail(res) {
     if (!res) return { fields: {}, rowVersion: '' };
     if (res.fields && typeof res.fields === 'object' && !res.employee && !res.work && !res.workflow) {
-      return { fields: Object.assign({}, res.fields), rowVersion: res.rowVersion || '' };
+      return { fields: rememberExistingAliases(Object.assign({}, res.fields), res, res.fields), rowVersion: res.rowVersion || '' };
     }
     var employee = res.employee || res;
     function group(name) {
@@ -2528,8 +2595,10 @@
     put('組織設定確認', organization.organizationConfirmed || organization.orgConfirmed || workflow.organizationConfirmed || workflow.orgConfirmed);
     put('特休制度', employment.annualPolicy || work.annualPolicy || employment['特休制度']);
     put('簽核路由群組', organization.routeGroup || workflow.routeGroup || work.routeGroup);
+    rememberExistingAliases(fields, res, employee);
     var aliases = res.scheduleAliases || employee.scheduleAliases || work.scheduleAliases;
     if (aliases) fields.scheduleAliases = parseScheduleAliases(aliases);
+    else if (existingAliasesKnown(fields)) fields.scheduleAliases = existingAliasNames(fields);
     put('最終需代理人', organization.needsProxy != null ? organization.needsProxy : workflow.needsProxy);
     put('代理候選優先規則', organization.proxyPriority || workflow.proxyPriority);
     put('代理人指定方式', organization.proxyMode || workflow.proxyMode);
@@ -2628,6 +2697,7 @@
     state.rowVersion = flat.rowVersion || '';
     state.baseline = Object.assign({}, flat.fields);
     state.form = Object.assign({}, flat.fields);
+    state.form.scheduleAliases = '';
     try {
       var audit = await rpc('hrEmployeeAuditList', { sessionToken: readSession(deps), employeeId: id, limit: 20 }, deps);
       state.audit = audit && (audit.rows || audit.items) || [];
@@ -2858,6 +2928,13 @@
     if (state.busy) return { ok: false, pending: true };
     var ctx = { actorId: state.actorId || readActor(), employeeId: state.employeeId, mode: 'UPDATE', baseline: state.baseline };
     var changes = buildChanges(state.baseline, state.form, ctx);
+    var updateErrors = validateClient(state.form, 'UPDATE', ctx);
+    if (updateErrors.length) {
+      state.fieldErrors = {};
+      updateErrors.forEach(function (item) { state.fieldErrors[item.field] = item.key; });
+      state.errorKey = updateErrors[0].key;
+      return { ok: false };
+    }
     if (!Object.keys(changes).length && !newScheduleAliases(state.baseline, state.form).length) {
       state.errorKey = 'noChanges';
       return { ok: false, empty: true };
@@ -3077,6 +3154,7 @@
       state.screen = 'edit';
       state.operation = 'UPDATE';
       state.form = Object.assign({}, state.baseline);
+      state.form.scheduleAliases = '';
       state.reason = { code: '', note: '' };
       state.errorKey = '';
       state.errorText = '';
