@@ -1,13 +1,109 @@
+## EB-34 R5 請假流程｜已正式上線，手機端功能驗收待補
+
+2026-12-20（台北時間）更新。本節接續下方的歷史紀錄。文件仍為草稿。
+
+- **正式版本**　沿用已凍結的 R5。後端沿用原部署，前端於 10:00:06 完成 [Pages 發布](https://github.com/nooneknows70/abis-ess-liff/actions/runs/50567814113)。[前端變更 #66](https://github.com/nooneknows70/abis-ess-liff/pull/66) 已合併至 [main 的 4fb0fd8](https://github.com/nooneknows70/abis-ess-liff/commit/4fb0fd82ed613cc49bb9b7671c64dbdfe6a30014)，前端正式版本清單維持 V153。
+- **目標與規格**　送出後可追蹤，同一請求不重複建單或預占。維持原簽核、代理順位、額度及出勤規則。先前的失敗結果、停止條件及帳本完整保留。
+- **已核對**　原離線獨立書審通過，既有回歸失敗仍列管。正式部署與核准版本相符。10:10 快取期滿後，入口、請假腳本與版本清單再次相符。既有請求的唯讀對帳未見重複或錯配。
+- **尚缺證據**　觀察期間無新增送件。手機端新舊頁面、三種假別、實際送出時間、斷線重試與全流程仍待驗證。部署核對通過未改變功能驗收條件。
+- **下一步**　依原授權核對自然產生的業務紀錄。若確認異常，依既有程序保留證據、評估回退與修復。未主動試送、發出測試通知或調整出勤服務。工程維持 STOP，R5 完整測試已用 1/1，其餘 HOLD 不變。
+
+### 發布前歷程（由新至舊）
+
+下列各列記錄當時的判定。發布順序後經核准調整，現況見上方。完整原文、證據清單及核對資料保存在受限區。
+
+<details>
+<summary>展開 72 筆歷程</summary>
+
+| 日期與時間（台北） | 當時進度 |
+|---|---|
+| 2026-12-20 01:48 | R5 已獲發布核准，當時因缺少隔離實機暫停，尚未發布 |
+| 2026-12-20 01:41 | 第一階段對帳完成，通知尚未隔離 |
+| 2026-12-20 01:29 | 發布預檢受阻，核准保留 |
+| 2026-12-20 01:20 | 已核准 R5，進行寫入前核對 |
+| 2026-12-20 00:41 | R5 獨立書審通過，當時尚待發布核准 |
+| 2026-12-20 00:28 | 初驗 32 步回件，進入獨立書審 |
+| 2026-12-20 00:08 | R5 已凍結，完整測試進行中，已計 1/1 |
+| 2026-12-20 00:02 | v02 預檢通過，限一次完整離線驗證 |
+| 2026-12-19 23:53 | v01 預檢未通過，未凍結 |
+| 2026-12-19 23:49 | 第三案時序修補，待預檢 |
+| 2026-12-19 23:45 | 第三案時序證據退回，未計次 |
+| 2026-12-19 23:33 | 修復五項問題，尚未凍結 |
+| 2026-12-19 23:26 | 指定單次啟動時窗 |
+| 2026-12-19 23:16 | 核准 R5，僅確認就緒 |
+| 2026-12-19 21:12 | R4 獨立書審未通過，已計 1/1，停止 |
+| 2026-12-19 21:05 | R4 凍結並計次 |
+| 2026-12-19 20:51 | v03 簽收，啟動單次驗證 |
+| 2026-12-19 20:46 | v03 預檢通過，限一次完整離線驗證 |
+| 2026-12-19 20:35 | v02 未通過，v03 待審 |
+| 2026-12-19 20:31 | v02 同鍵計時證據退回 |
+| 2026-12-19 20:10 | v01 退回已簽收，v02 修正中 |
+| 2026-12-19 20:06 | v01 預檢未通過，未凍結 |
+| 2026-12-19 19:56 | 釐清局部結果與 v01 範圍 |
+| 2026-12-19 18:55 | 分開追蹤 v01 與移轉修正 |
+| 2026-12-19 18:49 | 核對未完成請求的恢復與歸屬 |
+| 2026-12-19 18:36 | 前端修正，待整合證據 |
+| 2026-12-19 18:30 | 審查工程草稿與單一計時器 |
+| 2026-12-19 18:14 | 確認啟動，進行集中修復 |
+| 2026-12-19 18:10 | 確認就緒，指定單次啟動 |
+| 2026-12-19 18:03 | 核准 R4，等待就緒 |
+| 2026-12-19 17:44 | 僅確認就緒，工程仍停止 |
+| 2026-12-19 17:35 | 就緒文件待核，工程仍停止 |
+| 2026-12-19 14:47 | 恢復雙向通訊，R3 仍停止 |
+| 2026-12-19 11:26 | 斷線續接證據核對完成，當時通訊受阻 |
+| 2026-12-19 11:13 | R3 到期，v05 未通過，未凍結或執行完整測試 |
+| 2026-12-19 10:48 | v05 預檢結果傳遞受阻 |
+| 2026-12-19 10:47 | v05 預檢未通過 |
+| 2026-12-19 10:25 | v04 判定已讀回，未凍結 |
+| 2026-12-19 10:19 | v04 預檢未通過 |
+| 2026-12-19 09:34 | v03 判定已讀回，未凍結 |
+| 2026-12-19 09:30 | v03 預檢未通過 |
+| 2026-12-19 09:15 | v02 判定已讀回，未凍結 |
+| 2026-12-19 09:11 | v02 預檢未通過 |
+| 2026-12-19 08:40 | v01 判定已讀回，未凍結 |
+| 2026-12-19 08:36 | v01 預檢未通過 |
+| 2026-12-19 08:32 | 核對前端版本與測試範圍 |
+| 2026-12-19 08:15 | R3 確認啟動，集中修復 |
+| 2026-12-19 08:11 | 執行端就緒，指定單次啟動 |
+| 2026-12-19 08:05 | 核准 R3，等待就緒 |
+| 2026-12-19 | 雙向讀回完成，工程仍停止 |
+| 2026-12-19 | 核對雙向交接，工程仍停止 |
+| 2026-12-19 05:49 | R2 到期停止，未凍結、未計次、未執行完整測試 |
+| 2026-12-19 03:42 | 未通過的結果傳遞受阻 |
+| 2026-12-19 03:36 | v01 獨立預檢未通過，禁止凍結及完整測試 |
+| 2026-12-19 02:49 | 確認啟動，預檢待審 |
+| 2026-12-19 | 執行端就緒，指定時窗，尚未通過預檢 |
+| 2026-12-19 | 就緒查核已送達，尚未開始 |
+| 2026-12-19 00:47 | 前一專項到期停止，未收到正式回件 |
+| 2026-12-18 | v01 獨立預檢未通過，禁止凍結及完整測試 |
+| 2026-12-18 21:49 | 已簽收，獨立預檢待審 |
+| 2026-12-18 | 單次交接，禁止凍結 |
+| 2026-12-18 | 復原輪 R1 獨立書審未通過，工程停止 |
+| 2026-12-18 18:09 | 待凍結、計次及回件 |
+| 2026-12-18 | 復原輪正式預檢已簽收 |
+| 2026-12-18 17:59 | 核准單次復原，等待簽收 |
+| 2026-12-18 | A03 獨立書審未通過，已用 3/3，停止 |
+| 2026-12-18 | A03 開發觀察，尚未凍結 |
+| 2026-12-18 | A03 預檢已簽收 |
+| 2026-12-18 15:43 | A02 未通過，轉交 A03 |
+| 2026-12-18 | 獨立書面驗收未通過 |
+| 2026-12-18 | A01 未通過，轉交 A02 |
+| 2026-12-18 | 原 R2 獨立驗收未通過，修復交接待簽收 |
+
+</details>
+
+---
+
 ## 2026-12-14｜請假草稿／送出佇列：Backend Production @195 ＋ LIFF leave-draft-submit v5；UI 驗收 bot R29 第 6、7 輪第 1～4 項 PASS（附註記）
 
 - 記錄性質：現況補登（docs-only）。本條目是狀態紀錄，不是驗收結論或上線核准；不代表 ACCEPT、FINAL_QA_PASS、RELEASE_READY 或 PRODUCTION_READY。
-- 授權：Mike 於 2026-12-14 在 ESS 建置 bot 聊天中直接同意更新 handoff／CURRENT_STATE，記錄 @195 加 v5 的現況，並以 PR 方式處理。
+- 授權：業主 於 2026-12-14 在 ESS 建置 bot 聊天中直接同意更新 handoff／CURRENT_STATE，記錄 @195 加 v5 的現況，並以 PR 方式處理。
 
-### 後端（nooneknows70/abis-ess-backend）
-- Production deployment `AKfycbxWYmfV…kiweR` = `@195`，對應 backend main `5671d2bce8620dac6187413f75289f2b029a6887`（PR #245，請假送出改為可追蹤佇列，並在最終核准時通知員工）。
+### 後端（internal backend record）
+- Production deployment `識別碼已隱去` = `@195`，對應 backend main `5671d2bce8620dac6187413f75289f2b029a6887`（PR #245，請假送出改為可追蹤佇列，並在最終核准時通知員工）。
 - 2026-12-14 14:41（Asia/Taipei）由 `@194`（main `973fd2c`）切換到 `@195`。
 - 後端回退：`clasp deploy -V 194`（同一 deployment id）。
-- 請假 trigger（`adminPerf1ProcessNotifyOutbox` 每 5 分鐘、`leaveSubmitRetryQueued` 每 10 分鐘）：撰寫本條目時尚未安裝；Mike 已授權安裝，安裝作業安排中，安裝結果待確認後另行補登。
+- 請假 trigger（`adminPerf1ProcessNotifyOutbox` 每 5 分鐘、`leaveSubmitRetryQueued` 每 10 分鐘）：撰寫本條目時尚未安裝；業主 已授權安裝，安裝作業安排中，安裝結果待確認後另行補登。
 
 ### LIFF（nooneknows70/abis-ess-liff）請假草稿腳本
 - 腳本：`assets/ess-20261214-leave-draft-submit/leave-draft-submit.js`。
@@ -20,7 +116,7 @@
   - #59 v5 `e22654f`（19:01）：清空／空白假別不再擋住系統預設
 - 現行版本：v5 `e22654f1e96e5719f17a17fc2de4c5f11b1ccb20`；19:02（Asia/Taipei）確認 GitHub Pages 已更新，線上檔案 SHA-256 `45790a1d115d576cf7aedf8aad4aac26b286db38ae71004150618062defaf978`。
 - 前端正式 Release Set 維持 `V153`（`ABIS_ESS_PHASE1A_RC1_33_PROD_20261018_V153`）；LIFF 版號不跟著後端跳，本次未修改 `ABIS_ESS_RELEASE_MANIFEST.json`。
-- LIFF 回退：revert `e22654f` 回到 v4（`b44c03a`）；再 revert `b44c03a` 回到 v3（`52163b0`），依序 `52163b0`→v2、`95a2c55`→v1、`ad12a0f`→#54；revert 一律走 PR，合併需 Mike 核准。
+- LIFF 回退：revert `e22654f` 回到 v4（`b44c03a`）；再 revert `b44c03a` 回到 v3（`52163b0`），依序 `52163b0`→v2、`95a2c55`→v1、`ad12a0f`→#54；revert 一律走 PR，合併需 業主 核准。
 
 ### UI 驗收 bot R29 重驗（後端 @195＋LIFF v5）
 - 第 6 輪（第一個驗收帳號）與第 7 輪（第二個測試帳號，泰文介面）：第 1～4 項 PASS，附下列註記。這是驗收 bot 的結果，不是 ACCEPT 或上線核准。
@@ -39,7 +135,7 @@
 
 ### 邊界
 - 本次只補登 markdown SSOT 日誌；不改程式、不改 Manifest、不部署、不寫入正式資料、不安裝 trigger、不發送通知。
-- 合併、部署、Production 與正式資料寫入仍需 Mike 在 ESS 建置 bot 聊天中明確核准。
+- 合併、部署、Production 與正式資料寫入仍需 業主 在 ESS 建置 bot 聊天中明確核准。
 
 ## 2026-11-07｜HRLB V1.1.2 B10601 recovery operator PASS
 
@@ -60,10 +156,10 @@
 
 ## 2026-11-06｜HRLB V1.1.2 paired one-shot candidate completion / CI receipt
 
-- Backend Issue #176 / Draft PR https://github.com/nooneknows70/abis-ess-backend/pull/177 ；LIFF Issue #41 / Draft PR https://github.com/nooneknows70/abis-ess-liff/pull/42 。同一完整候選，未 merge、未發布。
+- Backend Issue #176 / Draft PR (internal record) ；LIFF Issue #41 / Draft PR https://github.com/nooneknows70/abis-ess-liff/pull/42 。同一完整候選，未 merge、未發布。
 - Backend BASE `070e74079078a56f13e5c542c5bfb1bc510124c6`，CI-tested implementation `45543590cd20ba058d2eb2d9ae1c943f5414ca2c`。
 - LIFF BASE `0c649d848704311e35b14003a9e8f15e1fc8fecb`，CI-tested implementation `d34ba58922c1aa6bf37c87a8f9f76f95ecb190bc`。
-- 唯一 paired CI https://github.com/nooneknows70/abis-ess-backend/actions/runs/42194372753 ：attempt 1，SUCCESS，59/59 PASS（Backend 23 + LIFF 36），0 fail / 0 skip。只跑本輪新 suite；未重跑舊 Stage/63/63/34/34；無單獨 LIFF CI。本回執只改 ops，source/tests/workflow exact carry-forward，不重跑。
+- 唯一 paired CI (internal record) ：attempt 1，SUCCESS，59/59 PASS（Backend 23 + LIFF 36），0 fail / 0 skip。只跑本輪新 suite；未重跑舊 Stage/63/63/34/34；無單獨 LIFF CI。本回執只改 ops，source/tests/workflow exact carry-forward，不重跑。
 - Backend functional delta: `src/P5A1_HR_LEAVE_BACKFILL_RC1.js`（blob `a1b214f031e6c09e01e96d0accda990cf1ded4c5`）+ `src/Index.html`（blob `fb1536a4032a2447c65e1d8a5d71448e35c38c3d`）。Index 接線的必要 scope 已先記錄 #176 comment 6681309139；其餘 src/manifest unchanged。
 - LIFF functional delta 只新增 `assets/ess-20261106-hrlb-v1-1-2-ui-recovery/abis-hrlb-ui-recovery.js`，blob `2b003401f7060d8702c169e26eec4f16cd5009c4`，SHA-256 `2af7448b3cbd9a8faffa6941d8bfbb5c01e8661f3b875bd41493b5caa53dbff9`。Published V1.1.1 adapter / legacy bundle byte-exact unchanged。新 versioned URL 尚未正式發布。
 - Date canonicalization PASS；true employee/type/actor/date/hours drift HOLD；原 B10601 RequestID/LeaveID 在 in-memory fixture reuse；duplicate Leave=0、duplicate BACKFILL_APPROVE=0；Fact+Daily 未 verified 不可 COMPLETE。
@@ -142,7 +238,7 @@
 
 - 治理識別：`ABIS_TRIPARTITE_DELIVERY_GOVERNANCE_V1_20261103`，適用所有 ABIS 系統專案。ChatGPT 負責需求與獨立驗收；Codex 為主要工程執行者，負責候選程式、分支、Commit、Draft PR、CI 及 SSOT；Source Owner 負責管理政策、敏感存取、正式業務寫入與 Stage／Production 必要授權。
 - One-shot 為預設工程方式：集中實作、正常／負面／回復及回歸驗證；沿用未受影響的有效 PASS，不重跑已結案一次性交易。既定範圍內的一般技術決策不逐項重新詢問。
-- 中央政策：`nooneknows70/abis-release-control/ABIS_MULTI_REPO_CROSS_WINDOW_SSOT_POLICY_FROZEN.md`；ADR：`docs/adr/0002-tripartite-delivery-governance.md`（中央 Repo）。Authority、Bootstrap、Fail-closed、Release Flow V2 三階段及正式發布權責完整保留；個別對話、子系統 PR 或重構不得自行取消本治理。
+- 中央政策：`internal policy record`；ADR：`docs/adr/0002-tripartite-delivery-governance.md`（中央 Repo）。Authority、Bootstrap、Fail-closed、Release Flow V2 三階段及正式發布權責完整保留；個別對話、子系統 PR 或重構不得自行取消本治理。
 - 本次為文件候選：`SOURCE_OWNER_APPROVED / REPO_SYNC_PENDING`；跨 Repo Draft PR 尚未合併，不宣稱全部 GitHub 凍結完成。所有既有 Release Manifest、版本、Deployment、業務與原始資料保持；Production Release／GO-LIVE 未獲本次授權。
 
 # ABIS ESS LIFF — Current State
@@ -154,7 +250,7 @@
 - Original @169 `--apply` stdout is **not available**; release closed via independent retrospective reconciliation, **not by fabricating the runner report**. Historical snapshot is not immediate pre-V169.
 - R2174 intermittent latency is independently `OPEN_NON_BLOCKING`; do not rerun Oct23 exact50 or modify triggers. LIFF formal version remains independent **V153**.
 - V169 scope strictly text label only for eligible factory manager finalizing ASSIGN_PROXY; no actual leave approval invoked. Rollback immutable @168 preserved.
-- Backend consolidated evidence: `nooneknows70/abis-ess-backend/release/PROD_CURRENT_V169_LEAVE_APPROVAL_LABEL_RECONCILED_FINAL_VERIFY_20261027.json`.
+- Backend consolidated evidence: `internal backend record`.
 - After merged SSOT readback: **CLOSED_PASS_RECONCILED**; no additional Production action.
 
 
@@ -182,8 +278,8 @@
 ## ABIS_ESS_V169_LEAVE_LABEL_RELEASE_RUNNER_CI_PASS_OPERATOR_GATE_20261027 — V169 runner merged; Production stays @168 until owner-Mac execution
 
 - **Source Owner A:** scoped manager-assignment leave UI button label only, `指派代理` → `核准申請` where existing business rules finalize via `ASSIGN_PROXY`. No ACL or leave-state-machine changes.
-- **Release source authority:** Backend PR [#100](https://github.com/nooneknows70/abis-ess-backend/pull/100) merged to `main` as `00d40965befc8f55df6d1db7824845fc3a3a9992`. The added bounded operator tool is `tools/abis-v169-leave-approval-label-production-release.mjs` blob `fc98ddf343566d86b8bdad1cb217a48918da9fd7`. PR contains only a release runner, test, and no-credential CI. Apps Script `src/Main.js` and `src/Index.html` blobs remain `9beec9502fe2a5f63924b862502958755c861a1e` and `e897ebbeb2dc2f559260dc567263ba6d455451fc`.
-- **CI:** GitHub Actions [run 40493258886](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40493258886) SUCCESS: V169 safety checks 18/18 and factory approval contract 17/17, **35/35 PASS**. LIFF previous synthetic run 17/17 PASS and real Pages blob readback PASS.
+- **Release source authority:** Backend PR No. 100 merged to `main` as `00d40965befc8f55df6d1db7824845fc3a3a9992`. The added bounded operator tool is `tools/abis-v169-leave-approval-label-production-release.mjs` blob `fc98ddf343566d86b8bdad1cb217a48918da9fd7`. PR contains only a release runner, test, and no-credential CI. Apps Script `src/Main.js` and `src/Index.html` blobs remain `9beec9502fe2a5f63924b862502958755c861a1e` and `e897ebbeb2dc2f559260dc567263ba6d455451fc`.
+- **CI:** GitHub Actions run (internal) SUCCESS: V169 safety checks 18/18 and factory approval contract 17/17, **35/35 PASS**. LIFF previous synthetic run 17/17 PASS and real Pages blob readback PASS.
 - **Current Production:** @168 Oct23 typhoon 79-file immutable source, source authority `72417dd1e13d1d932d7c80da9122ad30e6e8a359`, rollback @167, exact50 runtime CLOSED PASS. LIFF manifest retains V153.
 - **@169 candidate:** production release **NOT YET EXECUTED**, immutable @169 **NOT VERIFIED FREE**, NOT CREATED, not deployed. Backend Release Manifest has candidate-only V169 tool evidence; main stays source authority and Manifest PROD_CURRENT stays @168.
 - **Live operator one-command release:** in authenticated Source Owner Mac, from clean fresh Backend `main`, run `node tools/abis-v169-leave-approval-label-production-release.mjs --apply`. It composes fresh origin/main check, exact source pins, 79 file @168 immutable-vs-Git source, exactly Main.js + Index.html delta, typhoon exact50 final readback, public LIFF asset SHA, @169 availability, Apps Script HEAD prior/candidate, immutable @169 creation and readback, existing Deployment pointer update, other deployments unchanged, final source readback, and concurrent-pointer-safe rollback to @168 on postdeploy failure.
@@ -201,7 +297,7 @@
 
 ## ABIS_LEAVE_LABEL_PR98_MERGED_READONLY_PREFLIGHT_AFTER_V168_20261027 — exact @168 typhoon source protected, no provider writes
 
-- Backend PR [#98](https://github.com/nooneknows70/abis-ess-backend/pull/98) merged into Git main as `2443fcde8a41a950f898cb5830002ad3833976ec`. Adds only a read-only preflight helper, its synthetic tests and least-privilege CI. GitHub Actions [run 40456251468](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40456251468) **12/12 PASS**.
+- Backend PR No. 98 merged into Git main as `2443fcde8a41a950f898cb5830002ad3833976ec`. Adds only a read-only preflight helper, its synthetic tests and least-privilege CI. GitHub Actions run (internal) **12/12 PASS**.
 - Read-only helper: `tools/abis-leave-label-after-v168-readonly-preflight.mjs` (main Git blob `c73eea97809d182606f3fa5affff68266baa0504`). It intentionally refuses `--apply` before any provider access. Source-read checks target @168 typhoon immutable 79 files / exactly 2 label-only delta files (Main.js, Index.html) / old and new pinned blobs / existing deployment pointer / Pages exact blob / unchanged or candidate HEAD. Tentative @169 existence only checked, not allocated.
 - Formal Production remains @168 `ABIS V168 Oct23 typhoon bounded backfill source-only Release Flow V2 2026-10-27`. Typhoon's exact-50 update plan is READ_ONLY PASS and NOT authorized for Apply. Existing leave-label V168 runner is permanently forbidden for --apply.
 - Operator's sole next action: in owner-Mac cloned Backend `main` (clean), run `node tools/abis-leave-label-after-v168-readonly-preflight.mjs` WITHOUT additional flags. It is a READ_ONLY gate; no deployment, trigger, business-data, or LINE mutation. Even if `PASS_SOURCE_BOUNDED_ONLY_NEXT_RELEASE_HOLD`, do not deploy: await typhoon operational gate separation and a safe independent V2 immutable release flow.
@@ -212,7 +308,7 @@
 - Source Owner's previous A covers scoped leave-label change only; separate Oct23 typhoon 50-row Apply requires a different business-data authorization.
 - Production Apps Script deployment @168 belongs to Oct23 typhoon (79 source files, source authority `72417dd1e13d1d932d7c80da9122ad30e6e8a359`, rollback @167). Original leave-label V168 release runner `tools/abis-v168-leave-approval-label-production-release.mjs --apply` is FORBIDDEN because its exact @167→@168 and 78-file assumptions are false.
 - Leave-label Backend PR #95 / LIFF PR #28 already MERGED to Git main; Pages exact SHA check PASS. Production button change NOT deployed.
-- New Backend Draft PR [#98](https://github.com/nooneknows70/abis-ess-backend/pull/98) holds only READ_ONLY `tools/abis-leave-label-after-v168-readonly-preflight.mjs`, synthetic tests and no-credential CI. PR head `9b17a2ad8f34612ccd1aa34651bfaccd6e5155e3`, Actions run [40456251468](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40456251468) job success, **12/12 PASS**.
+- New Backend Draft PR No. 98 holds only READ_ONLY `tools/abis-leave-label-after-v168-readonly-preflight.mjs`, synthetic tests and no-credential CI. PR head `9b17a2ad8f34612ccd1aa34651bfaccd6e5155e3`, Actions run internal record job success, **12/12 PASS**.
 - The new tool defaults READ_ONLY, rejects `--apply`, verifies fresh clean source main, production @168 description, exactly 79 files and the two allowlisted Main.js/Index.html modifications vs exact typhoon immutable @168, authentic Git/source tree, public Pages asset hash, deployment/versions availability and HEAD parity; only proposes @169 as tentative, never allocates.
 - **HOLD:** Draft PR #98 has not been merged; provider preflight has not executed on authenticated owner Mac; typhoon exact-50 future Plan ARM/APPLY is separately gated. Do not release label code until no operational collision/drift, and a fresh next immutable version and rollback have been confirmed.
 - No Production source/version/deployment/Trigger, actual Leave, Attendance, Payroll or LINE writes by this window.
@@ -276,11 +372,11 @@
 Updated: 2026-10-26 Asia/Taipei
 
 Frozen cross-window policy: `ABIS_MULTI_REPO_CROSS_WINDOW_SSOT_V1_20261026`  
-Central policy file: `nooneknows70/abis-release-control/ABIS_MULTI_REPO_CROSS_WINDOW_SSOT_POLICY_FROZEN.md`
+Central policy file: `internal policy record`
 
 ## Authority
 
-- Central project SSOT: `nooneknows70/abis-release-control/ops/ABIS_MULTI_REPO_SSOT.json`
+- Central project SSOT: `internal policy record`
 - Local source authority: Git `main`
 - Local release authority: `ABIS_ESS_RELEASE_MANIFEST.json`
 - Release Flow: `ABIS_RELEASE_FLOW_V2`
@@ -308,7 +404,7 @@ Cross-repo note:
 - Frontend Manifest Release Set **V153** remains authoritative for this component. Backend Manifest records **V163** separately; difference is not automatically drift. Current cross-component runtime compatibility **UNVERIFIED** until fresh contract/readback.
 - Git comparison from V153 authority commit to LIFF `main` found only `ops/` additions, not frontend asset/source edits at this S0 check.
 - S0 = `HOLD_RUNTIME_AND_STAGE_ISOLATION_EVIDENCE_MISSING` (shared workstream state, not a LIFF release failure). Office OT Stage Apps Script, frontend test route, allowed target IDs and LINE outbound safety have not been proven.
-- No LIFF code, assets, Release Manifest, live LINE or deployment mutation authorized. Next: read-only compatibility and Stage isolation checks. Tracking: [Backend Issue #62](https://github.com/nooneknows70/abis-ess-backend/issues/62).
+- No LIFF code, assets, Release Manifest, live LINE or deployment mutation authorized. Next: read-only compatibility and Stage isolation checks. Tracking: Backend Issue No. 62.
 
 ## RC1.35 H1D-B — Q1–Q8 cross-window LINE/LIFF evidence (2026-10-26)
 
@@ -322,7 +418,7 @@ Cross-repo note:
 - H1D-B feature PR #76 was observed **DRAFT, NOT MERGED**. No new Rich Menu creation, RM10 Cutover, rollback or LIFF Deployment is authorized.
 - Holds: `REAL_UID_NOT_READ / IDENTITY_NOT_VERIFIED / RUNNER_ACL_OAUTH_HOLD / LIVE_MENU_URI_AND_LIFF_RUNTIME_UNVERIFIED / TOKEN_TO_CHANNEL_HOLD / LINE_SEND_HOLD / PRODUCTION_HOLD`.
 - Next: read-only LIFF/Provider/static URL and runner isolation checks. No real ID/Token, no live LINE Login/API/Push, no source/Manifest/Production mutation.
-- Central SSOT [Q1–Q8 record](https://github.com/nooneknows70/abis-release-control/commit/e40b738a312b78fa0119216e5092999f0257683e).
+- Central SSOT Q1–Q8 record.
 
 ## Office OT S0 Stage RC5 candidate / 2026-10-26 10:56
 
@@ -341,13 +437,13 @@ Cross-repo note:
 - **Q10 next one human check:** visually inspect existing ABIS employee service LIFF settings in LINE Developers Console, compare Endpoint URL with frozen GitHub Pages LIFF Bridge, and verify `openid` checked. Keep all IDs, Token and Secret private. Do not Edit/Save/Login/Run.
 - Holds remain `ACTUAL_LIFF_CONSOLE_CONFIG_HOLD / REAL_UID_MATCH_HOLD / OAUTH_ACL_HOLD / TOKEN_TO_CHANNEL_HOLD / SEND_HOLD / PRODUCTION_HOLD`.
 - Independent LIFF Manifest V153 not modified; Backend V163 Manifest/current V164 reconciliation HOLD remains separate. Only Q9-authorized `ops/` SSOT documentation updated.
-- Central audit handoff: [e6123457](https://github.com/nooneknows70/abis-release-control/commit/e61234572ebf1fd07a69800fb6109ea47f444a1d).
+- Central audit handoff: internal record.
 
 ## Office OT S0 — RC5 UI screenshot safety Gate (2026-10-26 11:27)
 - Source Owner screenshot inventory: existing `ABIS_ESS_POLICY_A_STAGE_RC5` shows 6 mixed-purpose .gs, 0 active/archived deployments, 0 triggers, 5 Script Properties, and 4 scopes including broad Drive/Sheets, script.scriptapp, script.external_request. This evidence is **OWNER_UI_ATTESTED**, not Apps Script API readback or proof of safe data isolation.
 - Office OT S0 pure offline synthetic verifier still 40/40 PASS, while actual evidence is **HOLD / 11 fail-closed codes**. RC5 is not authorized for Office OT integration testing or writes. New dedicated synthetic Stage creation is subject to a separate Source Owner permission (next single manual node), not already approved.
 - LIFF frontend authority Manifest remains independently **V153**; do not rewrite it to match Backend Manifest V163 or observed @164. Existing RC1.35 LIFF/LINE testing remains separately governed; no Live LINE, no source/asset/Release change.
-- Report: `ABIS_ESS_OT_S0_RC5_UI_GATE_REPORT_20261026.md` (chat artifact), SHA256 `b2114ea79b97c928b3476243a66f1619654917ab5ed2f71e54d44fb5e9904d46`. No screenshot bytes or Script Property values added to GitHub.
+- Report: `ABIS_ESS_OT_S0_RC5_UI_GATE_REPORT_20261026.md` (chat artifact), SHA256 `digest retained internally`. No screenshot bytes or Script Property values added to GitHub.
 
 ## RC1.35 H1D-B — Q10 LIFF Endpoint and openid owner gate (2026-10-26)
 
@@ -357,7 +453,7 @@ Cross-repo note:
 - Next single operator read-only node is **Q11**: within `ABIS_RC135_DEDICATED_SYNTHETIC_STAGE` Apps Script, open **Overview → Project OAuth Scopes** and return `NONE`, `SOME` (scope names only), or `UNKNOWN`. No Script Properties **values**, tokens, employee data, project execution, authorization, edit/save, deploy, triggers or Production operation. This Stage remains **synthetic-only** and is not allowed to become the real-identity runner.
 - Current `Q10_PASS_OWNER_ATTESTED / Q11_STAGE_EFFECTIVE_OAUTH_PENDING / REAL_UID_NOT_READ / OWNER_IDENTITY_HOLD / LOCAL_OS_ACL_HOLD / TOKEN_CHANNEL_HOLD / REAL_PUSH_HOLD / PRODUCTION_HOLD`.
 - Backend V163 Manifest / separate owner-observed @164 reconciliation, V165, REST33 and Office OT are independent; no release authority rewritten. This is **Q9-approved ops/ documentation only**.
-- Central handoff: https://github.com/nooneknows70/abis-release-control/commit/584d8a9123d017051228fc10338ab1556ebdc514.
+- Central handoff: (internal record).
 
 ## Office OT S0 — creation-only new Stage authorization (2026-10-26)
 
@@ -373,7 +469,7 @@ Cross-repo note:
 - No real LINE User ID read, login, LINE API, Token or other Stage/Production mutation. Q1–Q10 frozen unchanged; Q10 LIFF Endpoint/`openid` remains `PASS_OWNER_ATTESTED`.
 - Next single operator **Q12 project attribution**: `A = ABIS_RC135_DEDICATED_SYNTHETIC_STAGE`, `B = ABIS_ESS_POLICY_A_STAGE_RC5`, `C = UNKNOWN`. Never ask for Script ID, token, property values or screenshot containing employee data.
 - H1D-B real identity, scopes, local ACL, Channel credential and live Push remain **HOLD**. LIFF release authority V153 unchanged; Backend REST33/V164/V165 and Office OT remain independent.
-- Central SSOT recording: https://github.com/nooneknows70/abis-release-control/commit/2cdc5191fb98373006beb67d49454ae45f52fa96.
+- Central SSOT recording: (internal record).
 
 ## RC1.35 Q11 — user-caption project attribution correction (2026-10-26)
 
@@ -396,7 +492,7 @@ Cross-repo note:
 - Existing original RC1.35 synthetic Stage project is only for isolated synthetic translation/notification preview, not a real identity runner. Prior owner-submitted two .gs source files, V8 manifest and 0 Trigger/0 Deployment UI evidence remain historical; they do not prove all runtime permissions/ACLs.
 - **Q12 next one read-only manual node:** in same RC135 Stage Apps Script, open Project Settings > Script Properties; report only **zero/nonzero/unknown entry count**. Never read/copy property values or credentials, run scripts, change OAuth, deploy or trigger.
 - `Q11_PASS_OWNER_ATTESTED_ZERO_REQUESTED_SCOPES / Q12_SCRIPT_PROPERTIES_PENDING / REAL_UID_HOLD / INDEPENDENT_OAUTH_ACL_HOLD / LINE_SEND_HOLD / PRODUCTION_HOLD`. Frontend LIFF Manifest V153 unchanged, independent Backend V165 release untouched.
-- Central Q11 correction handoff: https://github.com/nooneknows70/abis-release-control/commit/38702d8a6fdf221b7252a23e9e1d143a9c246840.
+- Central Q11 correction handoff: (internal record).
 
 ## RC1.35 H1D-B — Q12 owner confirms no Script Properties in dedicated synthetic Stage (2026-10-26)
 
@@ -405,18 +501,18 @@ Cross-repo note:
 - Prior Q11 owner-observed requested OAuth Scopes 0, historical owner screenshots of 0 Triggers and 0 active/archived Deployments, two owner-submitted synthetic scripts. This dedicated Stage is **synthetic-only**; it must not be treated as a real identity runner or live notification environment.
 - Q1–Q12 frozen; next **Q13** one Mac local runner availability check (`uname -s`, `node --version` if installed, `umask`). No file/network modification, no credentials, no LINE actions or Production.
 - Holds `REAL_UID_NOT_READ / MAC_RUNNER_OS_ACL_HOLD / REAL_IDENTITY_NOT_VERIFIED / TOKEN_TO_CHANNEL_HOLD / LIVE_RICH_MENU_URI_HOLD / SEND_HOLD / PRODUCTION_HOLD`. Frontend LIFF Manifest remains independent V153; Backend V165 not changed; existing Q9 GitHub `ops/` record scope only.
-- Central Q12 record: https://github.com/nooneknows70/abis-release-control/commit/f5c14b8b5a733516633a2b9e11d347e2d48b89a6
+- Central Q12 record: (internal record)
 
 ## Office OT S0 — owner screenshots of new Stage zero-state, source pending (2026-10-26)
 
 - Four screenshots show Office OT-dedicated Apps Script project: 0 triggers, 0 active/archived deployments, no visible Script Properties, 0 7-day executions, no OAuth scopes requested in dashboard. **PASS_OWNER_UI_PARTIAL** only. Google Drive authenticated project ID/name metadata was previously PASS.
 - Missing actual Code Editor file/source/Services/Libraries and `appsscript.json` content, so no Production data connections or future OAuth access cannot be verified. **S0 gate `HOLD_NEW_STAGE_SOURCE_MANIFEST_AND_DATA_TARGET_ISOLATION_UNVERIFIED`**.
 - Next single human read-only evidence packet: Code Editor file list plus `Code.gs` contents, and opened `appsscript.json`. Do not execute code, add scopes/services/properties/triggers/deployments, send LINE, or write Stage/Production.
-- Backend independently reached V165 PROD_CURRENT, but LIFF independent Release Manifest V153 must remain unchanged; Office OT S0 is not a release authorization. Source report `ABIS_ESS_OT_S0_NEW_STAGE_UI_EVIDENCE_20261026.md`, SHA256 `8be14f80d5c9fd14d657396a2cc3e209efd3245526949290c022b59e6793798f`; raw images not in GitHub.
+- Backend independently reached V165 PROD_CURRENT, but LIFF independent Release Manifest V153 must remain unchanged; Office OT S0 is not a release authorization. Source report `ABIS_ESS_OT_S0_NEW_STAGE_UI_EVIDENCE_20261026.md`, SHA256 `digest retained internally`; raw images not in GitHub.
 
 ## Office OT S0 dedicated Stage Code.gs/manifest UI baseline PASS (2026-10-26)
 
-- Source Owner supplied Code Editor screenshot of dedicated Office OT Stage: only `程式碼.gs` and `appsscript.json` listed, Libraries/Services empty. Default `myFunction` empty (no observable side-effect); image SHA256 `10eda827b5cdeb32736582c277bf17c2f4f752b184031d8e6d5854daba2d338c`.
+- Source Owner supplied Code Editor screenshot of dedicated Office OT Stage: only `程式碼.gs` and `appsscript.json` listed, Libraries/Services empty. Default `myFunction` empty (no observable side-effect); image SHA256 `digest retained internally`.
 - Owner-pasted manifest: V8, Asia/Taipei, empty `dependencies`, STACKDRIVER, no explicit `oauthScopes`. Visible source/manifest has no Production IDs, endpoints or LINE calls. Prior dedicated Stage UI showed zero Triggers/Deployments/Script Properties. **`PASS_OWNER_UI_STATIC_STAGE_BASELINE`**.
 - Source Owner evidence is screenshot + pasted JSON, NOT authenticated Apps Script getContent/runtime. Scope inference, future code, runtime, network and cross-system parity remain untested. No source import, Stage execution or business-data write authorized by creation-only permission.
 - Next Gate: local/offline synthetic Code.gs validation, then separate bounded source-upload-only authorization. Any actual Stage execution, Trigger, Deployment, LINE, Payroll and Production remain independent controls. LIFF Manifest remains V153, Backend independent manifest V165; Q1–Q30 frozen.
@@ -426,14 +522,14 @@ Cross-repo note:
 - Owner Q13 Terminal read-only text: macOS `Darwin`, `Node v24.21.0`, default shell `umask 022`. Available environment `PASS_OWNER_ATTESTED`; **private-identity runner still HOLD**, because newly created files/directories under 022 can be 0644/0755 by default.
 - For any future real-identity data use, require isolated child-process `umask 077`, `0700` private workspace and `0600` private files. No system-wide setting changed. The prior 68/68 synthetic test pack has **not** been tested on this owner's Node v24 Mac.
 - Next **Q14** is safe read-only subprocess check: Node sees 077 inside the subshell, original parent umask remains 022. No file creation, network, OAuth, LINE API, User ID, Token, Apps Script/Stage operations or Production writes.
-- `REAL_UID_HOLD / LOCAL_RUNNER_OS_ACL_HOLD / TOKEN_CHANNEL_HOLD / SEND_HOLD / PRODUCTION_HOLD` unchanged. Backend V165/LIFF V153 release authorities independent; this is Q9-approved `ops/` only. Central handoff https://github.com/nooneknows70/abis-release-control/commit/42049c7959a3f30763b4e428b691b1c88c7c9ca6.
+- `REAL_UID_HOLD / LOCAL_RUNNER_OS_ACL_HOLD / TOKEN_CHANNEL_HOLD / SEND_HOLD / PRODUCTION_HOLD` unchanged. Backend V165/LIFF V153 release authorities independent; this is Q9-approved `ops/` only. Central handoff (internal record).
 
 ## RC1.35 H1D-B — Q14 owner macOS child umask 077 PASS (2026-10-26)
 
 - Source Owner Terminal returned `PARENT_BEFORE=022`, `CHILD_NODE_UMASK=077`, `PARENT_AFTER=022`. This is `PASS_OWNER_TERMINAL_CHILD_NODE_077_PARENT_UNCHANGED`: isolated Node child inherited restrictive umask without modifying parent. It does **not** verify existing file ACL, environment isolation, external network restrictions or real identity suitability.
 - No filesystem changes, real User ID or Token, LINE API, login, Stage test run or Production changes. Earlier Q5 synthetic 68/68 was not performed on owner's Node v24.21.0 Mac.
 - Next **Q15 read-only** locate previously created Q5 hermetic synthetic ZIP in Downloads/Desktop, inspect file presence, symlink exclusion, current user owner match and mode; no extraction, execution or full path logging. If absent, `ARCHIVE_FOUND=NO`, next action is acquire correct synthetic ZIP, not use real data.
-- `REAL_UID_HOLD / MAC_FILESYSTEM_ACL_AND_PROCESS_ISOLATION_HOLD / TOKEN_CHANNEL_HOLD / LIVE_LINE_SEND_HOLD / PRODUCTION_HOLD` remains. Q9-authorized GitHub `ops/` documentation only. LIFF frontend authority V153 and Backend V165 remain independent. Central Q14 handoff: https://github.com/nooneknows70/abis-release-control/commit/688a3d4501a784bc3f4165d92c1ddc75d7239e59.
+- `REAL_UID_HOLD / MAC_FILESYSTEM_ACL_AND_PROCESS_ISOLATION_HOLD / TOKEN_CHANNEL_HOLD / LIVE_LINE_SEND_HOLD / PRODUCTION_HOLD` remains. Q9-authorized GitHub `ops/` documentation only. LIFF frontend authority V153 and Backend V165 remain independent. Central Q14 handoff: (internal record).
 
 ## RC1.35 H1D-B Q15 — synthetic Mac ZIP present 0644, owner-match missing (2026-10-26)
 
@@ -441,49 +537,49 @@ Cross-repo note:
 - Mode 0644 can allow other local users to read when directory ACL permits. This is a synthetic-only Q5 ZIP; do not change its permissions based only on mode and **never treat this as approved storage for real LINE User IDs/credentials**. ZIP integrity and Node v24 owner-Mac tests not yet performed.
 - Q15b next single human read-only output: `ARCHIVE_OWNER_MATCH=YES/NO` from comparing ZIP owner's numeric UID with current user, without printing either value or full path. Do not unzip or run scripts, call network, read token, or mutate Production.
 - All existing Q1–Q14 decisions remain frozen. `PRIVATE_RUNNER_ACL_HOLD / REAL_IDENTITY_HOLD / TOKEN_CHANNEL_HOLD / LIVE_LINE_SEND_HOLD / PRODUCTION_HOLD` unaffected. Q9 permits `ops/` SSOT-only; Backend Manifest V165/LIFF Manifest V153 remain separate.
-- Central SSOT Q15 handoff: https://github.com/nooneknows70/abis-release-control/commit/8ad1285d5c713cc5dc7a4bd9166c03cdd7b99833.
+- Central SSOT Q15 handoff: (internal record).
 
 ## RC1.35 H1D-B — Q15b owner match YES; Q16 verify original synthetic ZIP hash (2026-10-26)
 
 - Source Owner Q15b terminal returned `ARCHIVE_OWNER_MATCH=YES` for the **same existing synthetic-only Q5 ZIP**, following Q15 `ARCHIVE_FOUND=YES` / `ARCHIVE_MODE=-rw-r--r--` (`0644`). Thus Q15+Q15b file presence, type, non-symlink, and UID owner match are `PASS_OWNER_TERMINAL_METADATA`; no filesystem permissions changed and `0644` is not approved for future real identity data.
-- The assistant's original packaged ZIP was successfully found and checked in its original container (not the owner's Mac): SHA-256 `b55852ef717272bc3f6cea0351e373c198c5eae391eba45f4a110830a3b90c75`; `unzip -tqq` PASS. Use this as **reference-only**; owner Mac archive hash, ZIP CRC and Node v24 execution remain **UNVERIFIED**.
+- The assistant's original packaged ZIP was successfully found and checked in its original container (not the owner's Mac): SHA-256 `digest retained internally`; `unzip -tqq` PASS. Use this as **reference-only**; owner Mac archive hash, ZIP CRC and Node v24 execution remain **UNVERIFIED**.
 - Next **Q16**: one read-only check of the downloaded Mac Q5 synthetic archive, print only `ARCHIVE_SHA256_MATCH=YES/NO` and `ARCHIVE_ZIP_CRC=PASS/FAIL`; do not unzip/extract, execute any file, pass real LINE IDs, read Tokens or connect to Google/LINE/Production.
 - Unchanged HOLD: `REAL_UID_NOT_READ / OWNER_IDENTITY_MATCH_UNVERIFIED / LOCAL_PRIVATE_RUNNER_ACL_NOT_VERIFIED / TOKEN_TO_CHANNEL_HOLD / LIVE_LINE_SEND_HOLD / PRODUCTION_HOLD`. Prior 68/68 is not Mac Node v24 provenance. Q9 authorized `ops/` documentation only. Backend V165/LIFF V153 Release Manifests and other workstreams untouched.
-- Central Q15b: https://github.com/nooneknows70/abis-release-control/commit/0437f29870e4d36faef884884dc05ef26e3b8efa
+- Central Q15b: (internal record)
 
 ## Office OT S0 — pin-bound Code.gs Stage upload approved, awaiting owner UI (2026-10-26)
 
-- Source Owner approved **one specific source-only import** of locally verified `Code.gs` SHA256 `7aa2be058c94a16fc1cce70cc72bcaef66acaf035451e2cd1f8e364cd2dd6acd` into dedicated Office OT synthetic Stage Script ID `1R96DqSE7DxHsyj1lsXf-WaGgTuuTNA2FWR7jJKN_cZx0z9nusHbmO2ud`. `appsscript.json` must not change.
-- ZIP SHA256 `a110bb7961d434ebef11c17b57f53890abe5f4bcb1a3471ee64e513c0f34095e`, extracted candidate exact SHA matches; local Node `node --test` 16/16 PASS. No Stage code has actually been uploaded; available connector has no Apps Script `updateContent` capability. Do not substitute Google Drive raw file upload.
+- Source Owner approved **one specific source-only import** of locally verified `Code.gs` SHA256 `digest retained internally` into dedicated Office OT synthetic Stage Script ID `project ID withheld`. `appsscript.json` must not change.
+- ZIP SHA256 `digest retained internally`, extracted candidate exact SHA matches; local Node `node --test` 16/16 PASS. No Stage code has actually been uploaded; available connector has no Apps Script `updateContent` capability. Do not substitute Google Drive raw file upload.
 - Approved human next action: replace only default Stage `程式碼.gs` content with exact pinned candidate and save; then provide read-only saved source list, code and manifest screenshot. New project creation already done, do not create another project or second .gs.
 - No Apps Script execution, Trigger, Deployment, Script Properties, new Sheet, OAuth grant, real identities, LINE send or Production change authorized. Hold `HOLD_REMOTE_SOURCE_IMPORT_NOT_OBSERVED_AND_RUNTIME_UNAUTHORIZED`.
 - LIFF separate V153 release authority, Backend V165 release authority and RC1.35/REST33 unrelated workstreams unaffected. Q1–Q30 unchanged.
 
 ## RC1.35 H1D-B — Q16 Q5 ZIP SHA256/CRC owner Mac PASS, Q17 Node v24 synthetic next (2026-10-26)
 
-- Owner Mac Q16 command printed `ARCHIVE_SHA256_MATCH=YES` and `ARCHIVE_ZIP_CRC=PASS`. Pinned original Q5 synthetic ZIP SHA-256 `b55852ef717272bc3f6cea0351e373c198c5eae391eba45f4a110830a3b90c75`; original container ZIP has 19 members, no symlink/path traversal and unzip CRC PASS. Q15b owner-match YES; **synthetic archive integrity PASS_OWNER_TERMINAL**, but **not** a Mac Node v24 test yet.
+- Owner Mac Q16 command printed `ARCHIVE_SHA256_MATCH=YES` and `ARCHIVE_ZIP_CRC=PASS`. Pinned original Q5 synthetic ZIP SHA-256 `digest retained internally`; original container ZIP has 19 members, no symlink/path traversal and unzip CRC PASS. Q15b owner-match YES; **synthetic archive integrity PASS_OWNER_TERMINAL**, but **not** a Mac Node v24 test yet.
 - Next **Q17** run only fixed Q5 synthetic Node v24 tests in a disposable private `umask 077` directory after rechecking archive SHA; require exactly 68/68 PASS and fake CLI `SIMULATED_PASS_NOT_REAL_IDENTITY_PROOF`; delete disposable workspace afterwards. No installation, live User ID, Token, LINE API, OAuth, messaging, Apps Script/Stage or Production data access.
 - Holds `NODE24_SYNTHETIC_PENDING / REAL_OWNER_IDENTITY_NOT_VERIFIED / PRIVATE_REAL_ID_RUNNER_ACL_HOLD / TOKEN_CHANNEL_HOLD / LINE_SEND_HOLD / PRODUCTION_HOLD`. Q9 GitHub `ops/` only; Backend V165, LIFF V153 and unrelated operations remain separate.
-- Central Q16 authority https://github.com/nooneknows70/abis-release-control/commit/3ce7fb8756a40a60f396f437a895a5ff5f448e9c
+- Central Q16 authority (internal record)
 
 ## Office OT S0 — owner reports Stage Code.gs pasted, remote SHA readback pending (2026-10-26)
 
 - Source Owner confirmed the approved pinned Code.gs was **pasted** into dedicated Office OT Stage; Google Drive direct ID metadata shows project modified `2026-10-26T06:16:19.954Z`, originally `2026-10-26T03:53:02.548Z`. This is an owner operation attestation + modification evidence, NOT source SHA256 readback.
-- Local pin remains `7aa2be058c94a16fc1cce70cc72bcaef66acaf035451e2cd1f8e364cd2dd6acd`. The native Script Drive media fetch failed 403; no Apps Script getContent connector. `HOLD_REMOTE_SOURCE_SHA256_AND_MANIFEST_READBACK_RUNTIME_UNAUTHORIZED` until remote content and appsscript manifest are read back.
+- Local pin remains `digest retained internally`. The native Script Drive media fetch failed 403; no Apps Script getContent connector. `HOLD_REMOTE_SOURCE_SHA256_AND_MANIFEST_READBACK_RUNTIME_UNAUTHORIZED` until remote content and appsscript manifest are read back.
 - Next evidence: local `clasp pull` in a private disposable directory to hash remote one .gs/.js file and semantically compare manifest to baseline (or owner paste of full saved source+manifest). No `push`, no `run`, no deployment, no new OAuth, no Production, LINE or data writes.
 - Q1–Q30 frozen. Backend V165 and LIFF V153 release authorities are separate; RC1.35/REST33 unaffected.
 
 ## RC1.35 H1D-B — Q17 owner Mac Node24 synthetic suite 68/68 CLOSED_PASS (2026-10-26)
 
-- Owner Q17 Mac Terminal reported `Q17_TESTS=68/68_PASS`; `Q17_FAKE_CLI=PASS_NOT_REAL_IDENTITY`; `Q17_NODE_VERSION=v24.21.0`; `Q17_CHILD_UMASK=077`. `PASS_OWNER_TERMINAL` synthetic-only. Q16 owner Mac ZIP SHA256 matched original `b55852ef717272bc3f6cea0351e373c198c5eae391eba45f4a110830a3b90c75` and CRC passed, Q15b archive-owner equality confirmed. This closes the previously pending Node24 compatibility tests; it is not independent audit of Mac filesystem cleanup/ACL or real-person identity.
+- Owner Q17 Mac Terminal reported `Q17_TESTS=68/68_PASS`; `Q17_FAKE_CLI=PASS_NOT_REAL_IDENTITY`; `Q17_NODE_VERSION=v24.21.0`; `Q17_CHILD_UMASK=077`. `PASS_OWNER_TERMINAL` synthetic-only. Q16 owner Mac ZIP SHA256 matched original `digest retained internally` and CRC passed, Q15b archive-owner equality confirmed. This closes the previously pending Node24 compatibility tests; it is not independent audit of Mac filesystem cleanup/ACL or real-person identity.
 - **Q5 local synthetic verifier CLOSED_PASS**, distinct from RC1.35 dedicated Apps Script synthetic Stage, the LIFF frontend and Production. No real User ID, live Token, LINE API, Google data, OAuth login, Push, Stage or Production mutation under this workstream.
 - H1D-B future Q4 permission remains **conditional** on separately proven isolated real-data runner, runtime identity/Provider and OAuth/ACL; Draft PR #76 fake simulator cannot send. Next phase is **H1DB-3 READ_ONLY** architectural/security static review only; no new management decisions unless credentials/live OAuth/LINE Send/Production are actually needed.
 - Still `REAL_UID_NOT_READ / OWNER_IDENTITY_NOT_INDEPENDENTLY_VERIFIED / LOCAL_REAL_UID_RUNNER_HOLD / TOKEN_CHANNEL_HOLD / LIVE_SEND_HOLD / PRODUCTION_HOLD`. LIFF V153 and separate Backend V165 release authorities remain untouched; Q9 GitHub `ops/` SSOT-only update.
-- Central handoff https://github.com/nooneknows70/abis-release-control/commit/c873335ad4612bd31b2d316f733f2daa437d5a4c
+- Central handoff (internal record)
 
 ## Office OT S0 — clasp source and manifest parity owner PASS, execution not authorized (2026-10-26)
 
-- Source Owner reported read-only local `clasp pull` verification: `STAGE_SOURCE_FILES=1`, `STAGE_SOURCE_SHA256_MATCH=YES`, `STAGE_MANIFEST_BASELINE_MATCH=YES` in dedicated Office OT Stage. Pin `7aa2be058c94a16fc1cce70cc72bcaef66acaf035451e2cd1f8e364cd2dd6acd`. **Source parity PASS_OWNER_TERMINAL_ATTESTED**; not independent Apps Script API runtime readback.
+- Source Owner reported read-only local `clasp pull` verification: `STAGE_SOURCE_FILES=1`, `STAGE_SOURCE_SHA256_MATCH=YES`, `STAGE_MANIFEST_BASELINE_MATCH=YES` in dedicated Office OT Stage. Pin `digest retained internally`. **Source parity PASS_OWNER_TERMINAL_ATTESTED**; not independent Apps Script API runtime readback.
 - Previous manual upload was approved for this exact source; source readback now clears the upload verification Gate. **No Stage Run/execution has occurred or been authorized.** Next sole human authorization: one invocation of existing pure `abisOtS0SyntheticExample_` fake-only function if selectable without new source changes or OAuth scopes. Abort on function unavailable, OAuth prompt or any real data access requirement.
 - Keep all Stage Sheet/Trigger/Deployment/Script Properties, LIFF/LINE, Payroll and Production writes blocked. Q1–Q30 frozen. Backend V165 and LIFF V153 Release Manifests unchanged.
 
@@ -494,11 +590,11 @@ Cross-repo note:
 - LINE official docs (https://developers.line.biz/en/docs/line-login/getting-started/) say a Linked LINE Official Account under LINE Login can only be from the **same Provider**. Q7 owner attested `ABIS 內部員工服務` as Linked Official Account and Q2 matched its Messaging API Channel UI. That supports provider compatibility **at OWNER_ATTESTED level only**, not an authenticated Provider/runtime or credential-to-channel proof.
 - Per official documentation (https://developers.line.biz/en/docs/line-developers-console/managing-roles/), `Your user ID` can be displayed for a developer linked to a personal LINE through Business ID; it is a **future independent identity candidate**, not something to open/copy now. First do **Q18** READ_ONLY: existing Business ID Profile LINE account link status must match Q1 Source Owner's own personal LINE phone account. No linked account creation/deletion, new login, private data, screenshots, User ID, Secret or OAuth. Fail closed if unclear.
 - Future isolated real-data verifier must not import the PR #76 fake module that embeds recipient ID in `mockBody.to`, and must have separately reviewed ACL/no logging/independent identity before any single UID read. Q17 68/68 synthetic-only is CLOSED_PASS, not real identity authorization.
-- `H1DB3_STATIC_PASS / Q18_BUSINESS_ID_LINK_PENDING / REAL_UID_HOLD / RUNNER_ACL_HOLD / TOKEN_CHANNEL_HOLD / SEND_HOLD / PRODUCTION_HOLD`. Q9 permits GitHub `ops/` notes only; existing LIFF Manifest V153 and Backend V165 independent. Central https://github.com/nooneknows70/abis-release-control/commit/01d681dca57412c684b392cb1aaaacf92c8c4dc0
+- `H1DB3_STATIC_PASS / Q18_BUSINESS_ID_LINK_PENDING / REAL_UID_HOLD / RUNNER_ACL_HOLD / TOKEN_CHANNEL_HOLD / SEND_HOLD / PRODUCTION_HOLD`. Q9 permits GitHub `ops/` notes only; existing LIFF Manifest V153 and Backend V165 independent. Central (internal record)
 
 ## Office OT S0 — single synthetic execution approved, private function selector preflight HOLD (2026-10-26)
 
-- Source Owner expressly authorized only a single synthetic invocation of existing `abisOtS0SyntheticExample_()` with fake fixture `SYN-OT-001` on dedicated Office OT Stage Script ID `1R96DqSE7DxHsyj1lsXf-WaGgTuuTNA2FWR7jJKN_cZx0z9nusHbmO2ud`; prior source/manifest 3/3 Owner clasp PASS remains valid. No run performed.
+- Source Owner expressly authorized only a single synthetic invocation of existing `abisOtS0SyntheticExample_()` with fake fixture `SYN-OT-001` on dedicated Office OT Stage Script ID `project ID withheld`; prior source/manifest 3/3 Owner clasp PASS remains valid. No run performed.
 - Google Apps Script treats functions whose names end `_` as private and hides them from the editor Run selection dropdown. Google official: https://googleappsscript.blogspot.com/2010/06/hiding-helper-functions.html . The pinned `Code.gs` declares only trailing-underscore functions, confirmed by local static inspection. Neither an Apps Script editor connector nor native execution connector exists.
 - Owner condition **if exact existing function not directly selectable, immediately HOLD; do not modify code or add wrapper**. Therefore `HOLD_STAGE_PRIVATE_TRAILING_UNDERSCORE_ENTRYPOINT_NOT_SELECTABLE_EXPECTED_UI_CHECK_PENDING` until owner inspects dropdown (no screenshot/owner UI answer yet). Ask only for `FUNCTION_SELECTABLE=YES/NO` for exact function; if NO, do not click Run, Debug, rename or switch functions. Count 0/1, conditional permission unconsumed.
 - No LINE/LIFF, OAuth escalation, Script Properties, Trigger, Deployment, Stage business data, Payroll or Production changes. Backend V165 and frontend V153 separate release authorities; Q1–Q30 frozen and RC1.35 other workstream unaffected.
@@ -512,7 +608,7 @@ Cross-repo note:
 
 ## Office OT S0 | screenshot confirms trailing-underscore private entrypoint HOLD (2026-10-26)
 
-- Source Owner submitted a Code Editor screenshot showing `沒有函式` in the Run dropdown and line 57 `function abisOtS0SyntheticExample_() {`. Image SHA256 `55fdd767a467dc3aa3ab4d2b821fe3196fdfdaf293d3e294811b937a4ddc428e`; no raw screenshot or code was committed to GitHub.
+- Source Owner submitted a Code Editor screenshot showing `沒有函式` in the Run dropdown and line 57 `function abisOtS0SyntheticExample_() {`. Image SHA256 `digest retained internally`; no raw screenshot or code was committed to GitHub.
 - Official Google Apps Script behavior: functions ending in `_` are private and absent from the editor Run dropdown. https://googleappsscript.blogspot.com/2010/06/hiding-helper-functions.html and https://developers.google.com/apps-script/guides/html/communication .
 - The prior `FUNCTION_SELECTABLE=NO` HOLD is now also **supported by a supplied screenshot**; the source hash/manifest operator clasp 3/3 PASS stays valid. Existing authorized synthetic single invocation remains unconsumed (0/1), Stage Run/Debug 0.
 - Potential minimal solution, **NOT AUTHORIZED**: remove the final underscore from the example function name only, keep `abisOtS0SyntheticPreview_` private; would require separate Source Owner source-delta authorization, new offline tests/hash, Stage readback and separate function invocation authorization. The Owner has NOT requested or authorized the edit, therefore retain HOLD.
@@ -624,7 +720,7 @@ Cross-repo note:
 
 - **Source Owner Q31=A**: reports `Q31_CODESIGN_TOOL_OK=YES`, `Q31_SIGNATURE_SEAL_VALID=YES`, `Q31_SIGNER_NON_ADHOC=YES`, overall `Q31_STATUS=PASS`. Evidence **`PASS_SOURCE_OWNER_ATTESTED_NO_INDEPENDENT_MAC_TERMINAL_READBACK`**; does not independently verify Apple publisher trust chain, notarization or executable dependencies.
 - **New Owner workflow decision:** discontinue Q32/Q33/... individual Mac test prompts. Prepare/check all remaining allowed offline synthetic and static evidence first, then execute **one single batch**, reviewing one consolidated PASS/HOLD. Do not infer authorization for Source edits or Stage/LINE/Production from this test-process change.
-- **Offline READ_ONLY Mac bundle PREPARED (not run on Source Owner Mac):** `ABIS_RC135_H1DB_READONLY_BATCH_20261026.zip` contains `ABIS_RC135_H1DB_LOCAL_READONLY_BATCH.cjs`, one-run 23-check local preflight and README. JS SHA256 `a302e16511e7fa1c6b74495a3f389218908ff330980e6e22998869facb83ae25`. Non-Mac isolated environment passed JS syntax check; non-Mac execution unsurprisingly HOLD and is NOT a Mac PASS. Package provided as current ChatGPT conversation attachment; not committed to GitHub source.
+- **Offline READ_ONLY Mac bundle PREPARED (not run on Source Owner Mac):** `ABIS_RC135_H1DB_READONLY_BATCH_20261026.zip` contains `ABIS_RC135_H1DB_LOCAL_READONLY_BATCH.cjs`, one-run 23-check local preflight and README. JS SHA256 `digest retained internally`. Non-Mac isolated environment passed JS syntax check; non-Mac execution unsurprisingly HOLD and is NOT a Mac PASS. Package provided as current ChatGPT conversation attachment; not committed to GitHub source.
 - **Consolidated offline acceptance components:** 23 local host metadata/signed-binary checks; fresh PR #76 static source and hermetic fixture review; revalidate Q17 historical synthetic `68/68_PASS` against pinned source when possible; 3-Repo registry/manifests parity and release drift review. `68/68` is historical Owner evidence until current commit rerun. Results should have a **single** ACCEPTANCE PASS/HOLD summary, not 23 conversations.
 - **Freeze authority:** PR #76 remains OPEN/DRAFT/unmerged, Backend release manifest V167 PROD_CURRENT rollback V166, LIFF V153 PROD_CURRENT. The batch artifact is local and optional; **feature completion, new CI, source implementation, Apps Script changes and actual external service testing have not been authorized or performed**. Batch preflight cannot prove network isolation, credentials or real provider identity.
 - **Hard holds:** REAL_LINE_UID_NOT_READ, TOKEN_SECRET_NOT_READ, TOKEN_TO_CHANNEL_UNVERIFIED, REAL_LIFF_AUTH_NOT_READ_ONLY, ISOLATED_RUNNER_PROCESS_NETWORK_CREDENTIALS_UNVERIFIED, LINE_API_SEND_HOLD, PRODUCTION_HOLD. No real LINE User ID, Token, OAuth/login, LINE API, actual push or Production modifications.
@@ -635,7 +731,7 @@ Cross-repo note:
 ## RC1.35 H1D-B one-shot offline test-bundle V2 and static PR#76 CI readback (2026-10-26)
 
 - The Source Owner's Q31=A and request to stop step-by-step Q32+ OS tests were already recorded in all three Repos as `ONE_SHOT_BATCH_INSTEAD_OF_SEQUENTIAL_MICRO_GATES`. Do not create further one-question-at-a-time micro Gates.
-- Alternate V2 conversation-local ZIP `ABIS_RC135_H1DB_ONE_SHOT_READONLY_V2_20261026.zip` (SHA256 `9125c238bac4bff54326e3a90b620afe64701c8e68acf4cbd23cf89096bef0a3`) contains 23 read-only macOS host checks and acceptance matrix. Script SHA256 `fda5ae092b64f3af261fab20f5906d73c797811d6ef35c83b5f3e23b72d6fc6f`. It passed Node syntax and ZIP integrity checks in the assistant container. Linux/non-Mac execution yielded expected HOLD and is **NOT** a Mac PASS. Source Owner Mac execution **NOT DONE**. It is distinct from the GitHub-referenced earlier ZIP and does NOT replace that older SHA.
+- Alternate V2 conversation-local ZIP `ABIS_RC135_H1DB_ONE_SHOT_READONLY_V2_20261026.zip` (SHA256 `digest retained internally`) contains 23 read-only macOS host checks and acceptance matrix. Script SHA256 `digest retained internally`. It passed Node syntax and ZIP integrity checks in the assistant container. Linux/non-Mac execution yielded expected HOLD and is **NOT** a Mac PASS. Source Owner Mac execution **NOT DONE**. It is distinct from the GitHub-referenced earlier ZIP and does NOT replace that older SHA.
 - Fresh GitHub PR#76 `OPEN DRAFT UNMERGED` HEAD `906c9bd2e24583be97930eb7e7611cebfb12e7c9`, 40 changed files; workflow `Phase1A RC1.35 offline safe checks` run `40225574085` at this HEAD had one hermetic job completed `SUCCESS`. It uses synthetic/stubbed tests; no real LINE ID/Token/API call. Q17 68/68 synthetic PASS remains historical Owner-attested, **not a fresh rerun** at this HEAD.
 - GitHub Release Manifests remain Backend V167 `PROD_CURRENT` and LIFF V153 `PROD_CURRENT`, independent of unmerged RC1.35 feature. Read-only SSOT parity and CI evidence must be checked at final batch acceptance against fresh SHAs. Current evidence is not production-ready.
 - **Frozen boundary:** no GitHub source, PR, CI, release manifest, Apps Script, OAuth, Stage, LINE or Production writes. Only `ops/` SSOT notes within prior Q9 authorization. Actual LINE User ID/Token, provider credential mapping, isolated real-data runner and real push remain HOLD pending independent human authorization.
@@ -644,7 +740,7 @@ Cross-repo note:
 ## Office OT Phase 1 — offline integrated batch RC1 111/111 PASS; Q33 Draft source branch authorization HOLD (2026-10-26)
 
 - **Frozen authority:** GitHub Backend Issue #62 confirms Office OT Q1–Q30; effective policy date 2026-11-01 is **not** an automatic deployment date. Q30 specifies two phases. Phase 1 request + manager three-way approval/proxy + my OT/calendar plan interval + READ_ONLY punch comparison + HR exception + LINE notification integration. Phase 2 comp-time/payroll choices, split/ledger/leave-reserve/expiry/payment requires **separate Stage/HR/Payroll gates**.
-- **Offline artifact:** `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `a386360f5f2966c61712945f885449384ad836a608a4ef9ae6984735d58bb3b0`, locally generated ChatGPT artifact (not uploaded into GitHub/Drive). Bundle includes pure synthetic GAS V8 Phase1 core and event reducer, notification-intent-only multilingual helpers, Phase2 locked contract, fail-closed backend adapter contract, employee/manager HTML candidate, self-contained synthetic demo, consolidated tests, Q1–Q30 traceability and integration/handoff docs.
+- **Offline artifact:** `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `digest retained internally`, locally generated ChatGPT artifact (not uploaded into GitHub/Drive). Bundle includes pure synthetic GAS V8 Phase1 core and event reducer, notification-intent-only multilingual helpers, Phase2 locked contract, fail-closed backend adapter contract, employee/manager HTML candidate, self-contained synthetic demo, consolidated tests, Q1–Q30 traceability and integration/handoff docs.
 - **Batch acceptance:** local synthetic Node tests **111/111 PASS**; syntax static checks on GAS/HTML and runnable demo **PASS**; code source ZIP integrity `unzip -t` **PASS**. No external API call, no real LINE User ID or token, no real staff/Attendance/Payroll data. Candidate not integrated into `src/Main.js` action dispatcher or existing UI `src/PERF1_JS_CORE_POST.html`, and no DB/Sheets/Stage/Production/Payroll or LINE writes occurred. Preview UI not independently visually validated in browser; syntax and contract tests alone are not runtime/UI acceptance.
 - **Known backend architecture:** Git `main` `src/Main.js` `api(action,payload)`, `requireSession_`, `employeeObj_`, `getMyAttendance_`, `getAttendanceInbox_`; existing `attendanceOvertimeGroups_` reads `OVERTIME_FACT_加班事實` and must never receive manager-only approval as factual paid OT. LIFF frontend independent V153. Live identity/effective OT eligibility, manager/HR proxy authority, legal hours and holiday classification, persistent idempotency/append-only transaction, attendance reconciliation, actual LINE sender and real UI integration all still **HOLD** pending future scoped source/release and live-authority gates.
 - **S0 Q31/Q32 evidence:** Source Owner Q32G editor-text single public-entrypoint missing `_` reconstruction has EXACT historical SHA match (owner UI text tier), not Apps Script API source parity. Q32H owner screenshot of existing standalone Stage executions shows exactly **one** visible Editor execution `abisOtS0SyntheticExample` at 2026-10-26 17:58:24 +08:00, duration 0.261s, Completed, 7-day count 1, no other visible runs, Cloud log lines unavailable. This is `PASS_OWNER_UI_HISTORY_ONLY`; no return object, independently verified external side-effect absence or retroactive authorization for renamed entrypoint. Dedicated Stage remains **HOLD**, no new execution.
@@ -655,7 +751,7 @@ Cross-repo note:
 
 - **Authorized:** RC1.35 PR #76 development branch only for full candidate source/hermetic fixture preparation. No PR merge, Release Manifest, Apps Script/Stage, LINE API, Production, or business-data mutation.
 - **Current candidate:** `c9ad633ae9cd51078bc5c086ffb1ec6375a675d3` on `feat/phase1a-line-delta-i18n-rc1-35-v159`; PR #76 **OPEN/DRAFT/UNMERGED**. Q32 original test commit `66482bbf3dba98a10c61d9360dd77bb5eedc2140` remained successful for its own code. This session's bounded source/UI/tests hardened work JSON fail-closed behavior, post-publish release audit, partial HTTP acceptance and device-unverified accounting.
-- **CI:** Final offline GitHub Actions run [40358559711](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40358559711) **SUCCESS** on current candidate HEAD, synthetic Node VM only. Prior CI failures `40357436554`, `40357979944`, `40358121137`, `40358259976`, `40358389765` were retained as intermediate negative evidence; all were fixed before final complete rerun.
+- **CI:** Final offline GitHub Actions run internal record **SUCCESS** on current candidate HEAD, synthetic Node VM only. Prior CI failures `40357436554`, `40357979944`, `40358121137`, `40358259976`, `40358389765` were retained as intermediate negative evidence; all were fixed before final complete rerun.
 - **Important H1C safety:** H1C historical Stage installer SHA pins were NOT modified. The approved helper Git blob `8321bc5cd1b42aa7c28e9fc0791a63abb6666dfb` is validated from original Git ancestry; the *new* candidate is expected to return HOLD if offered to frozen H1C install tools. Historical H1C self-tests PASS. This preserves frozen H1C Stage integrity and does **not** constitute approval to update Stage.
 - **Release authority (read-only GitHub manifests):** Backend V167 PROD_CURRENT; LIFF V153 PROD_CURRENT. PR #76 is independent; no main source or manifest edits, no Apps Script/Stage/Production change, no real LINE ID, Token, OAuth, API or actual push.
 - **Outstanding:** Mac 23-check single-run batch NOT EXECUTED on Source Owner's Mac; Q17 68/68 is historical owner-attested, not a fresh replay; actual LINE provider identity/token-to-channel/recipient ownership/device receipt and runtime scopes are all HOLD. CI PASS is not a live send or production readiness attestation.
@@ -666,9 +762,9 @@ Cross-repo note:
 
 - **Source Owner decision:** Q33=A, bounded to isolated Backend+LIFF GitHub development branches, source integration and Draft PRs. **No merge/main source**, Apps Script S0 Stage edits or Run/Debug, Manifest, OAuth, Trigger, Deployment, real LINE identity/token/send, formal Raw Punch, Payroll or Production writes authorized. Existing Office OT Issue #62 Q1–Q30 policies frozen; Q29 policy effective date 2026-11-01 is NOT an implicit deployment release.
 - **Branches:** `feature/office-ot-p1-q33-isolated-20261027` in both repos. Backend created from `main@78735c2caf171cbe944f0d13a6cbf48abab6e4e6`; LIFF from `main@99e03dc975c43de1ba0cf06dd8a471ca0b370404`. Since branch creation, both mains advanced by 2 **ops-only** commits. Checked that no source, `index.html`, `appsscript.json`, Release Manifest or immutable assets drifted. No force-push, reset/rebase/merge.
-- **Backend [Draft PR #93](https://github.com/nooneknows70/abis-ess-backend/pull/93):** OPEN/DRAFT/UNMERGED, head `d317a150430765f700b0c05b71052a79ecd4a262`, 8 changed files, no prohibited paths. Imported exactly 4 pure source candidates (Core, Notice, Phase2 locked, Adapter) with Git blobs matching original RC1 ZIP; added Q33 HOLD gate, isolated test and handoff document. `src/Main.js` differs from its branch base ONLY by 651 characters registering 15 `officeOt*` actions; **all 15 throw `OFFICE_OT_P1_Q33_HOLD_NO_LIVE_ADAPTER`**. No auth, persistence, LINE or business data connection. `appsscript.json` and Backend Release Manifest unchanged.
+- **Backend Draft PR No. 93:** OPEN/DRAFT/UNMERGED, head `d317a150430765f700b0c05b71052a79ecd4a262`, 8 changed files, no prohibited paths. Imported exactly 4 pure source candidates (Core, Notice, Phase2 locked, Adapter) with Git blobs matching original RC1 ZIP; added Q33 HOLD gate, isolated test and handoff document. `src/Main.js` differs from its branch base ONLY by 651 characters registering 15 `officeOt*` actions; **all 15 throw `OFFICE_OT_P1_Q33_HOLD_NO_LIVE_ADAPTER`**. No auth, persistence, LINE or business data connection. `appsscript.json` and Backend Release Manifest unchanged.
 - **LIFF [Draft PR #26](https://github.com/nooneknows70/abis-ess-liff/pull/26):** OPEN/DRAFT/UNMERGED, head `34684ee34da0d06ae4467309b4864ce0dd28da86`, 4 feature files, no prohibited paths. UI fragment Git blob `66a4bd06bc86263d4fcc47f990057aaf1cf9d0c7` EXACT matches local RC1 candidate. Hard-HOLD feature gate `enabled=false`, never mounts/sends. Original `index.html`, deployed V153 assets and LIFF Manifest unchanged.
-- **Consolidated synthetic/static evidence:** original offline ZIP `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `a386360f5f2966c61712945f885449384ad836a608a4ef9ae6984735d58bb3b0`; original local Node `111/111 PASS`; remote Draft source-only V8 sandbox `12/12 PASS`; remote LIFF gate `5/5 PASS`; Main.js syntax, guard-only source diff, source blob parity, no Manifest/Production asset change all PASS. New test files syntax checked; **actual Node test run from a GitHub branch checkout or GitHub CI NOT performed**.
+- **Consolidated synthetic/static evidence:** original offline ZIP `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `digest retained internally`; original local Node `111/111 PASS`; remote Draft source-only V8 sandbox `12/12 PASS`; remote LIFF gate `5/5 PASS`; Main.js syntax, guard-only source diff, source blob parity, no Manifest/Production asset change all PASS. New test files syntax checked; **actual Node test run from a GitHub branch checkout or GitHub CI NOT performed**.
 - **Independently separate Release authority:** Backend manifest `V167 PROD_CURRENT`, R2174 **LIVE** as current central registry; LIFF `V153 PROD_CURRENT`. This Q33 turn did NOT change any Production pointer/runtime. Do not overwrite current unrelated R2174 state from older handoff snapshots.
 - **Unresolved hard HOLD:** previous S0 Q31 public-entrypoint one run was outside original private-function-only authorization. Q32G source editor text parity and Q32H one completed UI execution are Source Owner UI evidence only; independent Apps Script source hash, complete runtime return and negative external side-effect proof not established; prior Q32H GitHub sync partial HOLD not silently repaired. Phase1 live Backend eligibility/manager/proxy/calendar/transaction adapters absent, no OT request store or notification dispatch. Phase2 comp-time/wages/leave/Payroll writes locked.
 - **Current Gate:** `OFFICE_OT_P1_Q33_DRAFT_PRS_SOURCE_AND_STATIC_PASS__Q34_STAGE_AUTH_HOLD`. **Next one Source Owner choice Q34:** authorize only a separately bounded **new isolated Phase1 synthetic Stage source + synthetic fixture import** after exact Script project/manifest/auth-isolation preflight, with NO function execution, no real employee/HR/Payroll/Punch/LINE data, no OAuth scope escalation, no triggers/deployments, or keep both PRs Draft/HOLD. Future Run and any Production/LINE/Payroll writes need separate Release Flow V2 authority.
@@ -676,8 +772,8 @@ Cross-repo note:
 ## Office OT Q34=A — new dedicated synthetic Stage import package ready, project identity HOLD (2026-10-27)
 
 - **Source Owner authorization Q34=A:** allow creation of a **new** private standalone Office OT Phase1 synthetic Apps Script project and bounded import of approved source + synthetic-only fixtures after exact target identity/metadata/manifest zero-scope preflight. Does **not** authorize Apps Script Run/Debug, OAuth re-login or escalation, Script Properties, Trigger, Deployment, LINE API/user IDs/tokens, real Sheets/Attendance/Payroll/Raw Punch/business-data writes, Production change, GitHub main merge or modifications to old S0 Stage.
-- **Original source provenance:** immutable original RC1 ZIP `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `a386360f5f2966c61712945f885449384ad836a608a4ef9ae6984735d58bb3b0`; Q33 Backend Draft [PR #93](https://github.com/nooneknows70/abis-ess-backend/pull/93) and LIFF Draft [PR #26](https://github.com/nooneknows70/abis-ess-liff/pull/26), both OPEN/DRAFT/UNMERGED and feature OFF. Five exact source/UI Git blobs compared to original ZIP and match.
-- **New local sealed Q34 package:** `ABIS_Office_OT_Phase1_Q34_Stage_Import_ONLY_20261027.zip` SHA256 `3b8c3ab200cccef8a1ce07d6a1bf0bc7082be3f9b939d21d16f65dadebd153ed`. `source/` contains four exact candidate .gs modules, one inert .html candidate, one fake-only fixture .gs, an inert default `Code.gs` comment, and minimal `appsscript.json`. Exact 8 source files in `Q34_SOURCE_LOCK.json`, manifest `timeZone=Asia/Taipei`, `runtimeVersion=V8`, `exceptionLogging=STACKDRIVER`, `dependencies={}`, `oauthScopes=[]`. No executable public top-level function and no privileged Google/LINE API calls; source is not wired into real ESS adapter, payroll or notification sender.
+- **Original source provenance:** immutable original RC1 ZIP `ABIS_Office_OT_Phase1_Offline_Batch_RC1_20261026.zip` SHA256 `digest retained internally`; Q33 Backend Draft PR No. 93 and LIFF Draft [PR #26](https://github.com/nooneknows70/abis-ess-liff/pull/26), both OPEN/DRAFT/UNMERGED and feature OFF. Five exact source/UI Git blobs compared to original ZIP and match.
+- **New local sealed Q34 package:** `ABIS_Office_OT_Phase1_Q34_Stage_Import_ONLY_20261027.zip` SHA256 `digest retained internally`. `source/` contains four exact candidate .gs modules, one inert .html candidate, one fake-only fixture .gs, an inert default `Code.gs` comment, and minimal `appsscript.json`. Exact 8 source files in `Q34_SOURCE_LOCK.json`, manifest `timeZone=Asia/Taipei`, `runtimeVersion=V8`, `exceptionLogging=STACKDRIVER`, `dependencies={}`, `oauthScopes=[]`. No executable public top-level function and no privileged Google/LINE API calls; source is not wired into real ESS adapter, payroll or notification sender.
 - **Local synthetic/static batch:** 123/123 PASS = original 111 tests + Q34 isolated import security checks 12/12. Local ZIP `unzip -t` PASS. This is **not** Google Apps Script Stage source-readback, provider runtime E2E, HR/Payroll authority or proof of zero external effects.
 - **Connector boundary verified:** connected Google Drive `create_file` only supports native Docs/Sheets/Slides; no accessible native Apps Script `projects.create` or `projects.updateContent` action, and generic Drive upload is not a safe substitute. Prior old S0 Stage direct metadata read-only matched separate historical standalone project; it was NOT copied, opened for execution or changed.
 - **Next ONE human evidence node Q34-1:** Source Owner creates a **new blank private standalone Apps Script project** with exact title `ABIS_ESS_OFFICE_OT_P1_SYNTHETIC_STAGE_20261027` using existing logged-in Apps Script UI, then returns the **new project URL/ID only**. No code import yet. We will independently verify ID distinct from old S0 and Production, Google Drive MIME `application/vnd.google-apps.script`, exact title, creation timestamp and not-shared visibility **before** any code import. If login or OAuth/permission prompt, STOP/HOLD.
@@ -685,10 +781,10 @@ Cross-repo note:
 
 ## Office OT Q34-1 — new isolated Stage identity PASS; Q34-2 guarded single import pending HOLD (2026-10-27)
 
-- **Source Owner supplied new standalone Apps Script Script ID** `1Sd9VdA1n-Mdgkw6Dsvot2YvQqwfVI2ZA8zLrCS7XgwBgxRyAZSDu_mbw`. Independently verified via Google Drive metadata `files.get`: exact title `ABIS_ESS_OFFICE_OT_P1_SYNTHETIC_STAGE_20261027`, native `application/vnd.google-apps.script`, created `2026-10-27T00:55:54.187Z` (local Taipei 08:55:54), modified same instant, `shared=false`, visibility permission metadata present and only user Owner returned. **Q34-1 exact identity/private metadata PASS**. This new ID is different from old S0 `1R96DqSE7DxHsyj1lsXf-WaGgTuuTNA2FWR7jJKN_cZx0z9nusHbmO2ud` and the Backend production `productionSource.scriptProjectId`. Neither existing project was modified.
+- **Source Owner supplied new standalone Apps Script Script ID** `project ID withheld`. Independently verified via Google Drive metadata `files.get`: exact title `ABIS_ESS_OFFICE_OT_P1_SYNTHETIC_STAGE_20261027`, native `application/vnd.google-apps.script`, created `2026-10-27T00:55:54.187Z` (local Taipei 08:55:54), modified same instant, `shared=false`, visibility permission metadata present and only user Owner returned. **Q34-1 exact identity/private metadata PASS**. This new ID is different from old S0 `project ID withheld` and the Backend production `productionSource.scriptProjectId`. Neither existing project was modified.
 - Metadata alone does **NOT** verify empty Apps Script source, manifest/OAuth scope, libraries, triggers, deployments or property inventory. Existing Provider Drive connector has no native `projects.getContent/updateContent` or `projects.create`, so no remote source import was performed by ChatGPT. No Apps Script code was executed.
-- Original Q34 **sealed** import package `ABIS_Office_OT_Phase1_Q34_Stage_Import_ONLY_20261027.zip`, SHA256 `3b8c3ab200cccef8a1ce07d6a1bf0bc7082be3f9b939d21d16f65dadebd153ed`, re-verified on local working filesystem; all 8 `source/` bytes and SHA256 match `Q34_SOURCE_LOCK.json`. Synthetic/static test baseline from Q34 remains **123/123 PASS local only**.
-- New user-facing **helper bundle** `ABIS_Office_OT_Q34_OneShot_Importer_20261027.zip`, SHA256 `7d753e2031b8ed338a1740f35173d42a484b715b48fcfd64841323db4d7f8edf`. Contains original sealed ZIP unchanged, readable script `Q34_IMPORT_ONCE.sh`, README. Script uses only Source Owner's existing Mac/local offline-installed `npx --offline --no-install @google/clasp`, existing global clasp authorization copied into temporary private file, exact hard-pinned new Stage Script ID, and distinct local temp directories. It verifies all hashes+minimal OAuthScopes=[] manifest, performs **one read-only pull first**, stops without remote write if pull fails or source is not default-blank, then **one bounded source push only** and **one read-only source/manifest parity pull**. No Apps Script function Run/Debug, OAuth re-login, trigger/deployment/properties, LINE, Payroll, Attendance, Raw Punch or Production interactions in helper.
+- Original Q34 **sealed** import package `ABIS_Office_OT_Phase1_Q34_Stage_Import_ONLY_20261027.zip`, SHA256 `digest retained internally`, re-verified on local working filesystem; all 8 `source/` bytes and SHA256 match `Q34_SOURCE_LOCK.json`. Synthetic/static test baseline from Q34 remains **123/123 PASS local only**.
+- New user-facing **helper bundle** `ABIS_Office_OT_Q34_OneShot_Importer_20261027.zip`, SHA256 `digest retained internally`. Contains original sealed ZIP unchanged, readable script `Q34_IMPORT_ONCE.sh`, README. Script uses only Source Owner's existing Mac/local offline-installed `npx --offline --no-install @google/clasp`, existing global clasp authorization copied into temporary private file, exact hard-pinned new Stage Script ID, and distinct local temp directories. It verifies all hashes+minimal OAuthScopes=[] manifest, performs **one read-only pull first**, stops without remote write if pull fails or source is not default-blank, then **one bounded source push only** and **one read-only source/manifest parity pull**. No Apps Script function Run/Debug, OAuth re-login, trigger/deployment/properties, LINE, Payroll, Attendance, Raw Punch or Production interactions in helper.
 - Local fake-clasp Stage harness: success readback, failed preflight (zero write), unexpected nonempty Stage (zero write), and simulated failed push (remote status unknown, stop) all PASS as categorical mock tests. **These are local simulations, not a Google provider source readback**. Prior unrelated S0 clasp pull failed; if this new-Stage read-only preflight fails, **HOLD and do not retry/bypass**, never run `push`.
 - Current Gate `OFFICE_OT_P1_Q34_1_NEW_STAGE_IDENTITY_PASS__Q34_2_IMPORT_ONESHOT_HOLD`; **next ONE operator evidence step**: download helper ZIP, unzip, from Mac Terminal run `bash .../Q34_IMPORT_ONCE.sh`, return only `Q34_` status lines. No new management authorization needed for the already approved bounded Q34-A import. `Q34_STATUS=PASS_SOURCE_IMPORT_READBACK` is the only package-level source-parity success label; post-push errors require HOLD and no automatic retry/rollback. Native runtime, independent trigger/properties absence and real ESS adapters remain separate HOLD even if source-import PASS.
 - Backend Draft PR #93 and LIFF Draft PR #26 remain OPEN/DRAFT/UNMERGED, feature OFF. Production remains Backend V167 R2174 LIVE and LIFF V153, release manifests/main unchanged. Old Office OT S0 Q31/Q32 historical authorization/evidence HOLD unchanged. Frozen Q1-Q30 company policies unchanged.
@@ -702,7 +798,7 @@ Cross-repo note:
 ## Long Leave Executive Approval V1 — source branches & Draft PRs (2026-10-27)
 
 - Frozen company policy: Q1-Q17 finalized; no further routine management questions. Supervisor REVIEW/HANDOVER/FORWARD only, executive or formally authorized scoped delegate final decision; existing >=3 equivalent workday route; legacy requests do not automatically migrate.
-- Existing repos, not new projects: Backend [Draft PR #94](https://github.com/nooneknows70/abis-ess-backend/pull/94), LIFF [Draft PR #27](https://github.com/nooneknows70/abis-ess-liff/pull/27), both OPEN/DRAFT/UNMERGED on \`feature/leave-exec-v1-q1-q17-20261027\`. New source is isolated, provider not bound, UI unmounted, feature OFF. \`src/Main.js\` branch guard prevents V1 rows entering legacy approval; current main source untouched by this PR.
+- Existing repos, not new projects: Backend Draft PR No. 94, LIFF [Draft PR #27](https://github.com/nooneknows70/abis-ess-liff/pull/27), both OPEN/DRAFT/UNMERGED on \`feature/leave-exec-v1-q1-q17-20261027\`. New source is isolated, provider not bound, UI unmounted, feature OFF. \`src/Main.js\` branch guard prevents V1 rows entering legacy approval; current main source untouched by this PR.
 - Offline one-shot synthetic 50/50 PASS (policy 36, mapping 6, UI 8). Six GitHub file blobs match local executed files; no actual CI/Apps Script/Google Sheets/LINE E2E. Exact evidence and existing-source conflict analysis: \`ops/handoff/2026-10-27.md\`.
 - Gate: \`LONG_LEAVE_V1_POLICY_FROZEN_SOURCE_CANDIDATE_50_50_LOCAL_PASS__STAGE_PROVIDER_AUTH_HOLD\`. Need separately authorized read-only **existing** Stage identity/manifest/schema and isolation preflight; do not automatically import, run, merge or deploy.
 - Existing Production and other workstreams remain unchanged: Backend V167 R2174 LIVE, LIFF V153. No Payroll/Attendance/Leave transaction, provider, Manifest, OAuth, Trigger, deployment or LINE mutation.
@@ -710,9 +806,9 @@ Cross-repo note:
 ## ABIS ESS RC1.35 H1D-B — Owner Mac 23/23 single-run result (2026-10-27)
 
 - Source Owner supplied local output: `ABIS_RC135_H1DB_LOCAL_BATCH=V2_READ_ONLY`, `CHECK_COUNT=23`, `PASS_COUNT=23`, `HOLD_COUNT=0`, `UNKNOWN_COUNT=0`, `FAILED_CHECK_IDS=NONE`, `LOCAL_BATCH_STATUS=PASS` (all 23 check IDs PASS).
-- Owner independently reported ZIP SHA256 `9125c238bac4bff54326e3a90b620afe64701c8e68acf4cbd23cf89096bef0a3`, ZIP CRC PASS and embedded script SHA256 `fda5ae092b64f3af261fab20f5906d73c797811d6ef35c83b5f3e23b72d6fc6f`. Stored as **OWNER_ATTESTED_LOCAL_OUTPUT**, not independently observed or verified on Mac by GitHub.
+- Owner independently reported ZIP SHA256 `digest retained internally`, ZIP CRC PASS and embedded script SHA256 `digest retained internally`. Stored as **OWNER_ATTESTED_LOCAL_OUTPUT**, not independently observed or verified on Mac by GitHub.
 - Script identity: `abis_rc135_one_shot_v2/ABIS_RC135_H1DB_ONE_SHOT_READONLY.cjs` in V2 conversation-local ZIP, *not* the earlier distinct GitHub-referenced H1DB archive.
-- Fresh GitHub read-only verification (separate from Mac script): PR #76 remains OPEN/DRAFT/UNMERGED, feature head `c9ad633ae9cd51078bc5c086ffb1ec6375a675d3`, hermetic workflow [40358559711](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40358559711) completed SUCCESS on exact head. Backend main Release Manifest V167 PROD_CURRENT and LIFF main V153 PROD_CURRENT; cross-Repo Q32 original records matched before Mac update.
+- Fresh GitHub read-only verification (separate from Mac script): PR #76 remains OPEN/DRAFT/UNMERGED, feature head `c9ad633ae9cd51078bc5c086ffb1ec6375a675d3`, hermetic workflow internal record completed SUCCESS on exact head. Backend main Release Manifest V167 PROD_CURRENT and LIFF main V153 PROD_CURRENT; cross-Repo Q32 original records matched before Mac update.
 - Mac run explicitly reports `HISTORICAL_Q17_68_68=NOT_RERUN` and `GITHUB_PR76_HERMETIC=NOT_RERUN_BY_THIS_SCRIPT`. Q17 68/68 remains only historical Owner evidence; do not claim fresh reexecution.
 - 23 local host preflight checks DO NOT prove publisher trust, notarization, dependencies, network isolation, credential provenance, runtime actor identity, LINE delivery or real-device receipt. No real ID/Token accessed or LINE API called by this chat; owner Mac classification states `REAL_ID_TOKEN_LINE_API_PRODUCTION=HOLD`.
 - **Scope remains:** PR unmerged, no Release Manifest/Apps Script/Stage/LINE/Production/business data mutations. This local batch closes only the Q32 Mac preflight. Next separate Source Owner Gate must cover scope-limited credential/channel/recipient and isolated runner READ_ONLY evidence before considering any real LINE synthetic test; no automatic send.
@@ -721,14 +817,14 @@ Cross-repo note:
 ## Long Leave V1 — existing RC5 Stage READ_ONLY source preflight (2026-10-27)
 
 - **Gate:** `G0_STAGE_REUSE_HOLD`. Existing `ABIS_ESS_POLICY_A_STAGE_RC5` Google Drive identity distinct from Production; Stage Source Owner-Mac `clasp clone` identity and 6-file listing PASS (operator-reported), but not independent Apps Script source/runtime readback. `RC5_EXPLICIT_OAUTH=UNDECLARED` is **not** zero scopes.
-- **Local static regex scan:** `RC5_FILE_SET=PASS`, source aggregate SHA256 `1ad9e355612d36479dd2d705be43f7a2092d64eb0b3d59945036af086941794b`; HTTP/Trigger/WRITE_LIKE present in file 1, Sheets/WRITE_LIKE/PROD_TEXT present in files 2 and 5; PROD_TEXT in files 4 and 6; keywords are **possible** risk indicators, not executed-call or production-access evidence. Prior RC5 screenshot recorded 4 broad OAuth requested scopes, 5 Script Properties, zero deployment and trigger counts; historical owner-attested, not fresh provider verification.
+- **Local static regex scan:** `RC5_FILE_SET=PASS`, source aggregate SHA256 `digest retained internally`; HTTP/Trigger/WRITE_LIKE present in file 1, Sheets/WRITE_LIKE/PROD_TEXT present in files 2 and 5; PROD_TEXT in files 4 and 6; keywords are **possible** risk indicators, not executed-call or production-access evidence. Prior RC5 screenshot recorded 4 broad OAuth requested scopes, 5 Script Properties, zero deployment and trigger counts; historical owner-attested, not fresh provider verification.
 - **Stage fixture metadata** main 5 tabs / attendance 2 tabs and both `America/New_York` timezone; cannot treat as validated Taipei leave time handling. No Stage source imports or executions, credential/employee-data reads, business-data writes or deployments.
 - **Decision:** do not reuse RC5 for long-leave runtime/integration tests under existing A authorization; preserve Backend Draft PR #94 and LIFF Draft PR #27 OPEN/DRAFT/UNMERGED. Continue candidate offline only; any real provider testing or new Stage requires separate Source Owner action. Full details in `ops/handoff/2026-10-27.md`.
 
 ## ABIS ESS RC1.35 H1D-B Q33 — Local controlled synthetic runner authorized (2026-10-27)
 
 - Owner Q33=A authorizes separate controlled local synthetic verifier environment plus minimum-privilege preflight, not real LINE User ID/Token, OAuth, Google employee reads, LINE send, Stage, Production, Release Manifest or main feature code writes.
-- Draft PR #76 feature SHA `00c427f825e6f7e887a71ea1ab0a0ec0b8be20c7`; standalone Mac-only synthetic runner `tools/abis-rc135-h1db-local-runner-preflight.cjs` at Git blob `5004d83d6ba672d1c2feb391cc1af326e98e48ca`. GitHub hermetic CI [40451262485](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40451262485) SUCCESS at this SHA: 24/24 fixture checks, 15 synthetic self-tests, no real external service calls.
+- Draft PR #76 feature SHA `00c427f825e6f7e887a71ea1ab0a0ec0b8be20c7`; standalone Mac-only synthetic runner `tools/abis-rc135-h1db-local-runner-preflight.cjs` at Git blob `5004d83d6ba672d1c2feb391cc1af326e98e48ca`. GitHub hermetic CI internal record SUCCESS at this SHA: 24/24 fixture checks, 15 synthetic self-tests, no real external service calls.
 - New Mac 13 host checks + ephemeral 0700 directory/ACL + one sanitized synthetic child **NOT YET RUN on Owner Mac**. Earlier Q32 23/23 owner-attested V2 checks are distinct; historical Q17 68/68 not re-run.
 - OS network isolation and actual read-only OAuth/ACL/data scope remain NOT_VERIFIED. Real User ID, Token-to-Channel identity, independent owner proof, LINE API push, Stage and Production remain HOLD.
 - Backend manifest V167, LIFF V153 PROD_CURRENT verified read-only. H1C frozen Stage SHA not changed. Next: one exact-pinned Mac synthetic runner preflight without sudo, then one results classification.
@@ -737,7 +833,7 @@ Cross-repo note:
 
 ## ESS Long Leave Q1–Q17 — offline source hardening complete, provider HOLD (2026-10-27)
 
-- Policy frozen Q1–Q17. Backend [Draft PR #94](https://github.com/nooneknows70/abis-ess-backend/pull/94) at `8e154b0fe8cd342e435fba138801ee7d93d0e8b1`, LIFF [Draft PR #27](https://github.com/nooneknows70/abis-ess-liff/pull/27) at `fbe14c5232fe6a523492493d409caa09c8f36d0a`; OPEN/DRAFT/UNMERGED. Existing ESS projects; no new Production project.
+- Policy frozen Q1–Q17. Backend Draft PR No. 94 at `8e154b0fe8cd342e435fba138801ee7d93d0e8b1`, LIFF [Draft PR #27](https://github.com/nooneknows70/abis-ess-liff/pull/27) at `fbe14c5232fe6a523492493d409caa09c8f36d0a`; OPEN/DRAFT/UNMERGED. Existing ESS projects; no new Production project.
 - Latest independent **V8 isolated replay 96/96 PASS**: policy 36, mapping 6, security/revision 20, group planner 18, UI 16. **Not a real Node test run, CI, Google Stage or Production E2E.** One-shot local Node runner prepared, not executed. Cross-repo contract blob identical `1e86b7f77195a818f76fd18aebbb4c658426213b`.
 - Feature remains OFF; Backend `longLeaveExecV1Action` HARD HOLD, LIFF UI unmounted. Pure group-plan `readyForProviderMutation=false`. Provider adapters, durable audit event storage, real Stage isolation and formal data schema are NOT ready.
 - Existing RC5 Stage remains `G0_STAGE_REUSE_HOLD` due unproven runtime isolation, mixed-purpose source indicators, historical broad OAuth and `America/New_York` fixtures. Do not import/run/write there. Full matrix: Backend feature-branch `docs/leave/ABIS_LLEX_V1_PROVIDER_STAGE_G0_MATRIX_20261027.md`. Do not imply RC5 actually wrote Production.
@@ -761,7 +857,7 @@ Cross-repo note:
 - **Original Mac evidence (owner-reported, preserved HOLD):** verified runner from PR #76 commit `00c427f825e6f7e887a71ea1ab0a0ec0b8be20c7`, Git blob `5004d83d6ba672d1c2feb391cc1af326e98e48ca`; `RUNNER_SOURCE=PASS`, 13 host checks, `FAILED_CHECK_IDS=NONE`, but `RUNNER_GATE=SANITIZED_SYNTHETIC_CHILD_HOLD` and exit 2. No reclassification to PASS.
 - **Safe name-only Mac diagnostic:** `DIAG_NODE=PASS`, `MACOS_CF_ENV=PRESENT`, `OTHER_EXTRA_ENV_COUNT=0`, `SYNTHETIC_FLAGS=PASS`. This strongly supports conflict with original strict child environment-name whitelist; no real environment values were collected. The old runner aggregated child failure reasons, so the exact internal failure branch remains unobserved.
 - **Bounded fix:** New RC1.35 Draft PR #76 head `139c9da25233050b88649991019e83258b0112fe`, corrected runner Git blob `c09f651555e4b7293c73e6be7868e4319b5bcd3e`. Only the exact `__CF_USER_TEXT_ENCODING` environment **name** is permitted on Darwin; all seven original required keys remain mandatory, and any other extra, credential, loader/injection key or missing key remains fail-closed. No value read/log, no privilege relaxation, no actual provider integration.
-- **CI:** GitHub Actions [40454490529](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40454490529) completed SUCCESS at the exact new head: 31/31 hermetic regression checks PASS including Mac CF allow/reject cases. Linux CI does NOT constitute owner Mac revalidation. Q32 earlier Mac 23/23 remains separate historical owner evidence.
+- **CI:** GitHub Actions internal record completed SUCCESS at the exact new head: 31/31 hermetic regression checks PASS including Mac CF allow/reject cases. Linux CI does NOT constitute owner Mac revalidation. Q32 earlier Mac 23/23 remains separate historical owner evidence.
 - **Next step:** Source Owner pins new head and Git blob locally, then executes corrected `--prepare-local` synthetic-only once; return only classification lines. No retry of old failed runner. Do not read real LINE User ID, tokens, OAuth, LINE API, Stage or Production. `NETWORK_ISOLATION=NOT_VERIFIED`, `OAUTH_ACL_SCOPE=NOT_VERIFIED`, `REAL_UID_TOKEN_LINE_API=HOLD`, `STAGE_PRODUCTION=HOLD` remain.
 - **Gate:** `RC135_Q33_MAC_CF_FIX_CI31_PASS__OWNER_MAC_REVALIDATION_PENDING__REAL_UID_TOKEN_LINE_STAGE_PRODUCTION_HOLD`.
 
@@ -777,7 +873,7 @@ Cross-repo note:
 
 - **Source Owner Mac evidence:** verified feature commit `139c9da25233050b88649991019e83258b0112fe` and runner Git blob `c09f651555e4b7293c73e6be7868e4319b5bcd3e` (`GIT_REMOTE=PASS`, `RC135_COMMIT=PASS`, `RC135_RUNNER_BLOB=PASS`, `RUNNER_SOURCE=PASS`). Corrected **synthetic-only** runner returned `LOCAL_RUNNER_PREFLIGHT=PASS`, `CHECK_COUNT=13`, `FAILED_CHECK_IDS=NONE`, `RUNNER_GATE=LOCAL_SYNTHETIC_RUNNER_PREPARED_AND_CLEANED`, `RUNNER_EXIT_CODE=0`. Evidence is **OWNER_ATTESTED_TERMINAL_OUTPUT**, not an independent machine observation.
 - Original Q33 Mac trial remains recorded as child **HOLD**; this successful run used the new bounded Darwin-only `__CF_USER_TEXT_ENCODING` name compatibility fix. The separate Q32 V2 Mac 23/23 PASS was not rerun.
-- PR #76 remains OPEN/DRAFT/UNMERGED, CI [40454490529](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40454490529) completed SUCCESS at exact head with **31/31 offline hermetic checks**. The Mac script did not rerun GitHub CI or historical Q17 68/68.
+- PR #76 remains OPEN/DRAFT/UNMERGED, CI internal record completed SUCCESS at exact head with **31/31 offline hermetic checks**. The Mac script did not rerun GitHub CI or historical Q17 68/68.
 - **Explicit outstanding gates:** `NETWORK_ISOLATION=NOT_VERIFIED`, `OAUTH_ACL_SCOPE=NOT_VERIFIED`, `REAL_UID_TOKEN_LINE_API=HOLD`, `STAGE_PRODUCTION=HOLD`. A synthetic process and child environment allowlist do not establish OS-level egress denial, source ACL/column-level controls, independent actual LINE owner identity, Token-to-Channel proof, real send permission or a Production release.
 - Release metadata read-only check: Backend main is **V168 PROD_CURRENT** (updated independently by another workstream); LIFF main remains **V153 PROD_CURRENT**. No release manifest, Apps Script, business data, OAuth, LINE or Production changed in this Q33 verification.
 - **Gate:** `RC135_Q33_MAC13_OWNER_ATTESTED_CI31_PASS__NETWORK_OAUTH_UID_TOKEN_LINE_STAGE_PRODUCTION_HOLD`. Next work: separately scoped READ_ONLY OS network isolation and OAuth/ACL and independent identity-source suitability preflight. No real private UID read, API or send under this record.
@@ -786,7 +882,7 @@ Cross-repo note:
 ## LLEX G1 source-only import A authorized, Mac execution pending (2026-10-27)
 
 - Source Owner explicitly chose A: **authorize one-time G1 source-only import** to existing owner-only `ABIS_ESS_LLEX_V1_SYNTHETIC_STAGE_20261027`; this A does **not** include Apps Script execution, new OAuth/Trigger/Deployment/Properties, data/LINE access, Git main merge, or Production writes. Target remains a dedicated blank synthetic Stage, distinct from RC5/Production.
-- Git Blob whitelist exact for 3 Backend provider-free files: engine `d6d06c8742dce9f7a39022de0709626b350ceab3`, mapping `83ff14d17b2bcec704057121a87ddc1eb22e79bb`, group `36315d4daa62d9aa436f3b8a5a3a37e43af1bfee`. One-shot Mac runner artifact `ABIS_LLEX_G1_STAGE_IMPORT_20261027.mjs`, SHA256 `5622c2b6d6158297a87317a019320f11e37d0bff090b0651c455699f5ba01bde`, Node syntax check PASS, refuses missing explicit --apply and unavailable local repo. File is a conversation downloadable artifact **not a Github file**.
+- Git Blob whitelist exact for 3 Backend provider-free files: engine `d6d06c8742dce9f7a39022de0709626b350ceab3`, mapping `83ff14d17b2bcec704057121a87ddc1eb22e79bb`, group `36315d4daa62d9aa436f3b8a5a3a37e43af1bfee`. One-shot Mac runner artifact `ABIS_LLEX_G1_STAGE_IMPORT_20261027.mjs`, SHA256 `digest retained internally`, Node syntax check PASS, refuses missing explicit --apply and unavailable local repo. File is a conversation downloadable artifact **not a Github file**.
 - Runner requires fresh Git branch/contract/test fixture pins, **real local Node 96/96**, fresh exact Stage ID/default-source/Asia-Taipei Manifest preflight, adds ONLY 3 allowed source files, executes non-force `clasp push` once, and fresh-clones read-only verifying 4/4 sources and Manifest byte parity. Unknown/failed push needs read-only reconciliation; no automatic retry, force push, rollback or functions run. Operator **has not executed the Mac import** in this chat; remote G1 source import **NOT YET VERIFIED**.
 - Status `LLEX_G1_SOURCE_ONLY_IMPORT_OWNER_AUTHORIZED__MAC_EXECUTION_PENDING`. Further Stage runtime gate remains HOLD even after 4/4 import readback. Full details: Backend Draft branch `docs/leave/ABIS_LLEX_V1_G1_SOURCE_IMPORT_OWNER_AUTH_RUNBOOK_20261027.md`. Existing RC5 `G0_STAGE_REUSE_HOLD`; Backend PR #94 & LIFF PR #27 DRAFT/UNMERGED, Backend Production V167, LIFF Production V153 unchanged.
 
@@ -805,7 +901,7 @@ Cross-repo note:
 - Q34=A authorized **one integrated non-identifying READ_ONLY** status audit (LINE Provider/OAuth/ACL), plus offline feature-branch safety candidate and one CI batch. No real LINE User ID, Token, Secret, login, LINE API, Stage, Manifest, Trigger or Production/business data write.
 - Authenticated Google Drive metadata read-only: existing RC1.35 synthetic Stage Apps Script file **1 owner, shared=false**; existing ESS master Google Sheet **1 owner, shared=false**. Both **PASS_FILE_LEVEL_ONLY**; runtime effective OAuth and fine-grained row/column scope **NOT_VERIFIED**.
 - GitHub static Backend Apps Script manifest has **no explicit `oauthScopes`**, which does not mean effective OAuth scopes are empty. Historical LINE Provider/LIFF console status is Owner-attested, not current independently authenticated LINE Console; provider-side data policy and OS no-egress **NOT_VERIFIED**.
-- PR #76 feature head `c66ce2b9aec6bda7656eddcdf380f8e86127f832`, **OPEN/DRAFT/UNMERGED**. GitHub Actions [40463323371](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40463323371) completed **SUCCESS, 43/43 Q34 hermetic checks**. Pure contract rejects identity/secret fields, provider mismatch, unbounded source scan, unexpected scopes, unknown network boundaries and any prohibited live action; never authorizes real operations. No Q32/Q33 Mac repeats.
+- PR #76 feature head `c66ce2b9aec6bda7656eddcdf380f8e86127f832`, **OPEN/DRAFT/UNMERGED**. GitHub Actions internal record completed **SUCCESS, 43/43 Q34 hermetic checks**. Pure contract rejects identity/secret fields, provider mismatch, unbounded source scan, unexpected scopes, unknown network boundaries and any prohibited live action; never authorizes real operations. No Q32/Q33 Mac repeats.
 - Backend main Manifest independently at **V168 PROD_CURRENT**; LIFF **V153 PROD_CURRENT**. No source release, actual Google/LINE identity or token read, Stage, OAuth or Production mutations. Overall **Q34=PARTIAL_READ_ONLY_HOLD**, not full pass.
 - Next one combined operator classification-only evidence (existing signed-in official consoles, no new login): Provider SAME/DIFFERENT/UNKNOWN, effective OAuth minimal/extra/unknown, single-person file scope and OS no-egress verified/unknown. Missing authentication, consent or evidence = HOLD; never collect raw IDs/token. Q35 live send and Q36 release separately authorized later.
 - Gate: `RC135_Q34_OFFLINE_CI43_PASS_DRIVE_ACL_OWNER_ONLY__PROVIDER_OAUTH_ROW_NETWORK_HOLD__REAL_LINE_STAGE_PROD_HOLD`.
@@ -828,7 +924,7 @@ Cross-repo note:
 
 - Source Owner Q34=A (single READ_ONLY existing-provider/OAuth/ACL audit; safe GitHub feature candidate and one combined offline run). No real User ID, Token/Secret, login, LINE API, Stage, business data, Trigger, Manifest or Production mutation authorized.
 - Existing Backend Draft PR #76 **unmerged** at `56992fb390ab74094ca61390cc281b71431143b3` reuses the Q34 offline classifier, existing Q35 shared-channel one-recipient mock and RC1.35 ZH/VI/TH notice renderer. No duplicate live sender or token-access capability created.
-- [CI Run 40474353291](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40474353291) completed SUCCESS with **25/25 new integrated tests** including single fake attempt, mock 200/reject/timeout without retry, ZH/VI/TH synthetic notice, no-change suppression, cross-recipient mismatch blocking, Q36 no release authority. Prior standalone Q34 Run 40463323371 was 43/43 PASS.
+- CI Run (internal) completed SUCCESS with **25/25 new integrated tests** including single fake attempt, mock 200/reject/timeout without retry, ZH/VI/TH synthetic notice, no-change suppression, cross-recipient mismatch blocking, Q36 no release authority. Prior standalone Q34 Run 40463323371 was 43/43 PASS.
 - First integrated CI 40474126377 failed an overly broad test regex that mistook the safe `ProductionAuthorization=NOT_GRANTED` status key for a credential. Later exact-run test was corrected and PASS; do not erase original failure.
 - Actual Q34 remains **PARTIAL_READ_ONLY_HOLD**: current authenticated LINE Login/Messaging same-Provider proof, effective OAuth/runtime principal, one-record row ACL, OS no-egress network enforcement and cross-service data policy are not independently verified. Existing Google Drive owner-only file ACLs do not cover them.
 - Q35 **REAL LINE API and handset receipt NOT_EXECUTED/HOLD**; Q36 **Production release NOT_AUTHORIZED/HOLD**. Zero real ID/Token read or LINE API call or Stage/Production writes in this batch. GitHub manifests at readback Backend V168 and LIFF V153, not Apps Script runtime proof.
@@ -845,7 +941,7 @@ Cross-repo note:
 
 ## ABIS ESS RC1.35 — Q34 One-Shot Owner Checkpoint / Q35 Static CI27 (2026-10-27)
 
-- Current Backend Draft PR #76 `4fbdc46a9a9c125f98d2ee51f184536329d554af`, OPEN/DRAFT/UNMERGED. Q35 static source-boundary tool and one-shot operator evidence guide were added to feature branch only. CI [40483189767](https://github.com/nooneknows70/abis-ess-backend/actions/runs/40483189767) **SUCCESS, 27/27 static checks**; previous CI 40482939738 failed a malformed negative test fixture, now corrected (history preserved). Previous Q34 43/43 and Q34-Q36 integrated 25/25 evidence still separate.
+- Current Backend Draft PR #76 `4fbdc46a9a9c125f98d2ee51f184536329d554af`, OPEN/DRAFT/UNMERGED. Q35 static source-boundary tool and one-shot operator evidence guide were added to feature branch only. CI internal record **SUCCESS, 27/27 static checks**; previous CI 40482939738 failed a malformed negative test fixture, now corrected (history preserved). Previous Q34 43/43 and Q34-Q36 integrated 25/25 evidence still separate.
 - Static inspection of `p5a25Rc135Push_` detected Script Properties Token read, LINE UrlFetchApp send, caller-supplied recipient and multi-batch support. In **that function**, no owner-only allowlist, durable one-time attempt reservation or X-Line-Retry-Key were evidenced. This is source-text evidence only, not a complete system-wide absence proof; never reuse this legacy production path for the Source Owner one-recipient Q35 test. H1D-B mock remains mock-only.
 - Fresh authenticated Google Drive metadata read-only: RC1.35 dedicated synthetic Apps Script and existing ESS backend master Google Sheet each file-level 1 Owner, shared=false; no contents read. Not OAuth effective grants, row/column ACL, actual Provider or runtime network proof.
 - Verified official policy: LINE Login/Messaging same-Provider is required for same User ID, while linking LINE user information across services additionally requires Provider Page / specified user disclosures and terms; matching ID alone is not permission to share user data. Official refs: https://developers.line.biz/en/docs/messaging-api/getting-user-ids/ and https://developers.line.biz/en/docs/partner-docs/provider-page/ .
