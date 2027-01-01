@@ -1262,20 +1262,31 @@
     return !!(source && source.existingScheduleAliasesKnown);
   }
 
-  function existingAliasNames(source) {
-    if (existingAliasesKnown(source)) return existingAliasRows(source).map(function (row) { return row.alias; });
+  function scheduleAliasSource(location) {
+    if (location === '新店廠') return 'XINDIAN_PRODUCTION_CONTROL';
+    if (location === '彰濱廠') return 'CHANGBIN_WEEKLY_PLAN';
+    return '';
+  }
+
+  function existingAliasNames(source, location) {
+    if (existingAliasesKnown(source)) {
+      var want = scheduleAliasSource(location);
+      return existingAliasRows(source).filter(function (row) {
+        return !want || !row.source || row.source === want;
+      }).map(function (row) { return row.alias; });
+    }
     return parseScheduleAliases(source && source.scheduleAliases);
   }
 
   function newScheduleAliases(baseline, values) {
-    var before = existingAliasNames(baseline);
+    var before = existingAliasNames(baseline, values && values['工作地點']);
     return parseScheduleAliases(values && values.scheduleAliases).filter(function (item) {
       return before.indexOf(item) < 0;
     });
   }
 
   function scheduleAliasCount(baseline, values) {
-    return existingAliasNames(baseline).length + newScheduleAliases(baseline, values).length;
+    return existingAliasNames(baseline, values && values['工作地點']).length + newScheduleAliases(baseline, values).length;
   }
 
   function editAliasRequired(values, baseline) {
@@ -2648,6 +2659,14 @@
     }
     if (!first || first.code === 'FEATURE_OFF') return;
     absorbCatalog(first);
+    if (Object.prototype.hasOwnProperty.call(first, 'existingScheduleAliases')) {
+      rememberExistingAliases(state.baseline, first, first);
+      state.detail = Object.assign({}, state.detail || {}, {
+        existingScheduleAliasesKnown: true,
+        existingScheduleAliases: state.baseline.existingScheduleAliases,
+        scheduleAliases: existingAliasNames(state.baseline)
+      });
+    }
     if (first.rowVersion) state.rowVersion = first.rowVersion;
     if (first.ok === true) {
       state.fieldCatalog = first.fields || [];

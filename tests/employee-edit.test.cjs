@@ -3089,6 +3089,9 @@ test('edit blocks a factory save when known aliases stay empty', async () => {
   assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '彰濱廠', scheduleAliases: '' }, 'UPDATE', {
     baseline: { '人員類別': '廠務', '工作地點': '新店廠', existingScheduleAliasesKnown: true, existingScheduleAliases: [] }
   }).some(function (item) { return item.key === 'scheduleAliasRequired'; }), true);
+  assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '彰濱廠', scheduleAliases: '' }, 'UPDATE', {
+    baseline: { '人員類別': '廠務', '工作地點': '新店廠', existingScheduleAliasesKnown: true, existingScheduleAliases: [{ alias: '別名甲', source: 'XINDIAN_PRODUCTION_CONTROL' }] }
+  }).some(function (item) { return item.key === 'scheduleAliasRequired'; }), true);
 
   assert.equal(page.validateClient({ '人員類別': '廠務', '工作地點': '新店廠', scheduleAliases: '' }, 'UPDATE', {
     baseline: { '人員類別': '廠務', '工作地點': '新店廠' }
